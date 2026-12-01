@@ -124,11 +124,7 @@ var clearCmd = cli.New("clear", "next", "Close the unused ports in the editor's 
 		return nil
 	})
 
-func renderList(out io.Writer, listeners []port.Listener, listing *port.Listing, listErr error, tab []port.TabPort, tabErr error) {
-	if listErr != nil {
-		listing = &port.Listing{}
-	}
-
+func renderList(out io.Writer, listeners []port.Listener, listing port.Listing, listErr error, tab []port.TabPort, tabErr error) {
 	shares := map[int]port.Share{}
 	for _, share := range listing.Shares {
 		shares[share.Port] = share
@@ -146,22 +142,24 @@ func renderList(out io.Writer, listeners []port.Listener, listing *port.Listing,
 
 	rows := make([]row, 0, len(listeners))
 	seen := map[int]bool{}
-	for _, listener := range listeners {
-		rows = append(rows, row{listener.Port, strings.Join(listener.Addresses, " ")})
-		seen[listener.Port] = true
-	}
-
-	for _, share := range listing.Shares {
-		if !seen[share.Port] {
-			rows = append(rows, row{share.Port, "not listening"})
-			seen[share.Port] = true
+	add := func(number int, addresses string) {
+		if !seen[number] {
+			rows = append(rows, row{number, addresses})
+			seen[number] = true
 		}
 	}
 
+	for _, listener := range listeners {
+		add(listener.Port, strings.Join(listener.Addresses, " "))
+	}
+
+	for _, share := range listing.Shares {
+		add(share.Port, "not listening")
+	}
+
 	for _, entry := range tab {
-		if entry.Forwarded && !seen[entry.Port] {
-			rows = append(rows, row{entry.Port, "not listening"})
-			seen[entry.Port] = true
+		if entry.Forwarded {
+			add(entry.Port, "not listening")
 		}
 	}
 

@@ -174,8 +174,6 @@ func sessionRequest(wait time.Duration, method, path string, body any) (*http.Re
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("content-type", "application/json")
-
 	resp, err := unixClient(SessionSocketPath(), wait).Do(req)
 	if err != nil {
 		return nil, serverPeer.requestError(err, answerWithin)
