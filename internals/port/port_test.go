@@ -63,77 +63,30 @@ func TestParsePort(t *testing.T) {
 	assert.Equal(t, number, 8000)
 }
 
-type fakeServer struct {
-	unshare chan string
-	closed  chan struct{}
-	body    map[string]any
-}
-
-func holdingServer(t *testing.T, first string) *fakeServer {
-	t.Helper()
-
-	fake := &fakeServer{unshare: make(chan string, 1), closed: make(chan struct{})}
-
-	testutil.ServeSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, r.URL.Path, "/ports/share")
-		raw, _ := io.ReadAll(r.Body)
-		_ = json.Unmarshal(raw, &fake.body)
-
-		w.Header().Set("content-type", "application/x-ndjson")
-		_, _ = io.WriteString(w, first+"\n")
-		w.(http.Flusher).Flush()
-
-		select {
-		case by := <-fake.unshare:
-			_, _ = io.WriteString(w, `{"event":"unshared","port":8000,"by":"`+by+`"}`+"\n")
-		case <-r.Context().Done():
-			close(fake.closed)
-		}
-	}))
-
-	return fake
-}
-
-const sharedEvent = `{"event":"shared","port":8000,"access":"public","source":{"kind":"cli","pid":1},"since":"2026-11-18T00:00:00Z","urls":["https://8000.ws.example"],"loginRequired":true}`
-
 func TestHoldAnnouncesTheURLsAndReleasesWhenStopped(t *testing.T) {
-	fake := holdingServer(t, sharedEvent)
+	server := testutil.ServeShares(t, true)
 	ctx, cancel := context.WithCancel(context.Background())
 
 	var announced port.Event
-	done := make(chan struct{})
+	by, err := port.Hold(ctx, 8000, func(shared port.Event) {
+		announced = shared
+		cancel()
+	})
 
-	go func() {
-		defer close(done)
-		by, err := port.Hold(ctx, 8000, func(shared port.Event) {
-			announced = shared
-			cancel()
-		})
-		assert.NilError(t, err)
-		assert.Equal(t, by, "")
-	}()
-
-	<-done
-
+	assert.NilError(t, err)
+	assert.Equal(t, by, "")
 	assert.DeepEqual(t, announced.URLs, []string{"https://8000.ws.example"})
 	assert.Equal(t, announced.LoginRequired, true)
-	assert.Equal(t, fake.body["access"], "public")
-	assert.DeepEqual(t, fake.body["source"], map[string]any{"kind": "cli", "pid": float64(os.Getpid())})
+	assert.DeepEqual(t, server.Body(), map[string]any{
+		"port":   float64(8000),
+		"source": map[string]any{"kind": "cli", "pid": float64(os.Getpid())},
+	})
 
 	select {
-	case <-fake.closed:
+	case <-server.Released:
 	case <-time.After(3 * time.Second):
 		t.Fatal("the holder never closed its request")
 	}
-}
-
-func refusingServer(t *testing.T, status int, body string) {
-	t.Helper()
-
-	testutil.ServeSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(status)
-		_, _ = io.WriteString(w, body)
-	}))
 }
 
 func TestHoldPassesARefusalThrough(t *testing.T) {
@@ -143,8 +96,7 @@ func TestHoldPassesARefusalThrough(t *testing.T) {
 		"own":    "port 8080 is the workspace server's own port and cannot be shared",
 	} {
 		t.Run(name, func(t *testing.T) {
-			raw, _ := json.Marshal(map[string]string{"error": refusal})
-			refusingServer(t, http.StatusForbidden, string(raw))
+			testutil.ServeRefusal(t, http.StatusForbidden, refusal)
 
 			_, err := port.Hold(context.Background(), 8000, func(port.Event) { t.Fatal("announced a refused share") })
 
@@ -154,7 +106,7 @@ func TestHoldPassesARefusalThrough(t *testing.T) {
 }
 
 func TestAnOldServerNeedsANewerImage(t *testing.T) {
-	refusingServer(t, http.StatusNotFound, `{"error":"not found"}`)
+	testutil.ServeRefusal(t, http.StatusNotFound, "not found")
 
 	_, holdErr := port.Hold(context.Background(), 8000, func(port.Event) {})
 	_, listErr := port.List()
@@ -199,7 +151,7 @@ func TestTabAndClearUseTheEditorVerbs(t *testing.T) {
 		types = append(types, envelope["type"].(string))
 
 		if envelope["type"] == "portList" {
-			_, _ = io.WriteString(w, `[{"port":8000,"host":"localhost","privacy":"public","forwarded":true,"running":false,"process":null,"name":null}]`)
+			_, _ = io.WriteString(w, `[{"port":8000,"privacy":"public","forwarded":true,"running":false}]`)
 			return
 		}
 		_, _ = io.WriteString(w, `{"closed":[8000]}`)
@@ -230,30 +182,34 @@ func streamingServer(t *testing.T, lines string, abort bool) {
 	}))
 }
 
-func TestHoldEndBeforeShare(t *testing.T) {
-	for name, abort := range map[string]bool{"clean": false, "cut": true} {
-		t.Run(name, func(t *testing.T) {
-			streamingServer(t, `{"event":"sha`, abort)
+const sharedEvent = `{"event":"shared","port":8000,"access":"public","source":{"kind":"cli","pid":1},"urls":["https://8000.ws.example"],"loginRequired":true}`
 
-			by, err := port.Hold(context.Background(), 8000, func(port.Event) { t.Fatal("announced an unconfirmed share") })
-
-			assert.ErrorContains(t, err, "8000")
-			assert.Equal(t, by, "")
-		})
-	}
-}
-
-func TestHoldEndAfterShare(t *testing.T) {
-	for name, abort := range map[string]bool{"clean": false, "cut": true} {
-		t.Run(name, func(t *testing.T) {
-			streamingServer(t, sharedEvent+"\n", abort)
+func TestHoldEndOfStream(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		lines string
+		abort bool
+		by    string
+		err   string
+	}{
+		{name: "before the share, clean", lines: `{"event":"sha`, err: "8000"},
+		{name: "before the share, cut", lines: `{"event":"sha`, abort: true, err: "8000"},
+		{name: "after the share, clean", lines: sharedEvent + "\n", by: "the workspace server"},
+		{name: "after the share, cut", lines: sharedEvent + "\n", abort: true, by: "the workspace server"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			streamingServer(t, tc.lines, tc.abort)
 
 			announced := false
 			by, err := port.Hold(context.Background(), 8000, func(port.Event) { announced = true })
 
-			assert.NilError(t, err)
-			assert.Assert(t, announced)
-			assert.Equal(t, by, "the workspace server")
+			if tc.err != "" {
+				assert.ErrorContains(t, err, tc.err)
+			} else {
+				assert.NilError(t, err)
+			}
+			assert.Equal(t, announced, tc.err == "")
+			assert.Equal(t, by, tc.by)
 		})
 	}
 }

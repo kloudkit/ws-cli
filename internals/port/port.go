@@ -43,12 +43,10 @@ type Share struct {
 	Port   int      `json:"port"`
 	Access string   `json:"access"`
 	Source Source   `json:"source"`
-	Since  string   `json:"since"`
 	URLs   []string `json:"urls"`
 }
 
 type Listing struct {
-	Revision      int     `json:"revision"`
 	Enabled       bool    `json:"enabled"`
 	LoginRequired bool    `json:"loginRequired"`
 	Shares        []Share `json:"shares"`
@@ -152,18 +150,22 @@ func decodeAddress(raw string) (string, int, bool) {
 	return net.IP(bytes).String(), int(port), true
 }
 
-func List() (*Listing, error) {
-	body, err := wsnet.SessionCall(http.MethodGet, "/ports", nil)
+func decode[T any](body []byte, err error, what string) (T, error) {
+	var value T
 	if err != nil {
-		return nil, err
+		return value, err
 	}
 
-	var listing Listing
-	if err := json.Unmarshal(body, &listing); err != nil {
-		return nil, fmt.Errorf("error reading the public ports: %w", err)
+	if err := json.Unmarshal(body, &value); err != nil {
+		return value, fmt.Errorf("error reading %s: %w", what, err)
 	}
 
-	return &listing, nil
+	return value, nil
+}
+
+func List() (Listing, error) {
+	body, err := wsnet.SessionCall(http.MethodGet, "/ports", nil)
+	return decode[Listing](body, err, "the public ports")
 }
 
 func Unshare(port int) error {
@@ -172,7 +174,7 @@ func Unshare(port int) error {
 }
 
 func Hold(ctx context.Context, port int, onShared func(Event)) (string, error) {
-	body, err := wsnet.SessionStream("/ports/share", map[string]any{"port": port, "access": "public", "source": Self()})
+	body, err := wsnet.SessionStream("/ports/share", map[string]any{"port": port, "source": Self()})
 	if err != nil {
 		return "", err
 	}
@@ -210,28 +212,10 @@ func Hold(ctx context.Context, port int, onShared func(Event)) (string, error) {
 
 func Tab() ([]TabPort, error) {
 	body, err := wsnet.SendEnvelope("", map[string]any{"type": "portList"})
-	if err != nil {
-		return nil, err
-	}
-
-	var ports []TabPort
-	if err := json.Unmarshal(body, &ports); err != nil {
-		return nil, fmt.Errorf("error reading the editor's Ports tab: %w", err)
-	}
-
-	return ports, nil
+	return decode[[]TabPort](body, err, "the editor's Ports tab")
 }
 
-func Clear() (*Cleared, error) {
+func Clear() (Cleared, error) {
 	body, err := wsnet.SendEnvelope("", map[string]any{"type": "portClear"})
-	if err != nil {
-		return nil, err
-	}
-
-	var cleared Cleared
-	if err := json.Unmarshal(body, &cleared); err != nil {
-		return nil, fmt.Errorf("error reading the editor's answer: %w", err)
-	}
-
-	return &cleared, nil
+	return decode[Cleared](body, err, "the editor's answer")
 }

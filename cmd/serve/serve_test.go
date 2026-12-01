@@ -2,9 +2,6 @@ package serve
 
 import (
 	"bytes"
-	"encoding/json"
-	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"os"
@@ -82,31 +79,6 @@ func poll(cond func() bool) bool {
 	return false
 }
 
-func shareSocket(t *testing.T, unshare <-chan struct{}, refuse string) {
-	t.Helper()
-
-	testutil.ServeSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if refuse != "" {
-			w.WriteHeader(http.StatusForbidden)
-			_, _ = io.WriteString(w, `{"error":"`+refuse+`"}`)
-			return
-		}
-
-		var body struct {
-			Port int `json:"port"`
-		}
-		_ = json.NewDecoder(r.Body).Decode(&body)
-		_, _ = fmt.Fprintf(w, `{"event":"shared","port":%d,"access":"public","urls":["https://%d.ws.example"],"loginRequired":true}`+"\n", body.Port, body.Port)
-		w.(http.Flusher).Flush()
-
-		select {
-		case <-unshare:
-			_, _ = io.WriteString(w, `{"event":"unshared","by":"the editor"}`+"\n")
-		case <-r.Context().Done():
-		}
-	}))
-}
-
 func TestServeShareConfinesAndEnds(t *testing.T) {
 	root := t.TempDir()
 	assert.NilError(t, os.WriteFile(filepath.Join(root, "index.html"), []byte("home"), 0o644))
@@ -114,8 +86,7 @@ func TestServeShareConfinesAndEnds(t *testing.T) {
 	assert.NilError(t, os.Mkdir(filepath.Join(root, "empty"), 0o755))
 	t.Chdir(root)
 
-	unshare := make(chan struct{})
-	shareSocket(t, unshare, "")
+	server := testutil.ServeShares(t, true)
 
 	out := &syncBuffer{}
 	testutil.ResetCommandFlags(ServeCmd)
@@ -140,7 +111,7 @@ func TestServeShareConfinesAndEnds(t *testing.T) {
 		assert.Equal(t, resp.StatusCode, status, path)
 	}
 
-	close(unshare)
+	server.Unshare <- "the editor"
 
 	select {
 	case err := <-finished:
@@ -157,7 +128,7 @@ func TestServeShareConfinesAndEnds(t *testing.T) {
 
 func TestServeShareRefused(t *testing.T) {
 	t.Chdir(t.TempDir())
-	shareSocket(t, nil, "public ports are off; set WS_SERVER_PROXY_ALLOW_PUBLIC=true to allow them")
+	testutil.ServeRefusal(t, http.StatusForbidden, "public ports are off; set WS_SERVER_PROXY_ALLOW_PUBLIC=true to allow them")
 
 	testutil.ResetCommandFlags(ServeCmd)
 	out := &syncBuffer{}

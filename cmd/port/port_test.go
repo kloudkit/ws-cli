@@ -13,32 +13,19 @@ import (
 	"gotest.tools/v3/assert"
 )
 
-func sharedThenUnshared(loginRequired string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"event":"shared","port":8000,"access":"public","source":{"kind":"cli","pid":1},"urls":["https://8000.ws.example"],"loginRequired":`+loginRequired+"}\n")
-		_, _ = io.WriteString(w, `{"event":"unshared","port":8000,"by":"ws-cli pid 77"}`+"\n")
-	}
-}
-
 func TestSharePrintsTheURLsAndExitsWhenUnsharedElsewhere(t *testing.T) {
-	testutil.ServeSession(t, sharedThenUnshared("true"))
+	for _, loginRequired := range []bool{true, false} {
+		server := testutil.ServeShares(t, loginRequired)
+		server.Unshare <- "ws-cli pid 77"
 
-	out, err := clitest.Run(PortCmd, "", "share", "8000")
+		out, err := clitest.Run(PortCmd, "", "share", "8000")
 
-	assert.NilError(t, err)
-	assert.Assert(t, strings.Contains(out, "https://8000.ws.example"), out)
-	assert.Assert(t, strings.Contains(out, "Press Ctrl+C"), out)
-	assert.Assert(t, strings.Contains(out, "Port 8000 is private again: unshared by ws-cli pid 77"), out)
-	assert.Assert(t, !strings.Contains(out, "sign-in is off"), out)
-}
-
-func TestShareWarnsWhenSignInIsOff(t *testing.T) {
-	testutil.ServeSession(t, sharedThenUnshared("false"))
-
-	out, err := clitest.Run(PortCmd, "", "share", "8000")
-
-	assert.NilError(t, err)
-	assert.Assert(t, strings.Contains(out, "every forwarded port is already open"), out)
+		assert.NilError(t, err)
+		assert.Assert(t, strings.Contains(out, "https://8000.ws.example"), out)
+		assert.Assert(t, strings.Contains(out, "Press Ctrl+C"), out)
+		assert.Assert(t, strings.Contains(out, "Port 8000 is private again: unshared by ws-cli pid 77"), out)
+		assert.Equal(t, strings.Contains(out, "every forwarded port is already open"), !loginRequired, out)
+	}
 }
 
 func TestShareAndUnshareRefuseABadPort(t *testing.T) {
@@ -62,7 +49,7 @@ func TestUnsharePrintsThePortPrivate(t *testing.T) {
 
 func TestRenderListShowsVisibilityURLsAndTabState(t *testing.T) {
 	running := false
-	listing := &port.Listing{Enabled: true, LoginRequired: true, Shares: []port.Share{
+	listing := port.Listing{Enabled: true, LoginRequired: true, Shares: []port.Share{
 		{Port: 8000, Access: "public", Source: port.Source{Kind: "cli", Pid: 9}, URLs: []string{"https://8000.ws.example"}},
 		{Port: 9000, Access: "public", Source: port.Source{Kind: "editor"}, URLs: []string{"https://9000.ws.example"}},
 	}}
@@ -79,7 +66,7 @@ func TestRenderListShowsVisibilityURLsAndTabState(t *testing.T) {
 
 func TestRenderListSaysWhenSharingIsOffOrTheTabIsUnknown(t *testing.T) {
 	var out strings.Builder
-	renderList(&out, []port.Listener{{Port: 3000, Addresses: []string{"::1"}}}, &port.Listing{}, nil, nil, io.ErrUnexpectedEOF)
+	renderList(&out, []port.Listener{{Port: 3000, Addresses: []string{"::1"}}}, port.Listing{}, nil, nil, io.ErrUnexpectedEOF)
 	text := testutil.StripAnsi(out.String())
 
 	assert.Assert(t, strings.Contains(text, "WS_SERVER_PROXY_ALLOW_PUBLIC"), text)
@@ -101,7 +88,7 @@ func TestClearReportsTheClosedPorts(t *testing.T) {
 
 func TestRenderListShowsTheListenersWhenThePublicPortsAreUnknown(t *testing.T) {
 	var out strings.Builder
-	renderList(&out, []port.Listener{{Port: 3000, Addresses: []string{"::1"}}}, nil, errors.New("needs a newer workspace image"), nil, io.ErrUnexpectedEOF)
+	renderList(&out, []port.Listener{{Port: 3000, Addresses: []string{"::1"}}}, port.Listing{}, errors.New("needs a newer workspace image"), nil, io.ErrUnexpectedEOF)
 	text := testutil.StripAnsi(out.String())
 
 	for _, want := range []string{"3000", "::1", "Public ports unknown: needs a newer workspace image"} {
@@ -115,7 +102,7 @@ func TestRenderListShowsForwardedPortsThatStoppedListening(t *testing.T) {
 	tab := []port.TabPort{{Port: 5000, Privacy: "private", Forwarded: true, Running: &stopped}, {Port: 6000, Privacy: "private"}}
 
 	var out strings.Builder
-	renderList(&out, nil, &port.Listing{Enabled: true, LoginRequired: true}, nil, tab, nil)
+	renderList(&out, nil, port.Listing{Enabled: true, LoginRequired: true}, nil, tab, nil)
 	text := testutil.StripAnsi(out.String())
 
 	assert.Assert(t, strings.Contains(text, "5000"), text)

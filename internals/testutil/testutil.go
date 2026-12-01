@@ -1,10 +1,14 @@
 package testutil
 
 import (
+	"encoding/json"
+	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
@@ -60,6 +64,61 @@ func ServeSession(t *testing.T, handler http.Handler) {
 	socket := wsnet.SessionSocketPath()
 	assert.NilError(t, os.MkdirAll(filepath.Dir(socket), 0o755))
 	ServeUnix(t, socket, handler)
+}
+
+type ShareServer struct {
+	Unshare  chan string
+	Released chan struct{}
+
+	mu   sync.Mutex
+	body map[string]any
+}
+
+func (s *ShareServer) Body() map[string]any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.body
+}
+
+func ServeShares(t *testing.T, loginRequired bool) *ShareServer {
+	t.Helper()
+
+	server := &ShareServer{Unshare: make(chan string, 1), Released: make(chan struct{})}
+
+	ServeSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &body)
+
+		server.mu.Lock()
+		server.body = body
+		server.mu.Unlock()
+
+		port, _ := body["port"].(float64)
+		w.Header().Set("content-type", "application/x-ndjson")
+		_, _ = fmt.Fprintf(w, `{"event":"shared","port":%[1]d,"access":"public","source":{"kind":"cli","pid":1},"urls":["https://%[1]d.ws.example"],"loginRequired":%[2]t}`+"\n", int(port), loginRequired)
+		w.(http.Flusher).Flush()
+
+		select {
+		case by := <-server.Unshare:
+			_, _ = fmt.Fprintf(w, `{"event":"unshared","port":%d,"by":%q}`+"\n", int(port), by)
+		case <-r.Context().Done():
+			close(server.Released)
+		}
+	}))
+
+	return server
+}
+
+func ServeRefusal(t *testing.T, status int, message string) {
+	t.Helper()
+
+	ServeSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := json.Marshal(map[string]string{"error": message})
+		w.WriteHeader(status)
+		_, _ = w.Write(raw)
+	}))
 }
 
 const fakeEnvReference = `envs:
