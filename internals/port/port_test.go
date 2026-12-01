@@ -117,6 +117,17 @@ func TestAnOldServerNeedsANewerImage(t *testing.T) {
 	}
 }
 
+func TestListReturnsNothingFromAMistypedAnswer(t *testing.T) {
+	testutil.ServeSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"enabled":true,"loginRequired":true,"shares":"not a list"}`)
+	}))
+
+	listing, err := port.List()
+
+	assert.ErrorContains(t, err, "error reading the public ports")
+	assert.DeepEqual(t, listing, port.Listing{})
+}
+
 func TestNoServerSaysSo(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", "")
