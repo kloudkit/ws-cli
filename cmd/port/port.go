@@ -221,7 +221,7 @@ func tabState(tabs map[int]port.TabPort, number int, tabErr error) string {
 	return state
 }
 
-var PortCmd = cli.Group("port", "next", "Share and list the workspace's ports",
+var PortCmd = cli.Group("port", "0.6.2", "Share and list the workspace's ports",
 	"Make a forwarded port public on its proxy-domain host without the workspace sign-in, list the listening ports and which are public, and tidy the editor's Ports tab.",
 	`# Share a dev server until Ctrl+C
 ws-cli port share 8000
