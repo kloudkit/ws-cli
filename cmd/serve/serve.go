@@ -66,7 +66,7 @@ var metricsCmd = cli.New("metrics", "0.2.0", "Start the Prometheus metrics serve
 		})
 	})
 
-var mcpCmd = cli.New("mcp", "next", "Serve the workspace tools to AI agents over MCP",
+var mcpCmd = cli.New("mcp", "0.6.2", "Serve the workspace tools to AI agents over MCP",
 	"Run a Model Context Protocol server on stdin and stdout, for an AI agent in the workspace to start. Its tools are the ws-cli commands that opt in: read-only ones by default, the ones that act on the workspace too with WS_AI_MCP_ALLOW_WRITE, narrowed to the groups or tools named in WS_AI_MCP_TOOLS.",
 	func(cmd *cobra.Command, args []string) error {
 		settings, warnings := mcp.ResolveSettings()

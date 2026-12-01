@@ -41,7 +41,7 @@ func PrintEnded(out io.Writer, port int, by string) {
 	styles.PrintWarning(out, fmt.Sprintf("Port %d is private again: unshared by %s", port, by))
 }
 
-var shareCmd = cli.New("share <port>", "next", "Make a forwarded port public until you stop",
+var shareCmd = cli.New("share <port>", "0.6.2", "Make a forwarded port public until you stop",
 	"Make a port answer on its proxy-domain host without the workspace sign-in, and keep it public while this command runs. Prints the public URLs; Ctrl+C, or `ws-cli port unshare` from any terminal, makes the port private again. Needs WS_SERVER_PROXY_ALLOW_PUBLIC and WS_SERVER_PROXY_DOMAIN. The /proxy/<port>/ path always needs sign-in.",
 	func(cmd *cobra.Command, args []string) error {
 		number, err := port.ParsePort(args[0])
@@ -67,7 +67,7 @@ var shareCmd = cli.New("share <port>", "next", "Make a forwarded port public unt
 		return nil
 	})
 
-var unshareCmd = cli.New("unshare <port>", "next", "Make a public port private",
+var unshareCmd = cli.New("unshare <port>", "0.6.2", "Make a public port private",
 	"End the share of a public port, whoever holds it: a `ws-cli port share` in another terminal exits, and a share set in the editor's Ports view goes back to private.",
 	func(cmd *cobra.Command, args []string) error {
 		number, err := port.ParsePort(args[0])
@@ -84,7 +84,7 @@ var unshareCmd = cli.New("unshare <port>", "next", "Make a public port private",
 		return nil
 	})
 
-var listCmd = cli.MCP(cli.New("list", "next", "List the listening ports and which are public",
+var listCmd = cli.MCP(cli.New("list", "0.6.2", "List the listening ports and which are public",
 	"List the TCP ports listening in the workspace, whether each one is public or private, its public URLs, and its state in the editor's Ports tab.",
 	func(cmd *cobra.Command, args []string) error {
 		listeners, err := port.Listeners()
@@ -100,7 +100,7 @@ var listCmd = cli.MCP(cli.New("list", "next", "List the listening ports and whic
 		return nil
 	}), cli.MCPRead)
 
-var clearCmd = cli.New("clear", "next", "Close the unused ports in the editor's Ports tab",
+var clearCmd = cli.New("clear", "0.6.2", "Close the unused ports in the editor's Ports tab",
 	"Close the forwarded ports in the editor's Ports tab whose process has exited. A port with a live process stays.",
 	func(cmd *cobra.Command, args []string) error {
 		cleared, err := port.Clear()
