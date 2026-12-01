@@ -151,13 +151,13 @@ func decodeAddress(raw string) (string, int, bool) {
 }
 
 func decode[T any](body []byte, err error, what string) (T, error) {
-	var value T
+	var zero, value T
 	if err != nil {
-		return value, err
+		return zero, err
 	}
 
 	if err := json.Unmarshal(body, &value); err != nil {
-		return value, fmt.Errorf("error reading %s: %w", what, err)
+		return zero, fmt.Errorf("error reading %s: %w", what, err)
 	}
 
 	return value, nil
