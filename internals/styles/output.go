@@ -3,13 +3,14 @@ package styles
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
 	lipgloss "charm.land/lipgloss/v2"
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/lexers"
-	chromastyles "github.com/alecthomas/chroma/v2/styles"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/lexers"
+	chromastyles "github.com/alecthomas/chroma/v3/styles"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -140,7 +141,9 @@ func highlight(text, filename string) []string {
 
 	var tokens []chroma.Token
 	if lexer := lexers.Match(filename); lexer != nil {
-		tokens, _ = chroma.Tokenise(chroma.Coalesce(lexer), nil, strings.Join(raw, "\n"))
+		if it, err := chroma.Coalesce(lexer).Tokenise(strings.Join(raw, "\n")); err == nil {
+			tokens = slices.Collect(it)
+		}
 	}
 
 	if len(tokens) == 0 {
