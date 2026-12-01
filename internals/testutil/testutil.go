@@ -87,6 +87,12 @@ func ServeShares(t *testing.T, loginRequired bool) *ShareServer {
 	server := &ShareServer{Unshare: make(chan string, 1), Released: make(chan struct{})}
 
 	ServeSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/ports/share" {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"error":"not found"}`)
+			return
+		}
+
 		var body map[string]any
 		raw, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(raw, &body)
