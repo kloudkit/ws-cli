@@ -1,7 +1,7 @@
 # Security Policy
 
 If you believe you have discovered a vulnerability in any KloudKIT project,
-**please email <info@kloudkit.com>** or open a [confidential GitHub advisory][] with a
+**please email <info@kloud.email>** or open a [confidential GitHub advisory][] with a
 clear description and proof-of-concept *(if applicable)*.
 
 Full details of our responsible disclosure process are on the [Security Advisory page][].
