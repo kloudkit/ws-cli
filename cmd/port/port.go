@@ -32,12 +32,18 @@ func PrintShared(out io.Writer, shared port.Event) {
 	}
 }
 
-func PrintEnded(out io.Writer, port int, by string) {
-	if by == "" {
+func PrintEnded(out io.Writer, port int, by string, shared bool) {
+	fmt.Fprintln(out)
+
+	if !shared {
 		return
 	}
 
-	fmt.Fprintln(out)
+	if by == "" {
+		styles.PrintSuccess(out, fmt.Sprintf("Port %d is private again", port))
+		return
+	}
+
 	styles.PrintWarning(out, fmt.Sprintf("Port %d is private again: unshared by %s", port, by))
 }
 
@@ -54,15 +60,17 @@ var shareCmd = cli.New("share <port>", "0.6.2", "Make a forwarded port public un
 
 		out := cmd.OutOrStdout()
 
-		by, err := port.Hold(ctx, number, func(shared port.Event) {
-			PrintShared(out, shared)
+		shared := false
+		by, err := port.Hold(ctx, number, func(event port.Event) {
+			shared = true
+			PrintShared(out, event)
 			server.PrintStop(out)
 		})
 		if err != nil {
 			return err
 		}
 
-		PrintEnded(out, number, by)
+		PrintEnded(out, number, by, shared)
 
 		return nil
 	})
@@ -85,7 +93,7 @@ var unshareCmd = cli.New("unshare <port>", "0.6.2", "Make a public port private"
 	})
 
 var listCmd = cli.MCP(cli.New("list", "0.6.2", "List the listening ports and which are public",
-	"List the TCP ports listening in the workspace, whether each one is public or private, its public URLs, and its state in the editor's Ports tab.",
+	"List the TCP ports listening in the workspace, other than the editor's own, whether each one is public or private, its public URLs, and its state in the editor's Ports tab.",
 	func(cmd *cobra.Command, args []string) error {
 		listeners, err := port.Listeners()
 		if err != nil {
@@ -140,8 +148,14 @@ func renderList(out io.Writer, listeners []port.Listener, listing port.Listing, 
 		addresses string
 	}
 
-	rows := make([]row, 0, len(listeners))
 	seen := map[int]bool{}
+	for _, listener := range listeners {
+		if listener.Editor {
+			seen[listener.Port] = true
+		}
+	}
+
+	rows := make([]row, 0, len(listeners))
 	add := func(number int, addresses string) {
 		if !seen[number] {
 			rows = append(rows, row{number, addresses})

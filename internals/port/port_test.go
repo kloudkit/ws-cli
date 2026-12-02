@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -35,7 +36,27 @@ func writeFile(t *testing.T, name, content string) string {
 	return path
 }
 
+func fakeEditor(t *testing.T, serverPort int, processes map[string]string, sockets map[string][]string) {
+	t.Helper()
+
+	procDir, procDirBefore, editorPortBefore := t.TempDir(), port.ProcDir, port.EditorPort
+	port.ProcDir, port.EditorPort = procDir, func() int { return serverPort }
+	t.Cleanup(func() { port.ProcDir, port.EditorPort = procDirBefore, editorPortBefore })
+
+	for pid, exe := range processes {
+		fd := filepath.Join(procDir, pid, "fd")
+		assert.NilError(t, os.MkdirAll(fd, 0o755))
+		assert.NilError(t, os.Symlink(exe, filepath.Join(procDir, pid, "exe")))
+
+		for i, inode := range sockets[pid] {
+			assert.NilError(t, os.Symlink("socket:["+inode+"]", filepath.Join(fd, strconv.Itoa(i+3))))
+		}
+	}
+}
+
 func TestListenersReadsOnlyListeningSocketsFromBothTables(t *testing.T) {
+	fakeEditor(t, 0, nil, nil)
+
 	listeners, err := port.Listeners(writeFile(t, "tcp", procNetTCP), writeFile(t, "tcp6", procNetTCP6))
 
 	assert.NilError(t, err)
@@ -43,6 +64,41 @@ func TestListenersReadsOnlyListeningSocketsFromBothTables(t *testing.T) {
 		{Port: 3000, Addresses: []string{"::1"}},
 		{Port: 8000, Addresses: []string{"127.0.0.1", "::"}},
 		{Port: 8080, Addresses: []string{"0.0.0.0"}},
+	})
+}
+
+func TestListenersMarksTheEditorsOwnPorts(t *testing.T) {
+	fakeEditor(t, 8080, map[string]string{
+		"100": port.EditorDir + "/vscode/node",
+		"200": "/usr/bin/node",
+		"300": port.EditorDir + "-other/node",
+	}, map[string][]string{
+		"100": {"5", "4"},
+		"200": {"1"},
+		"300": {"2"},
+	})
+	assert.NilError(t, os.MkdirAll(filepath.Join(port.ProcDir, "self"), 0o755))
+
+	listeners, err := port.Listeners(writeFile(t, "tcp", procNetTCP), writeFile(t, "tcp6", procNetTCP6))
+
+	assert.NilError(t, err)
+	assert.DeepEqual(t, listeners, []port.Listener{
+		{Port: 3000, Addresses: []string{"::1"}, Editor: true},
+		{Port: 8000, Addresses: []string{"127.0.0.1", "::"}},
+		{Port: 8080, Addresses: []string{"0.0.0.0"}, Editor: true},
+	})
+}
+
+func TestListenersTellsTheEditorBySocketsWhenTheServerPortIsUnknown(t *testing.T) {
+	fakeEditor(t, 0, map[string]string{"100": port.EditorDir + "/server/node", "200": "/usr/bin/python3"}, map[string][]string{"100": {"2"}, "200": {"5"}})
+
+	listeners, err := port.Listeners(writeFile(t, "tcp", procNetTCP), writeFile(t, "tcp6", procNetTCP6))
+
+	assert.NilError(t, err)
+	assert.DeepEqual(t, listeners, []port.Listener{
+		{Port: 3000, Addresses: []string{"::1"}},
+		{Port: 8000, Addresses: []string{"127.0.0.1", "::"}},
+		{Port: 8080, Addresses: []string{"0.0.0.0"}, Editor: true},
 	})
 }
 
