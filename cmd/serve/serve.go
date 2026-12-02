@@ -151,10 +151,12 @@ func serveShared(cmd *cobra.Command, root string, announce func(io.Writer, strin
 		stopHolding()
 	}()
 
-	by, err := port.Hold(holding, number, func(shared port.Event) {
+	shared := false
+	by, err := port.Hold(holding, number, func(event port.Event) {
+		shared = true
 		announce(out, server.DisplayURL(listener.Addr()))
 		fmt.Fprintln(out)
-		portcmd.PrintShared(out, shared)
+		portcmd.PrintShared(out, event)
 		server.PrintStop(out)
 	})
 
@@ -167,7 +169,7 @@ func serveShared(cmd *cobra.Command, root string, announce func(io.Writer, strin
 		return err
 	}
 
-	portcmd.PrintEnded(out, number, by)
+	portcmd.PrintEnded(out, number, by, shared)
 
 	return nil
 }

@@ -10,20 +10,31 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/kloudkit/ws-cli/internals/config"
 	wsnet "github.com/kloudkit/ws-cli/internals/net"
 )
 
-var ProcNetFiles = []string{"/proc/net/tcp", "/proc/net/tcp6"}
+var (
+	ProcNetFiles = []string{"/proc/net/tcp", "/proc/net/tcp6"}
+	ProcDir      = "/proc"
+	EditorDir    = "/usr/lib/workspace"
+	EditorPort   = func() int {
+		port, _ := config.ResolveInt("server", "port")
+		return int(port)
+	}
+)
 
 const listenState = "0A"
 
 type Listener struct {
 	Port      int
 	Addresses []string
+	Editor    bool
 }
 
 type Source struct {
@@ -89,6 +100,7 @@ func Listeners(files ...string) ([]Listener, error) {
 	}
 
 	byPort := map[int][]string{}
+	inodes := map[int][]string{}
 	read := 0
 
 	for _, file := range files {
@@ -101,14 +113,19 @@ func Listeners(files ...string) ([]Listener, error) {
 		lines := strings.Split(string(data), "\n")
 		for _, line := range lines[1:] {
 			fields := strings.Fields(line)
-			if len(fields) < 4 || fields[3] != listenState {
+			if len(fields) < 10 || fields[3] != listenState {
 				continue
 			}
 
 			address, port, ok := decodeAddress(fields[1])
-			if ok && !slices.Contains(byPort[port], address) {
+			if !ok {
+				continue
+			}
+
+			if !slices.Contains(byPort[port], address) {
 				byPort[port] = append(byPort[port], address)
 			}
+			inodes[port] = append(inodes[port], fields[9])
 		}
 	}
 
@@ -116,15 +133,60 @@ func Listeners(files ...string) ([]Listener, error) {
 		return nil, errors.New("cannot read the listening ports from /proc/net/tcp or /proc/net/tcp6")
 	}
 
+	editorPort, editorSockets := EditorPort(), editorSockets()
+
 	listeners := make([]Listener, 0, len(byPort))
 	for port, addresses := range byPort {
 		slices.Sort(addresses)
-		listeners = append(listeners, Listener{Port: port, Addresses: addresses})
+		editor := port == editorPort || allEditor(inodes[port], editorSockets)
+		listeners = append(listeners, Listener{Port: port, Addresses: addresses, Editor: editor})
 	}
 
 	slices.SortFunc(listeners, func(a, b Listener) int { return a.Port - b.Port })
 
 	return listeners, nil
+}
+
+func allEditor(inodes []string, editorSockets map[string]bool) bool {
+	for _, inode := range inodes {
+		if !editorSockets[inode] {
+			return false
+		}
+	}
+
+	return true
+}
+
+func editorSockets() map[string]bool {
+	sockets := map[string]bool{}
+
+	entries, err := os.ReadDir(ProcDir)
+	if err != nil {
+		return sockets
+	}
+
+	root := strings.TrimSuffix(EditorDir, "/") + "/"
+
+	for _, entry := range entries {
+		if _, err := strconv.Atoi(entry.Name()); err != nil {
+			continue
+		}
+
+		process := filepath.Join(ProcDir, entry.Name())
+		if exe, err := os.Readlink(filepath.Join(process, "exe")); err != nil || !strings.HasPrefix(exe, root) {
+			continue
+		}
+
+		fds, _ := os.ReadDir(filepath.Join(process, "fd"))
+		for _, fd := range fds {
+			target, _ := os.Readlink(filepath.Join(process, "fd", fd.Name()))
+			if inode, ok := strings.CutPrefix(target, "socket:["); ok {
+				sockets[strings.TrimSuffix(inode, "]")] = true
+			}
+		}
+	}
+
+	return sockets
 }
 
 func decodeAddress(raw string) (string, int, bool) {
