@@ -22,12 +22,6 @@ const scaffoldTemplate = `---
         msg: Hello world! 👋
 `
 
-var skippableSections = []struct{ flag, key, desc string }{
-	{"skip-extensions", "skip_extensions", "Skip installing VS Code extensions"},
-	{"skip-completion", "skip_completion", "Skip configuring shell completion"},
-	{"skip-repository", "skip_repository", "Skip enabling the vendor APT repository"},
-}
-
 var installCmd = cli.New("install <name>", "0.2.0", "Install additional pre-configured features",
 	"Run a feature's playbook to install it. Pass variables with --opt KEY=VAL, and skip parts you do not want with --skip-extensions, --skip-completion, or --skip-repository.",
 	func(cmd *cobra.Command, args []string) error {
@@ -91,7 +85,7 @@ var listCmd = cli.MCP(cli.New("list", "0.2.0", "List available features that can
 	}), cli.MCPRead)
 
 var infoCmd = cli.MCP(cli.New("info <name>", "0.2.0", "Show detailed information about a feature",
-	"Show a feature's description and the variables it accepts when it is installed.",
+	"Show a feature's description and the options it accepts, each with its default.",
 	func(cmd *cobra.Command, args []string) error {
 		out := cmd.OutOrStdout()
 
@@ -103,10 +97,15 @@ var infoCmd = cli.MCP(cli.New("info <name>", "0.2.0", "Show detailed information
 		styles.PrintTitle(out, feature.Name)
 		styles.PrintText(out, feature.Description)
 
-		if len(feature.Vars) > 0 {
+		if len(feature.Options) > 0 {
+			options := make([]styles.Pair, len(feature.Options))
+			for i, option := range feature.Options {
+				options[i] = styles.Pair{Key: option.Name, Value: option.Default}
+			}
+
 			fmt.Fprintln(out)
 			styles.PrintSubHeader(out, "Options")
-			styles.PrintBullets(out, feature.Vars)
+			styles.PrintKeyValues(out, options...)
 		}
 
 		return nil
@@ -178,14 +177,14 @@ func featureDirs(cmd *cobra.Command) []string {
 func buildVars(cmd *cobra.Command) map[string]any {
 	opts, _ := cmd.Flags().GetStringToString("opt")
 
-	vars := make(map[string]any, len(opts)+len(skippableSections))
+	vars := make(map[string]any, len(opts)+len(features.SkippableSections))
 	for key, value := range opts {
 		vars[key] = value
 	}
 
-	for _, section := range skippableSections {
-		if cli.Bool(cmd, section.flag) {
-			vars[section.key] = "true"
+	for _, section := range features.SkippableSections {
+		if cli.Bool(cmd, section.Flag) {
+			vars[section.Key] = "true"
 		}
 	}
 
@@ -195,8 +194,8 @@ func buildVars(cmd *cobra.Command) map[string]any {
 func addInstallFlags(cmd *cobra.Command) {
 	cmd.PersistentFlags().StringToString("opt", map[string]string{}, "Optional variables to use during installation, from the ones feature info lists")
 
-	for _, section := range skippableSections {
-		cmd.Flags().Bool(section.flag, false, section.desc)
+	for _, section := range features.SkippableSections {
+		cmd.Flags().Bool(section.Flag, false, section.Desc)
 	}
 }
 

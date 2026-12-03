@@ -2,6 +2,7 @@ package features
 
 import (
 	"fmt"
+	"iter"
 	"maps"
 	"os"
 	"path/filepath"
@@ -20,12 +21,29 @@ const (
 	SourceOverride FeatureSource = "override"
 )
 
+type Option struct {
+	Name    string
+	Default string
+}
+
 type Feature struct {
 	Name        string
 	Description string
-	Vars        []string
+	Options     []Option
 	Source      FeatureSource
 }
+
+type SkippableSection struct {
+	Flag, Key, Desc, TasksFrom string
+}
+
+var SkippableSections = []SkippableSection{
+	{"skip-extensions", "skip_extensions", "Skip installing VS Code extensions", "vscode_extensions"},
+	{"skip-completion", "skip_completion", "Skip configuring shell completion", "cli_completion"},
+	{"skip-repository", "skip_repository", "Skip enabling the vendor APT repository", "apt_repository"},
+}
+
+var roleIncludes = []string{"include_role", "import_role", "ansible.builtin.include_role", "ansible.builtin.import_role"}
 
 type ListResult struct {
 	Features []*Feature
@@ -41,8 +59,9 @@ func ParseFeatureFile(filePath string) (*Feature, error) {
 	}
 
 	var plays []struct {
-		Name string         `yaml:"name"`
-		Vars map[string]any `yaml:"vars"`
+		Name  string    `yaml:"name"`
+		Vars  yaml.Node `yaml:"vars"`
+		Tasks yaml.Node `yaml:"tasks"`
 	}
 	if err := yaml.Unmarshal(data, &plays); err != nil {
 		return nil, fmt.Errorf("failed to parse YAML from %s: %w", filePath, err)
@@ -52,11 +71,115 @@ func ParseFeatureFile(filePath string) (*Feature, error) {
 		return nil, fmt.Errorf("no playbook tasks found in %s", filePath)
 	}
 
+	declared := map[string]string{}
+	for key, value := range pairs(&plays[0].Vars) {
+		declared[key] = displayDefault(value)
+	}
+
+	var options []Option
+	for _, name := range slices.Sorted(maps.Keys(declared)) {
+		if !strings.HasPrefix(name, "_") {
+			options = append(options, Option{Name: name, Default: declared[name]})
+		}
+	}
+
+	included := map[string]bool{}
+	for _, play := range plays {
+		collectRoleTasks(&play.Tasks, included)
+	}
+
+	for _, section := range SkippableSections {
+		if _, ok := declared[section.Key]; !ok && included[section.TasksFrom] {
+			options = append(options, Option{Name: section.Key, Default: "false"})
+		}
+	}
+
 	return &Feature{
 		Name:        strings.TrimSuffix(filepath.Base(filePath), ".yaml"),
 		Description: strings.TrimSpace(jinjaExpr.ReplaceAllString(plays[0].Name, "")),
-		Vars:        slices.Sorted(maps.Keys(plays[0].Vars)),
+		Options:     options,
 	}, nil
+}
+
+func pairs(mapping *yaml.Node) iter.Seq2[string, *yaml.Node] {
+	return func(yield func(string, *yaml.Node) bool) {
+		if mapping.Kind != yaml.MappingNode {
+			return
+		}
+
+		for i := 0; i+1 < len(mapping.Content); i += 2 {
+			if key := mapping.Content[i]; key.Kind == yaml.ScalarNode && !yield(key.Value, mapping.Content[i+1]) {
+				return
+			}
+		}
+	}
+}
+
+func lookup(mapping *yaml.Node, name string) string {
+	for key, value := range pairs(mapping) {
+		if key == name && value.Kind == yaml.ScalarNode {
+			return value.Value
+		}
+	}
+
+	return ""
+}
+
+func collectRoleTasks(tasks *yaml.Node, included map[string]bool) {
+	if tasks.Kind != yaml.SequenceNode {
+		return
+	}
+
+	for _, task := range tasks.Content {
+		for key, value := range pairs(task) {
+			switch {
+			case key == "block" || key == "rescue" || key == "always":
+				collectRoleTasks(value, included)
+			case slices.Contains(roleIncludes, key) && lookup(value, "name") == "workspace":
+				included[strings.TrimSuffix(lookup(value, "tasks_from"), ".yaml")] = true
+			}
+		}
+	}
+}
+
+func displayDefault(node *yaml.Node) string {
+	switch {
+	case node.Kind == yaml.AliasNode && node.Alias != nil:
+		return displayDefault(node.Alias)
+	case node.Kind == yaml.SequenceNode || node.Kind == yaml.MappingNode:
+		out, err := yaml.Marshal(flowStyle(node))
+		if err != nil {
+			return ""
+		}
+
+		return strings.TrimSpace(string(out))
+	case node.ShortTag() == "!!null":
+		return "null"
+	case node.Value == "":
+		return `""`
+	default:
+		return node.Value
+	}
+}
+
+func flowStyle(node *yaml.Node) *yaml.Node {
+	if node.Kind == yaml.AliasNode && node.Alias != nil {
+		return flowStyle(node.Alias)
+	}
+
+	out := *node
+	out.Anchor, out.HeadComment, out.LineComment, out.FootComment = "", "", "", ""
+	out.Content = make([]*yaml.Node, len(node.Content))
+
+	if out.Kind == yaml.SequenceNode || out.Kind == yaml.MappingNode {
+		out.Style |= yaml.FlowStyle
+	}
+
+	for i, child := range node.Content {
+		out.Content[i] = flowStyle(child)
+	}
+
+	return &out
 }
 
 func resolveOwner(dirs []string, name string) (string, FeatureSource, error) {

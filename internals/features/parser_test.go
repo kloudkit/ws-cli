@@ -21,15 +21,47 @@ func _write(t *testing.T, dir string, files map[string]string) {
 	}
 }
 
+const _nested = `  tasks:
+    - name: outer
+      block:
+        - name: inner
+          block:
+            - name: noop
+          always:
+            - name: a
+              ansible.builtin.import_role:
+                name: workspace
+                tasks_from: cli_completion.yaml
+      rescue:
+        - name: r
+          include_role:
+            name: workspace
+            tasks_from: apt_repository
+`
+
+func _include(action, role, from string) string {
+	return "    - name: i\n      " + action + ":\n        name: " + role + "\n        tasks_from: " + from + "\n"
+}
+
 func TestParseFeatureFile(t *testing.T) {
 	cases := []struct {
 		name, content, desc string
-		vars                []string
+		options             []Option
 		err                 string
 	}{
-		{"WithVars", _play("Install Test Feature") + "  vars:\n    repo: x\n    gpg: y\n  tasks:\n    - name: t\n", "Install Test Feature", []string{"gpg", "repo"}, ""},
+		{"WithVars", _play("Install Test Feature") + "  vars:\n    repo: x\n    gpg: y\n  tasks:\n    - name: t\n", "Install Test Feature", []Option{{"gpg", "y"}, {"repo", "x"}}, ""},
 		{"NoVars", _play("Install Feature Without Vars"), "Install Feature Without Vars", nil, ""},
-		{"StripsJinja", _play(`"Install .NET {{ dotnet_version }}"`), "Install .NET", nil, ""},
+		{"HidesPrivate", _play("F") + "  vars:\n    _pattern: x\n    version: \"1.0\"\n", "F", []Option{{"version", "1.0"}}, ""},
+		{"KeepsScalarAsWritten", _play("F") + "  vars:\n    version: 10.0\n    quoted: \"8.10\"\n    flag: false\n", "F", []Option{{"flag", "false"}, {"quoted", "8.10"}, {"version", "10.0"}}, ""},
+		{"ShowsEmptyNullAndJinja", _play("F") + "  vars:\n    empty: \"\"\n    none:\n    tilde: ~\n    url: \"{{ base }}/v{{ version }}\"\n", "F", []Option{{"empty", `""`}, {"none", "null"}, {"tilde", "null"}, {"url", "{{ base }}/v{{ version }}"}}, ""},
+		{"ShowsCollectionsAsFlow", _play("F") + "  vars:\n    list:\n      - a # note\n      - \"b c\"\n    map:\n      k: v\n", "F", []Option{{"list", `[a, "b c"]`}, {"map", "{k: v}"}}, ""},
+		{"SkipsInOrder", _play("F") + "  vars:\n    version: \"1\"\n  tasks:\n" + _include("ansible.builtin.include_role", "workspace", "apt_repository.yaml") + _include("include_role", "workspace", "cli_completion.yaml") + _include("import_role", "workspace", "vscode_extensions.yaml"), "F", []Option{{"version", "1"}, {"skip_extensions", "false"}, {"skip_completion", "false"}, {"skip_repository", "false"}}, ""},
+		{"SkipsInsideBlocks", _play("F") + _nested, "F", []Option{{"skip_completion", "false"}, {"skip_repository", "false"}}, ""},
+		{"TasksFromWithoutExtension", _play("F") + "  tasks:\n" + _include("ansible.builtin.include_role", "workspace", "vscode_extensions"), "F", []Option{{"skip_extensions", "false"}}, ""},
+		{"DeclaredSkipWins", _play("F") + "  vars:\n    skip_extensions: true\n  tasks:\n" + _include("include_role", "workspace", "vscode_extensions.yaml"), "F", []Option{{"skip_extensions", "true"}}, ""},
+		{"IgnoresOtherRoles", _play("F") + "  tasks:\n" + _include("include_role", "other", "vscode_extensions.yaml") + _include("include_role", "workspace", "apt.yaml"), "F", nil, ""},
+		{"IgnoresUnknownShapes", _play("F") + "  vars: \"{{ x }}\"\n  tasks:\n    - just a string\n    - block: nope\n    - include_role: workspace\n", "F", nil, ""},
+		{"StripsJinja", _play(`"Install .NET {{ version }}"`), "Install .NET", nil, ""},
 		{"StripsInnerJinja", _play(`"Install {{ x }} tools"`), "Install tools", nil, ""},
 		{"EmptyArray", "---\n[]\n", "", nil, "no playbook tasks found"},
 		{"Invalid", _bad, "", nil, "failed to parse YAML"},
@@ -45,7 +77,7 @@ func TestParseFeatureFile(t *testing.T) {
 				return
 			}
 			assert.NilError(t, err)
-			assert.DeepEqual(t, &Feature{Name: "my-feature", Description: c.desc, Vars: c.vars}, feature)
+			assert.DeepEqual(t, &Feature{Name: "my-feature", Description: c.desc, Options: c.options}, feature)
 		})
 	}
 }
