@@ -2,9 +2,9 @@
   Templates Available ────────────────────────────────────────── 4
 
   • ansible      — /etc/ansible/ansible.cfg
-  • markdownlint — ~/.config/markdownlint/config
+  • markdownlint — /etc/markdownlint/config
   • ruff         — ~/.config/ruff/ruff.toml
-  • yamllint     — ~/.config/yamllint/config
+  • yamllint     — /etc/yamllint/config
 
   Quick actions
     ws template apply <name>         Apply a template

@@ -22,7 +22,7 @@ var SupportedTemplates = map[string]Config{
 		OutputName: "ansible.cfg",
 	},
 	"markdownlint": {
-		SourcePath: ".config/markdownlint/config",
+		SourcePath: "/etc/markdownlint/config",
 		OutputName: ".markdownlint.json",
 	},
 	"ruff": {
@@ -30,7 +30,7 @@ var SupportedTemplates = map[string]Config{
 		OutputName: ".ruff.toml",
 	},
 	"yamllint": {
-		SourcePath: ".config/yamllint/config",
+		SourcePath: "/etc/yamllint/config",
 		OutputName: ".yamllint",
 	},
 }

@@ -11,7 +11,7 @@ import (
 func TestLookup(t *testing.T) {
 	config, err := lookup("markdownlint")
 	assert.NilError(t, err)
-	assert.DeepEqual(t, config, Config{SourcePath: ".config/markdownlint/config", OutputName: ".markdownlint.json"})
+	assert.DeepEqual(t, config, Config{SourcePath: "/etc/markdownlint/config", OutputName: ".markdownlint.json"})
 
 	_, err = lookup("nonexistent")
 	assert.ErrorContains(t, err, "template 'nonexistent' not found")
@@ -49,21 +49,22 @@ func TestApplyTemplate(t *testing.T) {
 	assert.NilError(t, err)
 	assert.Equal(t, string(content), "line-length = 88")
 
-	assert.ErrorContains(t, ApplyTemplate("yamllint", target, false), "template source file not found")
+	t.Setenv("HOME", t.TempDir())
+	assert.ErrorContains(t, ApplyTemplate("ruff", target, true), "template source file not found")
 }
 
 func TestShowTemplate(t *testing.T) {
-	const body = "extends: default\nrules:\n  line-length:\n    max: 120"
-	seedTemplate(t, ".config/yamllint/config", body)
+	const body = "line-length = 120"
+	seedTemplate(t, ".config/ruff/ruff.toml", body)
 
-	content, err := ShowTemplate("yamllint", false)
+	content, err := ShowTemplate("ruff", false)
 	assert.NilError(t, err)
 	assert.Equal(t, content, body)
 
 	t.Chdir(t.TempDir())
-	assert.NilError(t, os.WriteFile(".yamllint", []byte("local"), 0o644))
+	assert.NilError(t, os.WriteFile(".ruff.toml", []byte("local"), 0o644))
 
-	content, err = ShowTemplate("yamllint", true)
+	content, err = ShowTemplate("ruff", true)
 	assert.NilError(t, err)
 	assert.Equal(t, content, "local")
 }
