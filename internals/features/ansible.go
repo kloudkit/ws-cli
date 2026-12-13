@@ -9,6 +9,44 @@ import (
 	"strings"
 )
 
+const ansibleCollections = "/usr/local/share/ansible/collections"
+
+var ansiblePlaybook = "/usr/local/lib/uv/tools/ansible-core/bin/ansible-playbook"
+
+func isolatedEnviron() []string {
+	environ := make([]string, 0, len(os.Environ()))
+
+	for _, entry := range os.Environ() {
+		key, _, _ := strings.Cut(entry, "=")
+
+		if (strings.HasPrefix(key, "ANSIBLE_") && key != "ANSIBLE_VERBOSITY") || slices.Contains([]string{"PYTHONPATH", "PYTHONHOME", "PYTHONUSERBASE"}, key) {
+			continue
+		}
+
+		environ = append(environ, entry)
+	}
+
+	return environ
+}
+
+func playbookCommand(args []string) *exec.Cmd {
+	if _, err := os.Stat(ansiblePlaybook); err != nil {
+		// Images without the shared uv tool layout ship ansible-playbook on PATH only.
+		cmd := exec.Command("ansible-playbook", args...)
+		cmd.Env = os.Environ()
+
+		return cmd
+	}
+
+	cmd := exec.Command(ansiblePlaybook, args...)
+	cmd.Env = append(isolatedEnviron(),
+		"ANSIBLE_CONFIG=/etc/ansible/ansible.cfg",
+		"ANSIBLE_COLLECTIONS_PATH="+ansibleCollections,
+	)
+
+	return cmd
+}
+
 func RunPlaybook(featurePath string, vars map[string]any) error {
 	args := []string{featurePath}
 
@@ -20,8 +58,8 @@ func RunPlaybook(featurePath string, vars map[string]any) error {
 		args = append(args, "--extra-vars", strings.Join(extraVars, " "))
 	}
 
-	cmd := exec.Command("ansible-playbook", args...)
-	cmd.Env = append(os.Environ(),
+	cmd := playbookCommand(args)
+	cmd.Env = append(cmd.Env,
 		"ANSIBLE_DISPLAY_OK_HOSTS=0",
 		"ANSIBLE_DISPLAY_FAILED_STDERR=0",
 		"ANSIBLE_DISPLAY_SKIPPED_HOSTS=0",
