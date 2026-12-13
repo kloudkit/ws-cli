@@ -9,9 +9,12 @@ import (
 	"strings"
 )
 
-const ansibleCollections = "/usr/local/share/ansible/collections"
+const (
+	ansibleCollections = "/usr/share/ansible/collections"
+	ansiblePython      = "/usr/local/bin/python3"
+)
 
-var ansiblePlaybook = "/usr/local/lib/uv/tools/ansible-core/bin/ansible-playbook"
+var ansiblePlaybook = "/usr/local/bin/ansible-playbook"
 
 func isolatedEnviron() []string {
 	environ := make([]string, 0, len(os.Environ()))
@@ -19,7 +22,7 @@ func isolatedEnviron() []string {
 	for _, entry := range os.Environ() {
 		key, _, _ := strings.Cut(entry, "=")
 
-		if (strings.HasPrefix(key, "ANSIBLE_") && key != "ANSIBLE_VERBOSITY") || slices.Contains([]string{"PYTHONPATH", "PYTHONHOME", "PYTHONUSERBASE"}, key) {
+		if (strings.HasPrefix(key, "ANSIBLE_") && key != "ANSIBLE_VERBOSITY") || slices.Contains([]string{"PYTHONPATH", "PYTHONHOME"}, key) {
 			continue
 		}
 
@@ -31,18 +34,18 @@ func isolatedEnviron() []string {
 
 func playbookCommand(args []string) *exec.Cmd {
 	if _, err := os.Stat(ansiblePlaybook); err != nil {
-		// Images without the shared uv tool layout ship ansible-playbook on PATH only.
+		// Images that install Ansible per user ship ansible-playbook on PATH only.
 		cmd := exec.Command("ansible-playbook", args...)
 		cmd.Env = os.Environ()
 
 		return cmd
 	}
 
-	cmd := exec.Command(ansiblePlaybook, args...)
+	// -s keeps the user site out of the controller only; the modules it starts still use it.
+	cmd := exec.Command(ansiblePython, append([]string{"-s", ansiblePlaybook}, args...)...)
 	cmd.Env = append(isolatedEnviron(),
 		"ANSIBLE_CONFIG=/etc/ansible/ansible.cfg",
 		"ANSIBLE_COLLECTIONS_PATH="+ansibleCollections,
-		"PYTHONNOUSERSITE=1",
 	)
 
 	return cmd

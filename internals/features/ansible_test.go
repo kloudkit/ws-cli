@@ -28,23 +28,19 @@ func TestPlaybookCommandIsolatesSharedController(t *testing.T) {
 	t.Setenv("ANSIBLE_VERBOSITY", "2")
 	t.Setenv("PYTHONPATH", "/tmp/hostile")
 	t.Setenv("PYTHONHOME", "/tmp/hostile")
-	t.Setenv("PYTHONUSERBASE", "/tmp/hostile")
 
 	cmd := playbookCommand([]string{"feature.yaml"})
 
-	assert.Equal(t, cmd.Path, path)
-	assert.DeepEqual(t, cmd.Args, []string{path, "feature.yaml"})
+	assert.DeepEqual(t, cmd.Args, []string{ansiblePython, "-s", path, "feature.yaml"})
 	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_CONFIG=/etc/ansible/ansible.cfg"))
 	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_COLLECTIONS_PATH="+ansibleCollections))
 	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_VERBOSITY=2"))
-	assert.Assert(t, slices.Contains(cmd.Env, "PYTHONNOUSERSITE=1"))
 
 	for _, entry := range []string{
 		"ANSIBLE_CONFIG=/tmp/hostile.cfg",
 		"ANSIBLE_LIBRARY=/tmp/hostile",
 		"PYTHONPATH=/tmp/hostile",
 		"PYTHONHOME=/tmp/hostile",
-		"PYTHONUSERBASE=/tmp/hostile",
 	} {
 		assert.Assert(t, !slices.Contains(cmd.Env, entry), entry)
 	}
