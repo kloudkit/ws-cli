@@ -37,6 +37,7 @@ func TestPlaybookCommandIsolatesSharedController(t *testing.T) {
 	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_CONFIG=/etc/ansible/ansible.cfg"))
 	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_COLLECTIONS_PATH="+ansibleCollections))
 	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_VERBOSITY=2"))
+	assert.Assert(t, slices.Contains(cmd.Env, "PYTHONNOUSERSITE=1"))
 
 	for _, entry := range []string{
 		"ANSIBLE_CONFIG=/tmp/hostile.cfg",

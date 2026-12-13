@@ -42,6 +42,7 @@ func playbookCommand(args []string) *exec.Cmd {
 	cmd.Env = append(isolatedEnviron(),
 		"ANSIBLE_CONFIG=/etc/ansible/ansible.cfg",
 		"ANSIBLE_COLLECTIONS_PATH="+ansibleCollections,
+		"PYTHONNOUSERSITE=1",
 	)
 
 	return cmd
