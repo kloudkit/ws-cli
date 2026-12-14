@@ -9,12 +9,12 @@ import (
 	"strings"
 )
 
-const (
-	ansibleCollections = "/usr/share/ansible/collections"
-	ansiblePython      = "/usr/local/bin/python3"
-)
+const ansibleCollections = "/usr/share/ansible/collections"
 
-var ansiblePlaybook = "/usr/local/bin/ansible-playbook"
+var (
+	ansiblePlaybook = "/usr/local/bin/ansible-playbook"
+	ansiblePython   = "/usr/local/bin/python3"
+)
 
 func isolatedEnviron() []string {
 	environ := make([]string, 0, len(os.Environ()))
@@ -32,8 +32,18 @@ func isolatedEnviron() []string {
 	return environ
 }
 
+func sharedController() bool {
+	for _, path := range []string{ansiblePlaybook, ansiblePython} {
+		if _, err := os.Stat(path); err != nil {
+			return false
+		}
+	}
+
+	return true
+}
+
 func playbookCommand(args []string) *exec.Cmd {
-	if _, err := os.Stat(ansiblePlaybook); err != nil {
+	if !sharedController() {
 		// Images that install Ansible per user ship ansible-playbook on PATH only.
 		cmd := exec.Command("ansible-playbook", args...)
 		cmd.Env = os.Environ()
