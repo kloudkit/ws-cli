@@ -33,6 +33,7 @@ func TestPlaybookCommandIsolatesSharedController(t *testing.T) {
 	_withController(t, path, python)
 
 	t.Setenv("ANSIBLE_CONFIG", "/tmp/hostile.cfg")
+	t.Setenv("ANSIBLE_COLLECTIONS_PATH", "/tmp/hostile")
 	t.Setenv("ANSIBLE_LIBRARY", "/tmp/hostile")
 	t.Setenv("ANSIBLE_VERBOSITY", "2")
 	t.Setenv("PYTHONPATH", "/tmp/hostile")
@@ -42,11 +43,11 @@ func TestPlaybookCommandIsolatesSharedController(t *testing.T) {
 
 	assert.DeepEqual(t, cmd.Args, []string{python, "-s", path, "feature.yaml"})
 	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_CONFIG=/etc/ansible/ansible.cfg"))
-	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_COLLECTIONS_PATH="+ansibleCollections))
 	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_VERBOSITY=2"))
 
 	for _, entry := range []string{
 		"ANSIBLE_CONFIG=/tmp/hostile.cfg",
+		"ANSIBLE_COLLECTIONS_PATH=/tmp/hostile",
 		"ANSIBLE_LIBRARY=/tmp/hostile",
 		"PYTHONPATH=/tmp/hostile",
 		"PYTHONHOME=/tmp/hostile",
@@ -64,7 +65,6 @@ func TestPlaybookCommandFallsBackToPath(t *testing.T) {
 
 	assert.DeepEqual(t, cmd.Args, []string{"ansible-playbook", "feature.yaml"})
 	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_LIBRARY=/tmp/library"))
-	assert.Assert(t, !slices.Contains(cmd.Env, "ANSIBLE_COLLECTIONS_PATH="+ansibleCollections))
 }
 
 func TestPlaybookCommandFallsBackWithoutSharedPython(t *testing.T) {

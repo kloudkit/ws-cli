@@ -9,8 +9,6 @@ import (
 	"strings"
 )
 
-const ansibleCollections = "/usr/share/ansible/collections"
-
 var (
 	ansiblePlaybook = "/usr/local/bin/ansible-playbook"
 	ansiblePython   = "/usr/local/bin/python3"
@@ -53,10 +51,7 @@ func playbookCommand(args []string) *exec.Cmd {
 
 	// -s keeps the user site out of the controller only; the modules it starts still use it.
 	cmd := exec.Command(ansiblePython, append([]string{"-s", ansiblePlaybook}, args...)...)
-	cmd.Env = append(isolatedEnviron(),
-		"ANSIBLE_CONFIG=/etc/ansible/ansible.cfg",
-		"ANSIBLE_COLLECTIONS_PATH="+ansibleCollections,
-	)
+	cmd.Env = append(isolatedEnviron(), "ANSIBLE_CONFIG=/etc/ansible/ansible.cfg")
 
 	return cmd
 }
