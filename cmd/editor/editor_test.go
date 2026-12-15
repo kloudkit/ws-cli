@@ -102,6 +102,27 @@ func TestOpenModalExcludesTabFlags(t *testing.T) {
 	}
 }
 
+func TestTimeoutBoundsTheWaitForTheEditor(t *testing.T) {
+	testutil.FakeWorkspace(t)
+	testutil.StartIPC(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		_, _ = w.Write([]byte(`{"opened":true}`))
+	}))
+
+	dir := t.TempDir()
+
+	for _, args := range [][]string{{"open", "README.md"}, {"reveal", dir}, {"terminal", "--cwd", dir}} {
+		_, err := clitest.Run(EditorCmd, "", append(args, "--timeout", "100ms")...)
+		assert.Error(t, err, "the workspace editor did not answer within 100ms", args[0])
+
+		_, err = clitest.Run(EditorCmd, "", append(args, "--timeout", "2s")...)
+		assert.NilError(t, err, args[0])
+
+		_, err = clitest.Run(EditorCmd, "", append(args, "--timeout", "0s")...)
+		assert.Error(t, err, "--timeout must be positive, got 0s", args[0])
+	}
+}
+
 const waiting = "  Waiting for you to confirm the download in the editor…\n"
 
 func runEditor(t *testing.T, stdin string, args ...string) (stdout, stderr string, code int, err error) {

@@ -136,7 +136,12 @@ var openCmd = cli.MCP(cli.New("open <file>", "0.5.0", "Open a file in the editor
 			}
 		}
 
-		return editoripc.Open(req)
+		wait, err := answerWait(cmd)
+		if err != nil {
+			return err
+		}
+
+		return editoripc.Open(req, wait)
 	}), cli.MCPWrite, cli.MCPFlags("selection", "preview"))
 
 var downloadCmd = cli.New("download <path>", "0.6.1", "Download a file to your computer",
@@ -189,7 +194,12 @@ var revealCmd = cli.MCP(cli.New("reveal <path>", "0.6.1", "Reveal a file or fold
 			return err
 		}
 
-		return editoripc.Reveal(path)
+		wait, err := answerWait(cmd)
+		if err != nil {
+			return err
+		}
+
+		return editoripc.Reveal(path, wait)
 	}), cli.MCPWrite)
 
 var terminalCmd = cli.New("terminal [-- command...]", "0.6.1", "Open a terminal session in the editor",
@@ -204,8 +214,22 @@ var terminalCmd = cli.New("terminal [-- command...]", "0.6.1", "Open a terminal 
 			return fmt.Errorf("%s: not a directory", cwd)
 		}
 
-		return editoripc.OpenTerminal(editoripc.TerminalRequest{Cwd: cwd, Name: cli.String(cmd, "name"), Command: strings.Join(args, " ")})
+		wait, err := answerWait(cmd)
+		if err != nil {
+			return err
+		}
+
+		return editoripc.OpenTerminal(editoripc.TerminalRequest{Cwd: cwd, Name: cli.String(cmd, "name"), Command: strings.Join(args, " ")}, wait)
 	})
+
+func answerWait(cmd *cobra.Command) (time.Duration, error) {
+	wait := cli.Duration(cmd, "timeout")
+	if wait <= 0 {
+		return 0, fmt.Errorf("--timeout must be positive, got %s", wait)
+	}
+
+	return wait, nil
+}
 
 var EditorCmd = cli.Group("editor", "0.5.0", "Inspect and drive the active editor session",
 	"Query and control the running editor window: list open tabs, read diagnostics and the current selection, open, reveal, or download a file, or open a terminal. Blocked over SSH, where there is no browser editor to reach.",
@@ -520,4 +544,8 @@ echo '{"message": "Deploy now?", "actions": ["Yes", "No"]}' | ws-cli editor noti
 	reapCmd.Args, reapCmd.Hidden = cobra.ExactArgs(1), true
 	terminalCmd.Flags().String("cwd", ".", "Working directory for the terminal")
 	terminalCmd.Flags().String("name", "", "Terminal tab name")
+
+	for _, cmd := range []*cobra.Command{openCmd, revealCmd, terminalCmd} {
+		cmd.Flags().Duration("timeout", editoripc.AnswerWait, "How long to wait for the editor to answer, such as 10s")
+	}
 }

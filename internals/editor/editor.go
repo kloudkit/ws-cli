@@ -126,25 +126,27 @@ func FetchSelection() ([]byte, error) {
 	return fetch(map[string]any{"type": "editorSelection"})
 }
 
-func Open(req OpenRequest) error {
-	_, err := net.SendEnvelope(req.Path, struct {
+const AnswerWait = 3 * time.Second
+
+func Open(req OpenRequest, wait time.Duration) error {
+	_, err := fetchWithin(req.Path, struct {
 		Type string `json:"type"`
 		OpenRequest
-	}{"editorOpen", req})
+	}{"editorOpen", req}, wait)
 
 	return err
 }
 
-func Reveal(path string) error {
-	_, err := fetchWithin(path, map[string]any{"type": "editorReveal", "path": path}, 3*time.Second)
+func Reveal(path string, wait time.Duration) error {
+	_, err := fetchWithin(path, map[string]any{"type": "editorReveal", "path": path}, wait)
 	return err
 }
 
-func OpenTerminal(req TerminalRequest) error {
+func OpenTerminal(req TerminalRequest, wait time.Duration) error {
 	_, err := fetchWithin(req.Cwd, struct {
 		Type string `json:"type"`
 		TerminalRequest
-	}{"editorTerminal", req}, 3*time.Second)
+	}{"editorTerminal", req}, wait)
 
 	return err
 }
@@ -170,7 +172,7 @@ func Notify(req NotifyRequest) ([]byte, error) {
 }
 
 func fetch(envelope any) ([]byte, error) {
-	return fetchWithin("", envelope, 3*time.Second)
+	return fetchWithin("", envelope, AnswerWait)
 }
 
 func fetchWithin(filePath string, envelope any, wait time.Duration) ([]byte, error) {

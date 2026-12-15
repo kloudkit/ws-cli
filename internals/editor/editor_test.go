@@ -46,23 +46,27 @@ func TestEnvelopes(t *testing.T) {
 		{"Selection", `{"path":"a"}`, editor.FetchSelection, map[string]any{"type": "editorSelection"}, nil, `{"path":"a"}`},
 		{"SelectionNull", "null", editor.FetchSelection, map[string]any{"type": "editorSelection"}, nil, ""},
 		{"Open", `{"opened":true}`, func() ([]byte, error) {
-			return nil, editor.Open(editor.OpenRequest{Path: "/workspace/main.go", NewWindow: true, Selection: &editor.Range{End: editor.Position{Line: 2, Character: 5}}})
+			return nil, editor.Open(editor.OpenRequest{Path: "/workspace/main.go", NewWindow: true, Selection: &editor.Range{End: editor.Position{Line: 2, Character: 5}}}, editor.AnswerWait)
 		}, map[string]any{"type": "editorOpen", "path": "/workspace/main.go", "newWindow": true, "selection": map[string]any{
 			"start": map[string]any{"line": float64(0), "character": float64(0)},
 			"end":   map[string]any{"line": float64(2), "character": float64(5)},
 		}}, nil, ""},
-		{"OpenTab", `{"opened":true}`, func() ([]byte, error) { return nil, editor.Open(editor.OpenRequest{Path: "/workspace/a.md"}) },
+		{"OpenTab", `{"opened":true}`, func() ([]byte, error) {
+			return nil, editor.Open(editor.OpenRequest{Path: "/workspace/a.md"}, editor.AnswerWait)
+		},
 			map[string]any{"type": "editorOpen", "newWindow": false, "preview": false}, []string{"modal", "selection"}, ""},
 		{"OpenModal", `{"opened":true}`, func() ([]byte, error) {
-			return nil, editor.Open(editor.OpenRequest{Path: "/workspace/a.md", Modal: true})
+			return nil, editor.Open(editor.OpenRequest{Path: "/workspace/a.md", Modal: true}, editor.AnswerWait)
 		},
 			map[string]any{"type": "editorOpen", "path": "/workspace/a.md", "modal": true}, nil, ""},
-		{"Reveal", "null", func() ([]byte, error) { return nil, editor.Reveal("/workspace/src") },
+		{"Reveal", "null", func() ([]byte, error) { return nil, editor.Reveal("/workspace/src", editor.AnswerWait) },
 			map[string]any{"type": "editorReveal", "path": "/workspace/src"}, nil, ""},
 		{"Terminal", "null", func() ([]byte, error) {
-			return nil, editor.OpenTerminal(editor.TerminalRequest{Cwd: "/workspace", Name: "tests", Command: "go test ./..."})
+			return nil, editor.OpenTerminal(editor.TerminalRequest{Cwd: "/workspace", Name: "tests", Command: "go test ./..."}, editor.AnswerWait)
 		}, map[string]any{"type": "editorTerminal", "cwd": "/workspace", "name": "tests", "command": "go test ./..."}, nil, ""},
-		{"TerminalMinimal", "null", func() ([]byte, error) { return nil, editor.OpenTerminal(editor.TerminalRequest{Cwd: "/workspace"}) },
+		{"TerminalMinimal", "null", func() ([]byte, error) {
+			return nil, editor.OpenTerminal(editor.TerminalRequest{Cwd: "/workspace"}, editor.AnswerWait)
+		},
 			map[string]any{"type": "editorTerminal", "cwd": "/workspace"}, []string{"name", "command"}, ""},
 		{"Download", `{"downloaded":true}`, func() ([]byte, error) { return editor.Download("/workspace/big.iso", "/workspace/big.iso") },
 			map[string]any{"type": "editorDownload", "path": "/workspace/big.iso"}, nil, `{"downloaded":true}`},

@@ -6,6 +6,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/kloudkit/ws-cli/internals/mcp"
 	"github.com/spf13/cobra"
@@ -66,6 +67,11 @@ func String(cmd *cobra.Command, name string) string {
 
 func Int(cmd *cobra.Command, name string) int {
 	v, _ := cmd.Flags().GetInt(name)
+	return v
+}
+
+func Duration(cmd *cobra.Command, name string) time.Duration {
+	v, _ := cmd.Flags().GetDuration(name)
 	return v
 }
 
