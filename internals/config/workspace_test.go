@@ -24,7 +24,7 @@ func _writeFile(t *testing.T, body string) string {
 }
 
 func TestBootstrap_RequiresManifestFile(t *testing.T) {
-	_installFixture(t, sampleYAML)
+	_installFixture(t)
 	cases := map[string]string{
 		"FileExists":      _writeFile(t, ""),
 		"FileAbsent":      filepath.Join(t.TempDir(), "absent.json"),

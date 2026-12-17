@@ -22,7 +22,7 @@ const (
 func setEnv(t *testing.T, home string) {
 	t.Setenv("HOME", home)
 	t.Setenv("WS_SECRETS_MASTER_KEY", "")
-	t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "absent.yaml"))
+	t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "absent.json"))
 }
 
 func newSource(t *testing.T) string {

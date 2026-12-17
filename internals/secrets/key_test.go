@@ -5,24 +5,13 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
 
-const masterKeyFixture = `
-envs:
-  secrets:
-    properties:
-      master_key:
-        type: string
-        default: null
-        secret: true
-`
-
 func setupSecrets(t *testing.T, env string) string {
 	t.Helper()
-	reference := filepath.Join(t.TempDir(), "env.reference.yaml")
-	assert.NilError(t, os.WriteFile(reference, []byte(masterKeyFixture), 0o644))
-	t.Setenv("WS__INTERNAL_ENV_REFERENCE", reference)
+	testutil.UseEnvFixture(t)
 
 	root := t.TempDir()
 	t.Setenv("WS__INTERNAL_SECRETS_ROOT", root)

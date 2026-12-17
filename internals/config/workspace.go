@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	DefaultEnvReferencePath = "/etc/workspace/env.reference.yaml"
+	DefaultEnvReferencePath = "/etc/workspace/env.json"
 	DefaultStatePath        = "/var/lib/workspace/state"
 )
 

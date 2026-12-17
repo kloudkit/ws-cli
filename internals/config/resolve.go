@@ -206,13 +206,7 @@ func ResolveListKey(runtimeKey, override string) ([]string, error) {
 			return nil, err
 		}
 	}
-	items := ParseList(raw, delim)
-	if hasProp && prop.Type == "path" {
-		for i, item := range items {
-			items[i] = path.ExpandHome(item)
-		}
-	}
-	return items, nil
+	return ParseList(raw, delim), nil
 }
 
 func Check(preferred, deprecated string) CheckState {

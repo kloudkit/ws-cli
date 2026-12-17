@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -127,24 +128,44 @@ func ServeRefusal(t *testing.T, status int, message string) {
 	}))
 }
 
-const fakeEnvReference = `envs:
-  editor:
-    properties:
-      disable_file_downloads:
-        type: boolean
-        default: false
-`
+var EnvFixture = func() string {
+	_, file, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(file), "testdata", "env.json")
+}()
+
+func UseEnvFixture(t *testing.T) {
+	t.Helper()
+	t.Setenv("WS__INTERNAL_ENV_REFERENCE", EnvFixture)
+}
+
+func EnvFixtureWithout(t *testing.T, group string) string {
+	t.Helper()
+
+	data, err := os.ReadFile(EnvFixture)
+	assert.NilError(t, err)
+
+	var reference map[string]map[string]any
+	assert.NilError(t, json.Unmarshal(data, &reference))
+	delete(reference["envs"], group)
+
+	data, err = json.Marshal(reference)
+	assert.NilError(t, err)
+
+	path := filepath.Join(t.TempDir(), "env.json")
+	assert.NilError(t, os.WriteFile(path, data, 0o644))
+
+	return path
+}
 
 func FakeWorkspace(t *testing.T) {
 	t.Helper()
 
 	dir := t.TempDir()
-	manifest, reference := filepath.Join(dir, "manifest.json"), filepath.Join(dir, "env.reference.yaml")
+	manifest := filepath.Join(dir, "manifest.json")
 	assert.NilError(t, os.WriteFile(manifest, []byte(`{"version":"0.0.0"}`), 0o644))
-	assert.NilError(t, os.WriteFile(reference, []byte(fakeEnvReference), 0o644))
 
 	previous := config.DefaultManifestPath
 	config.DefaultManifestPath = manifest
 	t.Cleanup(func() { config.DefaultManifestPath = previous })
-	t.Setenv("WS__INTERNAL_ENV_REFERENCE", reference)
+	UseEnvFixture(t)
 }

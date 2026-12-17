@@ -3,6 +3,7 @@ package cmd_test
 import (
 	"cmp"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -23,7 +24,9 @@ func TestCommandsManifestMatchesCommittedFile(t *testing.T) {
 	want, err := os.ReadFile(filepath.Join("..", "commands.yaml"))
 	assert.NilError(t, err)
 
-	got, err := docs.Serialize(cmd.RootCmd())
+	command := exec.Command(os.Args[0])
+	command.Env = append(os.Environ(), serializeEnv+"=1", "WS__INTERNAL_ENV_REFERENCE="+testutil.EnvFixture)
+	got, err := command.Output()
 	assert.NilError(t, err)
 
 	assert.Equal(t, string(got), string(want))

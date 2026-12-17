@@ -19,7 +19,7 @@ func run(t *testing.T, args ...string) (string, error) {
 func source(t *testing.T, manifest string, files ...string) string {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "absent.yaml"))
+	t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "absent.json"))
 
 	dir := t.TempDir()
 	if manifest != "" {

@@ -19,64 +19,11 @@ import (
 
 	"github.com/kloudkit/ws-cli/cmd"
 	"github.com/kloudkit/ws-cli/internals/mcp"
+	"github.com/kloudkit/ws-cli/internals/testutil"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 	"gotest.tools/v3/assert"
 )
-
-const mcpEnvFixture = `
-envs:
-  server:
-    properties:
-      root:
-        type: string
-        default: /workspace
-        description: Root directory for the workspace.
-      port:
-        type: integer
-        default: 8080
-        description: Port on which the web server listens.
-  auth:
-    properties:
-      password:
-        type: string
-        default: null
-        secret: true
-        description: Password for the editor.
-      token:
-        type: string
-        default: null
-        secret: true
-        description: Token for the editor.
-      key:
-        type: string
-        default: null
-        secret: true
-        description: Key for the editor.
-  features:
-    properties:
-      store_url:
-        type: string
-        default: null
-  ai:
-    properties:
-      mcp_allow_write:
-        type: boolean
-        default: false
-      mcp_tools:
-        type: string
-        default: "*"
-        delimiter: ","
-`
-
-func (w *workspace) withReference(t *testing.T, content string) string {
-	t.Helper()
-
-	path := filepath.Join(w.dir, "mcp.reference.yaml")
-	assert.NilError(t, os.WriteFile(path, []byte(content), 0o644))
-
-	return "WS__INTERNAL_ENV_REFERENCE=" + path
-}
 
 func (w *workspace) server(extraEnv ...string) *exec.Cmd {
 	command := exec.Command(os.Args[0], "-test.run=^TestHelperProcess$")
@@ -169,7 +116,6 @@ func TestMcpToolsNeverLeakSecrets(t *testing.T) {
 	assert.NilError(t, os.WriteFile(filepath.Join(secrets, "auth", "key"), []byte(canaries["auth.key"]+"\n"), 0o600))
 
 	session := ws.connect(t, "",
-		ws.withReference(t, mcpEnvFixture),
 		"WS_AI_MCP_ALLOW_WRITE=true",
 		"WS_FEATURES_STORE_URL=http://127.0.0.1:1",
 		"WS_AUTH_PASSWORD="+canaries["auth.password"],
@@ -216,7 +162,7 @@ func TestMcpToolsNeverLeakSecrets(t *testing.T) {
 	}
 
 	t.Run("UnreadableSecretFile", func(t *testing.T) {
-		broken := ws.connect(t, "", ws.withReference(t, mcpEnvFixture), "WS_AUTH_TOKEN=file:"+filepath.Join(ws.dir, "missing"), "WS_AUTH_PASSWORD="+canaries["auth.password"])
+		broken := ws.connect(t, "", "WS_AUTH_TOKEN=file:"+filepath.Join(ws.dir, "missing"), "WS_AUTH_PASSWORD="+canaries["auth.password"])
 
 		text, failed := callTool(t, broken, "show_env", map[string]any{"args": []string{"auth.token"}})
 
@@ -313,10 +259,9 @@ const (
 
 func TestServeMcpOverStdio(t *testing.T) {
 	ws := installWorkspace(t)
-	reference := ws.withReference(t, mcpEnvFixture)
 
 	t.Run("EveryStdoutLineIsAFrame", func(t *testing.T) {
-		server := ws.start(t, reference, "WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS=show,template")
+		server := ws.start(t, "WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS=show,template")
 
 		server.send(t, initializeFrame, initializedFrame, listFrame,
 			`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"show_env","arguments":{"args":["server.port"]}}}`,
@@ -356,7 +301,7 @@ func TestServeMcpOverStdio(t *testing.T) {
 	})
 
 	t.Run("SettingsShapeTheList", func(t *testing.T) {
-		session := ws.connect(t, "", reference, "WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS= info , editor_open ")
+		session := ws.connect(t, "", "WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS= info , editor_open ")
 
 		assert.DeepEqual(t, slices.Sorted(maps.Keys(listTools(t, session))), []string{"editor_open", "info_extensions", "info_metrics", "info_uptime", "info_version"})
 	})
@@ -367,15 +312,15 @@ func TestServeMcpOverStdio(t *testing.T) {
 			want []string
 		}{
 			"UnparsableToggle": {
-				[]string{reference, "WS_AI_MCP_ALLOW_WRITE=maybe"},
+				[]string{"WS_AI_MCP_ALLOW_WRITE=maybe"},
 				[]string{"Ignoring [WS_AI_MCP_ALLOW_WRITE], write tools stay off:"},
 			},
 			"UndeclaredVariables": {
-				[]string{"WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS=info"},
+				[]string{"WS__INTERNAL_ENV_REFERENCE=" + testutil.EnvFixtureWithout(t, "ai"), "WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS=info"},
 				[]string{"Ignoring [WS_AI_MCP_ALLOW_WRITE]: it is not declared in this workspace", "Ignoring [WS_AI_MCP_TOOLS]: it is not declared in this workspace"},
 			},
 			"UnmatchedEntry": {
-				[]string{reference, "WS_AI_MCP_TOOLS=bogus,info,editor_open"},
+				[]string{"WS_AI_MCP_TOOLS=bogus,info,editor_open"},
 				[]string{"Ignoring [WS_AI_MCP_TOOLS] entry [bogus]: it names no tool or group"},
 			},
 		}
@@ -430,7 +375,7 @@ func TestServeMcpOverStdio(t *testing.T) {
 			}
 		}()
 
-		server := ws.start(t, reference, "WS_FEATURES_STORE_URL=http://"+store.Addr().String())
+		server := ws.start(t, "WS_FEATURES_STORE_URL=http://"+store.Addr().String())
 		server.send(t, initializeFrame, initializedFrame, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"feature_store","arguments":{}}}`)
 		server.read(t, 1)
 
