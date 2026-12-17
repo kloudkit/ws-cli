@@ -9,10 +9,7 @@ import (
 	"strings"
 )
 
-var (
-	ansiblePlaybook = "/usr/local/bin/ansible-playbook"
-	ansiblePython   = "/usr/local/bin/python3"
-)
+var ansiblePlaybook = "/usr/local/bin/ansible-playbook"
 
 func isolatedEnviron() []string {
 	environ := make([]string, 0, len(os.Environ()))
@@ -30,18 +27,8 @@ func isolatedEnviron() []string {
 	return environ
 }
 
-func sharedController() bool {
-	for _, path := range []string{ansiblePlaybook, ansiblePython} {
-		if _, err := os.Stat(path); err != nil {
-			return false
-		}
-	}
-
-	return true
-}
-
 func playbookCommand(args []string) *exec.Cmd {
-	if !sharedController() {
+	if _, err := os.Stat(ansiblePlaybook); err != nil {
 		// Images that install Ansible per user ship ansible-playbook on PATH only.
 		cmd := exec.Command("ansible-playbook", args...)
 		cmd.Env = os.Environ()
@@ -49,8 +36,7 @@ func playbookCommand(args []string) *exec.Cmd {
 		return cmd
 	}
 
-	// -s keeps the user site out of the controller only; the modules it starts still use it.
-	cmd := exec.Command(ansiblePython, append([]string{"-s", ansiblePlaybook}, args...)...)
+	cmd := exec.Command(ansiblePlaybook, args...)
 	cmd.Env = append(isolatedEnviron(), "ANSIBLE_CONFIG=/etc/ansible/ansible.cfg")
 
 	return cmd
