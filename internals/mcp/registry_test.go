@@ -1,53 +1,22 @@
 package mcp
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/kloudkit/ws-cli/internals/testutil"
 	"github.com/spf13/cobra"
 	"gotest.tools/v3/assert"
 )
 
-const referenceFixture = `envs:
-  features:
-    properties:
-      store_url:
-        type: string
-        default: null
-      offline:
-        type: boolean
-        default: false
-      token:
-        type: string
-        default: null
-        secret: true
-  ai:
-    properties:
-      mcp_allow_write:
-        type: boolean
-        default: false
-      mcp_tools:
-        type: string
-        default: "*"
-        delimiter: ","
-`
-
-const referenceWithoutMcp = `envs:
-  features:
-    properties:
-      store_url:
-        type: string
-        default: null
-`
-
-func useReference(t *testing.T, content string) {
+func useReference(t *testing.T, withoutMcp bool) {
 	t.Helper()
 
-	path := filepath.Join(t.TempDir(), "env.reference.yaml")
-	assert.NilError(t, os.WriteFile(path, []byte(content), 0o644))
-	t.Setenv("WS__INTERNAL_ENV_REFERENCE", path)
+	testutil.UseEnvFixture(t)
+	if withoutMcp {
+		t.Setenv("WS__INTERNAL_ENV_REFERENCE", testutil.EnvFixtureWithout(t, "ai"))
+	}
 
 	for _, key := range []string{"WS_AI_MCP_ALLOW_WRITE", "WS_AI_MCP_TOOLS", "WS_FEATURES_STORE_URL", "WS_FEATURES_OFFLINE", "WS_FEATURES_TOKEN"} {
 		t.Setenv(key, "")
@@ -125,7 +94,7 @@ func TestBuildTools(t *testing.T) {
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			useReference(t, referenceFixture)
+			useReference(t, false)
 
 			tools, _, err := BuildTools(syntheticTree(), tc.settings)
 			assert.NilError(t, err)
@@ -134,7 +103,7 @@ func TestBuildTools(t *testing.T) {
 	}
 
 	t.Run("Shape", func(t *testing.T) {
-		useReference(t, referenceFixture)
+		useReference(t, false)
 
 		tools, _, err := BuildTools(syntheticTree(), Settings{AllowWrite: true})
 		assert.NilError(t, err)
@@ -160,7 +129,7 @@ func TestBuildTools(t *testing.T) {
 	})
 
 	t.Run("NewFlagStaysHiddenUntilListed", func(t *testing.T) {
-		useReference(t, referenceFixture)
+		useReference(t, false)
 
 		root := syntheticTree()
 		logs, _, _ := root.Find([]string{"logs"})
@@ -177,7 +146,7 @@ func TestBuildTools(t *testing.T) {
 	})
 
 	t.Run("Rejects", func(t *testing.T) {
-		useReference(t, referenceFixture)
+		useReference(t, false)
 
 		slice := leaf("slice", read(AnnotationFlags, "items"))
 		slice.Flags().StringSlice("items", nil, "Items")
@@ -213,7 +182,7 @@ func TestBuildTools(t *testing.T) {
 	})
 
 	t.Run("UnmatchedEntries", func(t *testing.T) {
-		useReference(t, referenceFixture)
+		useReference(t, false)
 
 		entries := []string{"bogus", "Info", "show-path", "editor_open", "feature_store", "info", "bogus", "info_env", "editor_reap"}
 
@@ -234,7 +203,7 @@ func TestBuildTools(t *testing.T) {
 	})
 
 	t.Run("PersistentFlag", func(t *testing.T) {
-		useReference(t, referenceFixture)
+		useReference(t, false)
 
 		root := group("ws-cli", group("editor", leaf("list", read(AnnotationFlags, "raw"))))
 		editor, _, _ := root.Find([]string{"editor"})
@@ -253,32 +222,32 @@ func TestResolveSettings(t *testing.T) {
 	)
 
 	cases := map[string]struct {
-		reference string
-		env       map[string]string
-		want      Settings
-		warnings  []string
+		withoutMcp bool
+		env        map[string]string
+		want       Settings
+		warnings   []string
 	}{
-		"Unset":           {referenceFixture, nil, Settings{}, nil},
-		"WritesEnabled":   {referenceFixture, map[string]string{allowKey: "true"}, Settings{AllowWrite: true}, nil},
-		"WritesDisabled":  {referenceFixture, map[string]string{allowKey: "0"}, Settings{}, nil},
-		"Unparsable":      {referenceFixture, map[string]string{allowKey: "maybe"}, Settings{}, []string{"Ignoring [WS_AI_MCP_ALLOW_WRITE], write tools stay off:"}},
-		"MissingAndUnset": {referenceWithoutMcp, nil, Settings{}, nil},
-		"MissingFromSchema": {referenceWithoutMcp, map[string]string{allowKey: "true", toolsKey: "info"}, Settings{}, []string{
+		"Unset":           {false, nil, Settings{}, nil},
+		"WritesEnabled":   {false, map[string]string{allowKey: "true"}, Settings{AllowWrite: true}, nil},
+		"WritesDisabled":  {false, map[string]string{allowKey: "0"}, Settings{}, nil},
+		"Unparsable":      {false, map[string]string{allowKey: "maybe"}, Settings{}, []string{"Ignoring [WS_AI_MCP_ALLOW_WRITE], write tools stay off:"}},
+		"MissingAndUnset": {true, nil, Settings{}, nil},
+		"MissingFromSchema": {true, map[string]string{allowKey: "true", toolsKey: "info"}, Settings{}, []string{
 			"Ignoring [WS_AI_MCP_ALLOW_WRITE]: it is not declared in this workspace",
 			"Ignoring [WS_AI_MCP_TOOLS]: it is not declared in this workspace",
 		}},
-		"TwoGroups":       {referenceFixture, map[string]string{toolsKey: "info,editor"}, Settings{Tools: []string{"info", "editor"}}, nil},
-		"Padded":          {referenceFixture, map[string]string{toolsKey: " info , editor_open "}, Settings{Tools: []string{"info", "editor_open"}}, nil},
-		"Bogus":           {referenceFixture, map[string]string{toolsKey: "bogus"}, Settings{Tools: []string{"bogus"}}, nil},
-		"OnlySeparators":  {referenceFixture, map[string]string{toolsKey: " , "}, Settings{Tools: []string{}}, nil},
-		"UnparsableTools": {referenceFixture, map[string]string{allowKey: "true", toolsKey: "file:/nope"}, Settings{AllowWrite: true, Tools: []string{}}, []string{"Cannot read [WS_AI_MCP_TOOLS], serving no tools:"}},
-		"Star":            {referenceFixture, map[string]string{toolsKey: "*"}, Settings{}, nil},
-		"StarAmongOthers": {referenceFixture, map[string]string{toolsKey: "info, *"}, Settings{}, nil},
+		"TwoGroups":       {false, map[string]string{toolsKey: "info,editor"}, Settings{Tools: []string{"info", "editor"}}, nil},
+		"Padded":          {false, map[string]string{toolsKey: " info , editor_open "}, Settings{Tools: []string{"info", "editor_open"}}, nil},
+		"Bogus":           {false, map[string]string{toolsKey: "bogus"}, Settings{Tools: []string{"bogus"}}, nil},
+		"OnlySeparators":  {false, map[string]string{toolsKey: " , "}, Settings{Tools: []string{}}, nil},
+		"UnparsableTools": {false, map[string]string{allowKey: "true", toolsKey: "file:/nope"}, Settings{AllowWrite: true, Tools: []string{}}, []string{"Cannot read [WS_AI_MCP_TOOLS], serving no tools:"}},
+		"Star":            {false, map[string]string{toolsKey: "*"}, Settings{}, nil},
+		"StarAmongOthers": {false, map[string]string{toolsKey: "info, *"}, Settings{}, nil},
 	}
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			useReference(t, tc.reference)
+			useReference(t, tc.withoutMcp)
 			for key, value := range tc.env {
 				t.Setenv(key, value)
 			}
@@ -296,7 +265,7 @@ func TestResolveSettings(t *testing.T) {
 
 func TestWhen(t *testing.T) {
 	t.Run("HidesAndShowsTheTool", func(t *testing.T) {
-		useReference(t, referenceFixture)
+		useReference(t, false)
 
 		tools, _, err := BuildTools(syntheticTree(), Settings{Tools: []string{"feature"}})
 		assert.NilError(t, err)
@@ -309,7 +278,7 @@ func TestWhen(t *testing.T) {
 	})
 
 	t.Run("UnreadableReferenceIsAnError", func(t *testing.T) {
-		t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "missing.json"))
 
 		_, _, err := BuildTools(syntheticTree(), Settings{Tools: []string{"feature"}})
 		assert.ErrorContains(t, err, "ws-cli feature store: cannot read")

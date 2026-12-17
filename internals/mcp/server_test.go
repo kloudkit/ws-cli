@@ -35,7 +35,7 @@ func (r *recorder) spawned() [][]string {
 
 func connect(t *testing.T, settings Settings, runner Runner) *sdk.ClientSession {
 	t.Helper()
-	useReference(t, referenceFixture)
+	useReference(t, false)
 
 	tools, _, err := BuildTools(syntheticTree(), settings)
 	assert.NilError(t, err)

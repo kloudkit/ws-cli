@@ -7,21 +7,6 @@ import (
 	"gotest.tools/v3/assert"
 )
 
-const conditionYAML = `envs:
-  features:
-    properties:
-      store_url:
-        type: string
-        default: null
-      offline:
-        type: boolean
-        default: false
-      token:
-        type: string
-        default: null
-        secret: true
-`
-
 func TestParseCondition(t *testing.T) {
 	for term, want := range map[string]Condition{
 		"features.store_url":   {Group: "features", Prop: "store_url"},
@@ -68,7 +53,7 @@ func TestHolds(t *testing.T) {
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			_installFixture(t, conditionYAML)
+			_installFixture(t)
 
 			for _, key := range []string{"WS_FEATURES_STORE_URL", "WS_FEATURES_OFFLINE", "WS_FEATURES_TOKEN"} {
 				t.Setenv(key, "")
@@ -93,7 +78,7 @@ func TestHolds(t *testing.T) {
 	}
 
 	t.Run("UnreadableReference", func(t *testing.T) {
-		t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "missing.json"))
 
 		_, err := Holds([]Condition{{Group: "features", Prop: "store_url"}})
 		assert.ErrorContains(t, err, "cannot read")

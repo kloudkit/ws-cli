@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -36,8 +35,6 @@ type EnvReference struct {
 	Deprecations       map[string]Deprecation
 	AliasesByPreferred map[string][]string
 }
-
-var propertyTypes = []string{"string", "boolean", "integer", "path"}
 
 func RuntimeKey(group, prop string) string {
 	return "WS_" + strings.ToUpper(group) + "_" + strings.ToUpper(prop)
@@ -74,27 +71,9 @@ func parseEnvReference(data []byte) (*EnvReference, error) {
 
 	for groupKey, group := range raw.Envs {
 		for propKey, prop := range group.Properties {
-			fail := func(format string, args ...any) error {
-				return fmt.Errorf("env reference [%s.%s]: "+format, append([]any{groupKey, propKey}, args...)...)
-			}
-			if !slices.Contains(propertyTypes, prop.Type) {
-				return nil, fail("unknown type [%s]", prop.Type)
-			}
-
 			var def *string
 			if prop.Default != nil {
-				s, isString := prop.Default.(string)
-				if !isString && (prop.Type == "path" || prop.Secret) {
-					constraint := "type [path]"
-					if prop.Secret {
-						constraint = "secret"
-					}
-					return nil, fail("%s requires default to be null or string, got %T", constraint, prop.Default)
-				}
-				if prop.Secret && strings.HasPrefix(s, "file:") {
-					return nil, fail("secret properties cannot declare a [file:] default literal")
-				}
-				s = fmt.Sprint(prop.Default)
+				s := fmt.Sprint(prop.Default)
 				def = &s
 			}
 

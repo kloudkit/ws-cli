@@ -9,22 +9,10 @@ import (
 
 	"github.com/kloudkit/ws-cli/cmd"
 	"github.com/kloudkit/ws-cli/internals/config"
+	"github.com/kloudkit/ws-cli/internals/docs"
+	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
-
-const outputEnvFixture = `
-envs:
-  server:
-    properties:
-      root:
-        type: string
-        default: /workspace
-        description: Root directory for the workspace.
-      port:
-        type: integer
-        default: 8080
-        description: Port on which the web server listens.
-`
 
 const helperArgsEnv = "CLI_TEST_HELPER_ARGS"
 
@@ -42,7 +30,18 @@ func TestHelperProcess(t *testing.T) {
 	os.Exit(0)
 }
 
+const serializeEnv = "CLI_TEST_SERIALIZE_COMMANDS"
+
 func TestMain(m *testing.M) {
+	if os.Getenv(serializeEnv) != "" {
+		data, err := docs.Serialize(cmd.RootCmd())
+		if err != nil {
+			os.Exit(1)
+		}
+		_, _ = os.Stdout.Write(data)
+		os.Exit(0)
+	}
+
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-test.") {
 		config.DefaultManifestPath = os.Getenv("CLI_TEST_HELPER_MANIFEST")
 		cmd.Execute()
@@ -66,9 +65,6 @@ func installWorkspace(t *testing.T) *workspace {
 	manifest := filepath.Join(dir, "manifest.json")
 	assert.NilError(t, os.WriteFile(manifest, []byte(`{"version":"0.5.2"}`), 0o644))
 
-	reference := filepath.Join(dir, "env.reference.yaml")
-	assert.NilError(t, os.WriteFile(reference, []byte(outputEnvFixture), 0o644))
-
 	logs := filepath.Join(dir, "logs")
 	assert.NilError(t, os.MkdirAll(logs, 0o755))
 	assert.NilError(t, os.WriteFile(
@@ -91,7 +87,7 @@ func installWorkspace(t *testing.T) *workspace {
 			"PATH=" + os.Getenv("PATH"),
 			"HOME=" + home,
 			"CLI_TEST_HELPER_MANIFEST=" + manifest,
-			"WS__INTERNAL_ENV_REFERENCE=" + reference,
+			"WS__INTERNAL_ENV_REFERENCE=" + testutil.EnvFixture,
 			"WS_LOGGING_DIR=" + logs,
 			"WS_LOGGING_MAIN_FILE=workspace.log",
 		},

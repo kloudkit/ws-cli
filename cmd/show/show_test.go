@@ -14,54 +14,6 @@ import (
 	"gotest.tools/v3/assert"
 )
 
-const envFixture = `
-envs:
-  server:
-    properties:
-      root:
-        type: string
-        default: /workspace
-        description: Root directory for the workspace.
-        longDescription: |
-          Accepts a **path** to override the default ` + "`/workspace`" + ` location.
-      port:
-        type: integer
-        default: 8080
-        description: Port on which the web server listens.
-  metrics:
-    properties:
-      port:
-        type: integer
-        default: 9100
-        description: Port on which the metrics endpoint listens.
-  features:
-    properties:
-      additional_features:
-        type: string
-        default: null
-        delimiter: " "
-  secrets:
-    properties:
-      token_file:
-        type: path
-        default: "~/.ws/secrets/token"
-        description: Path to the token file.
-  auth:
-    properties:
-      github_token_file:
-        type: path
-        default: null
-        description: Path to the GitHub token file.
-      password:
-        type: string
-        default: null
-        secret: true
-        description: Plaintext password for the editor.
-deprecated:
-  WS_PORT:
-    use: WS_SERVER_PORT
-`
-
 const (
 	deprecatedLine = "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n"
 	bothSetLine    = "Both [WS_PORT] (deprecated) and [WS_SERVER_PORT] are set. Aborting\n"
@@ -72,9 +24,7 @@ const (
 
 func installEnvFixture(t *testing.T) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "env.reference.yaml")
-	assert.NilError(t, os.WriteFile(path, []byte(envFixture), 0o644))
-	t.Setenv("WS__INTERNAL_ENV_REFERENCE", path)
+	testutil.UseEnvFixture(t)
 }
 
 func runShow(t *testing.T, args ...string) (stdout, stderr string, exit int) {

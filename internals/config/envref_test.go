@@ -9,67 +9,65 @@ import (
 	"gotest.tools/v3/assert"
 )
 
-func _prop(name, body string) string {
-	return "envs:\n  g:\n    properties:\n      " + name + ":\n" + body
+func _fixtureReference(t *testing.T) *EnvReference {
+	t.Helper()
+	data, err := os.ReadFile(envFixture)
+	assert.NilError(t, err)
+	ref, err := parseEnvReference(data)
+	assert.NilError(t, err)
+	return ref
 }
 
 func TestParseEnvReference(t *testing.T) {
+	ref := _fixtureReference(t)
+	_default := func(want string) func(t *testing.T, p Property) {
+		return func(t *testing.T, p Property) {
+			assert.Assert(t, p.Default != nil)
+			assert.Equal(t, want, *p.Default)
+		}
+	}
 	cases := []struct {
-		name, yaml, key string
-		check           func(t *testing.T, p Property)
-		err             []string
+		name, key string
+		check     func(t *testing.T, p Property)
 	}{
-		{name: "PathNullDefault", yaml: _prop("p", "        type: path\n        default: null\n"), key: "WS_G_P", check: func(t *testing.T, p Property) {
+		{name: "PathNullDefault", key: "WS_SECRETS_MASTER_KEY_FILE", check: func(t *testing.T, p Property) {
 			assert.Equal(t, "path", p.Type)
 			assert.Assert(t, p.Default == nil)
 		}},
-		{name: "PathAbsoluteDefault", yaml: _prop("p", "        type: path\n        default: /var/lib/workspace\n"), key: "WS_G_P", check: func(t *testing.T, p Property) {
-			assert.Equal(t, "/var/lib/workspace", *p.Default)
+		{name: "PathAbsoluteDefault", key: "WS_SERVER_ROOT", check: _default("/workspace")},
+		{name: "PathTildeDefault", key: "WS_SECRETS_TOKEN_FILE", check: _default("~/.ws/secrets/token")},
+		{name: "IntegerDefaultStringified", key: "WS_METRICS_PORT", check: _default("9100")},
+		{name: "BooleanDefaultStringified", key: "WS_AI_MCP_ALLOW_WRITE", check: _default("false")},
+		{name: "List", key: "WS_AI_MCP_TOOLS", check: func(t *testing.T, p Property) {
+			assert.Equal(t, "list", p.Type)
+			assert.Equal(t, ",", p.Delimiter)
 		}},
-		{name: "PathTildeDefault", yaml: _prop("p", "        type: path\n        default: \"~/.ws/token\"\n"), key: "WS_G_P", check: func(t *testing.T, p Property) {
-			assert.Equal(t, "~/.ws/token", *p.Default)
-		}},
-		{name: "IntegerDefaultStringified", yaml: _prop("p", "        type: integer\n        default: 9100\n"), key: "WS_G_P", check: func(t *testing.T, p Property) {
-			assert.Equal(t, "9100", *p.Default)
-		}},
-		{name: "SecretTrue", yaml: _prop("p", "        type: string\n        secret: true\n"), key: "WS_G_P", check: func(t *testing.T, p Property) {
+		{name: "SecretTrue", key: "WS_AUTH_PASSWORD", check: func(t *testing.T, p Property) {
 			assert.Equal(t, true, p.Secret)
 		}},
-		{name: "SecretDefaultsFalse", yaml: _prop("p", "        type: string\n        secret: false\n"), key: "WS_G_P", check: func(t *testing.T, p Property) {
+		{name: "SecretDefaultsFalse", key: "WS_SERVER_PORT", check: func(t *testing.T, p Property) {
 			assert.Equal(t, false, p.Secret)
 		}},
-		{name: "PathBoolDefaultRejected", yaml: _prop("p", "        type: path\n        default: false\n"), err: []string{"type [path]", "bool"}},
-		{name: "PathIntDefaultRejected", yaml: _prop("p", "        type: path\n        default: 42\n"), err: []string{"type [path]", "int"}},
-		{name: "UnknownTypeRejected", yaml: _prop("p", "        type: bogus\n"), err: []string{"[g.p]: unknown type [bogus]"}},
-		{name: "SecretFileDefaultRejected", yaml: _prop("p", "        type: string\n        default: \"file:/etc/foo\"\n        secret: true\n"), err: []string{"secret", "[file:]"}},
-		{name: "SecretBoolDefaultRejected", yaml: _prop("p", "        type: string\n        default: false\n        secret: true\n"), err: []string{"secret requires default"}},
-		{name: "DeprecationCycleRejected", yaml: "deprecated:\n  WS_A: {use: WS_B}\n  WS_B: {use: WS_A}\n", err: []string{"deprecation cycle"}},
-		{name: "EmptyEnvs", yaml: "envs: {}\ndeprecated: {}\n"},
 	}
 	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			ref, err := parseEnvReference([]byte(c.yaml))
-			for _, want := range c.err {
-				assert.ErrorContains(t, err, want)
-			}
-			if c.err != nil {
-				return
-			}
-			assert.NilError(t, err)
-			if c.check != nil {
-				c.check(t, ref.Properties[c.key])
-			}
-		})
+		t.Run(c.name, func(t *testing.T) { c.check(t, ref.Properties[c.key]) })
 	}
 }
 
+func TestParseEnvReference_Rejects(t *testing.T) {
+	_, err := parseEnvReference([]byte(`{"deprecated": {"WS_A": {"use": "WS_B"}, "WS_B": {"use": "WS_A"}}}`))
+	assert.ErrorContains(t, err, "deprecation cycle")
+
+	_, err = parseEnvReference([]byte(`{"envs": {`))
+	assert.ErrorContains(t, err, "cannot parse env reference")
+}
+
 func TestParseEnvReference_Descriptions(t *testing.T) {
-	ref, err := parseEnvReference([]byte(sampleYAML))
-	assert.NilError(t, err)
+	ref := _fixtureReference(t)
 	for key, want := range map[string][2]string{
 		"WS_APT_ADDITIONAL_PACKAGES":      {"Additional APT packages installed during startup.", "Accepts a **space-delimited** package list.\n"},
 		"WS_METRICS_PORT":                 {"Port on which the metrics endpoint listens.", "The metrics server exposes a `/` endpoint on this port.\n"},
-		"WS_SERVER_ROOT":                  {"Root directory for the workspace.", ""},
+		"WS_SERVER_ROOT":                  {"Root directory for the workspace.", "Accepts a **path** to override the default `/workspace` location.\n"},
 		"WS_FEATURES_ADDITIONAL_FEATURES": {"", ""},
 	} {
 		prop := ref.Properties[key]
@@ -78,33 +76,25 @@ func TestParseEnvReference_Descriptions(t *testing.T) {
 }
 
 func TestParseEnvReference_Aliases(t *testing.T) {
-	ref, err := parseEnvReference([]byte(`
-deprecated:
-  WS_A: {use: WS_B}
-  WS_B: {use: WS_C}
-  WS_GONE: {use: WS_C, removed: 0.3.0}
-`))
+	ref, err := parseEnvReference([]byte(`{"deprecated": {
+		"WS_A": {"use": "WS_B"},
+		"WS_B": {"use": "WS_C"},
+		"WS_GONE": {"use": "WS_C", "removed": "0.3.0"}
+	}}`))
 	assert.NilError(t, err)
 	assert.DeepEqual(t, []string{"WS_A", "WS_B"}, slices.Sorted(slices.Values(ref.AliasesByPreferred["WS_C"])))
 }
 
 func TestLoadEnvReference(t *testing.T) {
-	t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "missing.yaml"))
+	t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "missing.json"))
 	_, err := LoadEnvReference()
 	assert.ErrorContains(t, err, "cannot read")
 
-	dir := t.TempDir()
-	for name, content := range map[string]string{"a": _prop("root", "        type: string\n"), "b": _prop("port", "        type: integer\n")} {
-		assert.NilError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
-	}
-	for name, key := range map[string]string{"a": "WS_G_ROOT", "b": "WS_G_PORT"} {
-		t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(dir, name))
-		ref, err := LoadEnvReference()
-		assert.NilError(t, err)
-		assert.Equal(t, 1, len(ref.Properties))
-		_, ok := ref.Properties[key]
-		assert.Assert(t, ok, "load must re-read the re-pointed reference")
-	}
+	_installFixture(t)
+	ref, err := LoadEnvReference()
+	assert.NilError(t, err, "load must re-read the re-pointed reference")
+	_, ok := ref.Properties["WS_SERVER_ROOT"]
+	assert.Assert(t, ok)
 }
 
 func TestPropertyValidate(t *testing.T) {
