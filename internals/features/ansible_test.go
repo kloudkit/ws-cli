@@ -9,13 +9,13 @@ import (
 	"gotest.tools/v3/assert"
 )
 
-func _withController(t *testing.T, playbook, python string) {
+func _withController(t *testing.T, playbook string) {
 	t.Helper()
 
-	originalPlaybook, originalPython := ansiblePlaybook, ansiblePython
-	ansiblePlaybook, ansiblePython = playbook, python
+	original := ansiblePlaybook
+	ansiblePlaybook = playbook
 
-	t.Cleanup(func() { ansiblePlaybook, ansiblePython = originalPlaybook, originalPython })
+	t.Cleanup(func() { ansiblePlaybook = original })
 }
 
 func _executable(t *testing.T, name string) string {
@@ -29,8 +29,7 @@ func _executable(t *testing.T, name string) string {
 
 func TestPlaybookCommandIsolatesSharedController(t *testing.T) {
 	path := _executable(t, "ansible-playbook")
-	python := _executable(t, "python3")
-	_withController(t, path, python)
+	_withController(t, path)
 
 	t.Setenv("ANSIBLE_CONFIG", "/tmp/hostile.cfg")
 	t.Setenv("ANSIBLE_COLLECTIONS_PATH", "/tmp/hostile")
@@ -41,7 +40,7 @@ func TestPlaybookCommandIsolatesSharedController(t *testing.T) {
 
 	cmd := playbookCommand([]string{"feature.yaml"})
 
-	assert.DeepEqual(t, cmd.Args, []string{python, "-s", path, "feature.yaml"})
+	assert.DeepEqual(t, cmd.Args, []string{path, "feature.yaml"})
 	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_CONFIG=/etc/ansible/ansible.cfg"))
 	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_VERBOSITY=2"))
 
@@ -57,7 +56,7 @@ func TestPlaybookCommandIsolatesSharedController(t *testing.T) {
 }
 
 func TestPlaybookCommandFallsBackToPath(t *testing.T) {
-	_withController(t, filepath.Join(t.TempDir(), "missing"), _executable(t, "python3"))
+	_withController(t, filepath.Join(t.TempDir(), "missing"))
 
 	t.Setenv("ANSIBLE_LIBRARY", "/tmp/library")
 
@@ -65,12 +64,4 @@ func TestPlaybookCommandFallsBackToPath(t *testing.T) {
 
 	assert.DeepEqual(t, cmd.Args, []string{"ansible-playbook", "feature.yaml"})
 	assert.Assert(t, slices.Contains(cmd.Env, "ANSIBLE_LIBRARY=/tmp/library"))
-}
-
-func TestPlaybookCommandFallsBackWithoutSharedPython(t *testing.T) {
-	_withController(t, _executable(t, "ansible-playbook"), filepath.Join(t.TempDir(), "missing"))
-
-	cmd := playbookCommand([]string{"feature.yaml"})
-
-	assert.DeepEqual(t, cmd.Args, []string{"ansible-playbook", "feature.yaml"})
 }
