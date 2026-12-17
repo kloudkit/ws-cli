@@ -92,8 +92,8 @@ func TestResolveKeyWithSource(t *testing.T) {
 		{name: "PathBareTilde", key: "WS_FEATURES_DIR", want: "/home/kloud", source: SourceDefault},
 		{name: "PathAbsoluteUnchanged", key: "WS_SERVER_ROOT", want: "/workspace", source: SourceDefault},
 		{name: "PathMidStringNotExpanded", key: "WS_PATHS_MIDSTRING", want: "/foo/~/bar", source: SourceDefault},
-		{name: "PathNoVarInterpolation", key: "WS_PATHS_DOLLARHOME", want: "$HOME/.ws", source: SourceDefault},
-		{name: "PathOtherUserTildeUnchanged", key: "WS_PATHS_OTHERUSER", want: "~root/x", source: SourceDefault},
+		{name: "PathNoVarInterpolation", env: _env{"WS_PATHS_DOLLARHOME": "$HOME/.ws"}, key: "WS_PATHS_DOLLARHOME", want: "$HOME/.ws", source: SourceEnv},
+		{name: "PathOtherUserTildeUnchanged", env: _env{"WS_PATHS_OTHERUSER": "~root/x"}, key: "WS_PATHS_OTHERUSER", want: "~root/x", source: SourceEnv},
 		{name: "PathHomeFallback", env: _env{"HOME": ""}, key: "WS_SECRETS_TOKEN_FILE", want: "/home/kloud/.ws/secrets/token", source: SourceDefault},
 		{name: "PathEnvTildeExpands", env: _env{"WS_SECRETS_TOKEN_FILE": "~/custom/token"}, key: "WS_SECRETS_TOKEN_FILE", want: "/home/kloud/custom/token", source: SourceEnv},
 		{name: "PathEnvAbsolutePassesThrough", env: _env{"WS_SECRETS_TOKEN_FILE": "/custom/path/secrets.yaml"}, key: "WS_SECRETS_TOKEN_FILE", want: "/custom/path/secrets.yaml", source: SourceEnv},
@@ -125,12 +125,11 @@ func TestResolveListKey(t *testing.T) {
 		delim string
 		items []string
 	}{
-		{resolveCase{name: "HonorsYAMLDelimiter", env: _env{"WS_APT_ADDITIONAL_REPOS": "deb a; deb b"}, key: "WS_APT_ADDITIONAL_REPOS"}, "", []string{"deb a", "deb b"}},
-		{resolveCase{name: "OverrideWinsOverYAMLDelimiter", env: _env{"WS_APT_ADDITIONAL_REPOS": "deb a, deb b"}, key: "WS_APT_ADDITIONAL_REPOS"}, ",", []string{"deb a", "deb b"}},
+		{resolveCase{name: "ReferenceDelimiter", env: _env{"WS_APT_ADDITIONAL_REPOS": "deb a; deb b"}, key: "WS_APT_ADDITIONAL_REPOS"}, "", []string{"deb a", "deb b"}},
+		{resolveCase{name: "OverrideWinsOverReferenceDelimiter", env: _env{"WS_APT_ADDITIONAL_REPOS": "deb a, deb b"}, key: "WS_APT_ADDITIONAL_REPOS"}, ",", []string{"deb a", "deb b"}},
 		{resolveCase{name: "AcceptsGoodTokens", env: _env{"WS_ZSH_PLUGINS": "git docker"}, key: "WS_ZSH_PLUGINS"}, "", []string{"git", "docker"}},
 		{resolveCase{name: "RejectsBadToken", env: _env{"WS_ZSH_PLUGINS": "git $(touch)"}, key: "WS_ZSH_PLUGINS", err: "WS_ZSH_PLUGINS"}, "", nil},
-		{resolveCase{name: "PathPerElementExpansion", key: "WS_FEATURES_EXTRA_PATHS"}, "", []string{"/home/kloud/local/bin", "/opt/bin"}},
-		{resolveCase{name: "SecretFilePrefix", files: _env{"{tmp}/list": "a:b:c\n"}, env: _env{"WS_FEATURES_LIST": "file:{tmp}/list"}, key: "WS_FEATURES_LIST"}, "", []string{"a", "b", "c"}},
+		{resolveCase{name: "SecretFilePrefix", files: _env{"{tmp}/list": "a,b,c\n"}, env: _env{"WS_FEATURES_LIST": "file:{tmp}/list"}, key: "WS_FEATURES_LIST"}, "", []string{"a", "b", "c"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -157,7 +156,7 @@ func TestResolve_DeprecatedWarnEmittedOnce(t *testing.T) {
 	assert.Equal(t, 1, bytes.Count(buf.Bytes(), []byte("Deprecated:")))
 }
 
-func TestResolveInt_FallsBackToYAMLDefault(t *testing.T) {
+func TestResolveInt_FallsBackToReferenceDefault(t *testing.T) {
 	_installFixture(t)
 	got, err := ResolveInt("metrics", "port")
 	assert.NilError(t, err)

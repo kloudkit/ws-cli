@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -68,7 +69,7 @@ func TestParseEnvReference_Descriptions(t *testing.T) {
 		"WS_APT_ADDITIONAL_PACKAGES":      {"Additional APT packages installed during startup.", "Accepts a **space-delimited** package list.\n"},
 		"WS_METRICS_PORT":                 {"Port on which the metrics endpoint listens.", "The metrics server exposes a `/` endpoint on this port.\n"},
 		"WS_SERVER_ROOT":                  {"Root directory for the workspace.", "Accepts a **path** to override the default `/workspace` location.\n"},
-		"WS_FEATURES_ADDITIONAL_FEATURES": {"", ""},
+		"WS_FEATURES_ADDITIONAL_FEATURES": {"The features additional features setting.", ""},
 	} {
 		prop := ref.Properties[key]
 		assert.DeepEqual(t, want, [2]string{prop.Description, prop.LongDescription})
@@ -85,6 +86,20 @@ func TestParseEnvReference_Aliases(t *testing.T) {
 	assert.DeepEqual(t, []string{"WS_A", "WS_B"}, slices.Sorted(slices.Values(ref.AliasesByPreferred["WS_C"])))
 }
 
+func _fixtureWithout(t *testing.T, group string) string {
+	t.Helper()
+	data, err := os.ReadFile(envFixture)
+	assert.NilError(t, err)
+	var reference map[string]map[string]any
+	assert.NilError(t, json.Unmarshal(data, &reference))
+	delete(reference["envs"], group)
+	data, err = json.Marshal(reference)
+	assert.NilError(t, err)
+	path := filepath.Join(t.TempDir(), "env.json")
+	assert.NilError(t, os.WriteFile(path, data, 0o644))
+	return path
+}
+
 func TestLoadEnvReference(t *testing.T) {
 	t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "missing.json"))
 	_, err := LoadEnvReference()
@@ -92,9 +107,15 @@ func TestLoadEnvReference(t *testing.T) {
 
 	_installFixture(t)
 	ref, err := LoadEnvReference()
-	assert.NilError(t, err, "load must re-read the re-pointed reference")
-	_, ok := ref.Properties["WS_SERVER_ROOT"]
+	assert.NilError(t, err)
+	_, ok := ref.Properties["WS_AI_MCP_TOOLS"]
 	assert.Assert(t, ok)
+
+	t.Setenv("WS__INTERNAL_ENV_REFERENCE", _fixtureWithout(t, "ai"))
+	ref, err = LoadEnvReference()
+	assert.NilError(t, err)
+	_, ok = ref.Properties["WS_AI_MCP_TOOLS"]
+	assert.Assert(t, !ok, "load must re-read the re-pointed reference")
 }
 
 func TestPropertyValidate(t *testing.T) {
