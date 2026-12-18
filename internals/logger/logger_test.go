@@ -72,9 +72,6 @@ func _reader(t *testing.T, files map[string]string, target string, tail int, lev
 	}
 
 	t.Setenv("WS_LOGGING_DIR", dir)
-	t.Setenv("WS_LOGGING_MAIN_FILE", "workspace.log")
-	t.Setenv("WS_LOGGING_METRICS_FILE", "metrics.log")
-	t.Setenv("WS_LOGGING_DOCKER_FILE", "dockerd.log")
 
 	reader, err := NewReader(tail, level, target)
 	assert.NilError(t, err)
@@ -255,7 +252,9 @@ func TestReaderTargets(t *testing.T) {
 		assert.Equal(t, want, strings.TrimSpace(buf.String()), target)
 	}
 
-	t.Setenv("WS_LOGGING_METRICS_FILE", "absent.log")
-	_, err := NewReader(0, "", "metrics")
+	_, err := NewReader(0, "", "cloudflared")
 	assert.ErrorContains(t, err, "log file not found")
+
+	_, err = NewReader(0, "", "bogus")
+	assert.Error(t, err, `unknown log "bogus" (valid: main, metrics, docker, cloudflared)`)
 }

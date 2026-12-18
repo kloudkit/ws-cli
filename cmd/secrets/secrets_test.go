@@ -57,7 +57,7 @@ func TestEncryptDecrypt(t *testing.T) {
 
 func TestStyledOutputs(t *testing.T) {
 	assert.Assert(t, strings.Contains(run(t, "", "generate", "master"), "Store this key securely"))
-	assert.Assert(t, strings.Contains(run(t, "pw", "generate", "login"), "WS_AUTH_PASSWORD_HASHED"))
+	assert.Assert(t, strings.Contains(run(t, "pw", "generate", "login"), "WS_AUTH_PASSWORD"))
 
 	root := t.TempDir()
 	t.Setenv("WS__INTERNAL_SECRETS_ROOT", root)

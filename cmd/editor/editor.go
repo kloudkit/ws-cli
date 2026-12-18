@@ -30,7 +30,7 @@ var errNoEditorOverSSH = errors.New(
 )
 
 var errDownloadsDisabled = errors.New(
-	"file downloads are disabled in this workspace (WS_EDITOR_DISABLE_FILE_DOWNLOADS)",
+	"file downloads are disabled in this workspace (WS_EDITOR_FILE_DOWNLOADS_DISABLE)",
 )
 
 var osExit = os.Exit
@@ -145,7 +145,7 @@ var openCmd = cli.MCP(cli.New("open <file>", "0.5.0", "Open a file in the editor
 	}), cli.MCPWrite, cli.MCPFlags("selection", "preview"))
 
 var downloadCmd = cli.New("download <path>", "0.6.1", "Download a file to your computer",
-	"Ask the running editor window to download a file of any size to your computer through the browser. The editor asks first, naming the file with its full path and size; once you click Download it returns at once and the transfer shows in the browser's download bar. A folder is zipped first, as <folder>.zip (or --name) in its own temp folder, and the zip is downloaded; --zip zips without asking, a terminal is asked, and without either the folder is refused. The zip is deleted at once when the download does not start, and soon after it does, once the editor has opened it. Fails when file downloads are disabled (WS_EDITOR_DISABLE_FILE_DOWNLOADS), when the path is neither a regular file nor a folder, or when the prompt is cancelled or times out. Blocked over SSH.",
+	"Ask the running editor window to download a file of any size to your computer through the browser. The editor asks first, naming the file with its full path and size; once you click Download it returns at once and the transfer shows in the browser's download bar. A folder is zipped first, as <folder>.zip (or --name) in its own temp folder, and the zip is downloaded; --zip zips without asking, a terminal is asked, and without either the folder is refused. The zip is deleted at once when the download does not start, and soon after it does, once the editor has opened it. Fails when file downloads are disabled (WS_EDITOR_FILE_DOWNLOADS_DISABLE), when the path is neither a regular file nor a folder, or when the prompt is cancelled or times out. Blocked over SSH.",
 	func(cmd *cobra.Command, args []string) error {
 		tempfile.Download.Sweep(time.Hour)
 
@@ -253,7 +253,7 @@ func printBody(out io.Writer, body []byte) {
 }
 
 func downloadsDisabled() (bool, error) {
-	value, err := config.Resolve("editor", "disable_file_downloads")
+	value, err := config.Resolve("editor", "file_downloads_disable")
 	if err != nil {
 		return false, err
 	}

@@ -20,6 +20,7 @@ type Property struct {
 	Description     string  `yaml:"description"`
 	LongDescription string  `yaml:"longDescription"`
 	Secret          bool    `yaml:"secret"`
+	FromFile        bool    `yaml:"fromFile"`
 	Group           string  `yaml:"-"`
 	Name            string  `yaml:"-"`
 }
@@ -175,8 +176,8 @@ func ParseList(s, delim string) []string {
 	if s == "" {
 		return nil
 	}
-	if delim == "" {
-		delim = " "
+	if delim == "" || delim == " " {
+		return strings.Fields(s)
 	}
 	out := []string{}
 	for p := range strings.SplitSeq(s, delim) {

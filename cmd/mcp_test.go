@@ -261,7 +261,7 @@ func TestServeMcpOverStdio(t *testing.T) {
 	ws := installWorkspace(t)
 
 	t.Run("EveryStdoutLineIsAFrame", func(t *testing.T) {
-		server := ws.start(t, "WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS=show,template")
+		server := ws.start(t, "WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS=show template")
 
 		server.send(t, initializeFrame, initializedFrame, listFrame,
 			`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"show_env","arguments":{"args":["server.port"]}}}`,
@@ -301,7 +301,7 @@ func TestServeMcpOverStdio(t *testing.T) {
 	})
 
 	t.Run("SettingsShapeTheList", func(t *testing.T) {
-		session := ws.connect(t, "", "WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS= info , editor_open ")
+		session := ws.connect(t, "", "WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS= info  editor_open ")
 
 		assert.DeepEqual(t, slices.Sorted(maps.Keys(listTools(t, session))), []string{"editor_open", "info_extensions", "info_metrics", "info_uptime", "info_version"})
 	})
@@ -320,7 +320,7 @@ func TestServeMcpOverStdio(t *testing.T) {
 				[]string{"Ignoring [WS_AI_MCP_ALLOW_WRITE]: it is not declared in this workspace", "Ignoring [WS_AI_MCP_TOOLS]: it is not declared in this workspace"},
 			},
 			"UnmatchedEntry": {
-				[]string{"WS_AI_MCP_TOOLS=bogus,info,editor_open"},
+				[]string{"WS_AI_MCP_TOOLS=bogus info editor_open"},
 				[]string{"Ignoring [WS_AI_MCP_TOOLS] entry [bogus]: it names no tool or group"},
 			},
 		}

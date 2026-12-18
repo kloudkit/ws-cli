@@ -61,15 +61,41 @@ func Log(writer io.Writer, level, message string, indent int, withStamp bool) {
 	fmt.Fprintln(writer, strings.Join(append(parts, message), " "))
 }
 
+var logFiles = []struct{ name, file string }{
+	{"main", "workspace.log"},
+	{"metrics", "metrics.log"},
+	{"docker", "dockerd.log"},
+	{"cloudflared", "cloudflared.log"},
+}
+
+func Names() []string {
+	names := make([]string, len(logFiles))
+	for i, log := range logFiles {
+		names[i] = log.name
+	}
+
+	return names
+}
+
+func Path(name string) (string, error) {
+	for _, log := range logFiles {
+		if log.name == name {
+			return filepath.Join(config.MustResolve("logging", "dir"), log.file), nil
+		}
+	}
+
+	return "", fmt.Errorf("unknown log %q (valid: %s)", name, strings.Join(Names(), ", "))
+}
+
 func NewReader(tailLines int, levelFilter, target string) (*Reader, error) {
 	if target == "" {
 		target = "main"
 	}
 
-	logPath := filepath.Join(
-		config.MustResolve("logging", "dir"),
-		config.MustResolve("logging", target+"_file"),
-	)
+	logPath, err := Path(target)
+	if err != nil {
+		return nil, err
+	}
 
 	if _, err := os.Stat(logPath); os.IsNotExist(err) {
 		return nil, fmt.Errorf("log file not found at %s", logPath)

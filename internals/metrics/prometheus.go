@@ -266,17 +266,7 @@ func DefaultPort() int {
 
 func DefaultCollectors() []string {
 	envCollectors, _ := config.Resolve("metrics", "collectors")
-	if envCollectors == "" {
-		return nil
-	}
-
-	var collectors []string
-	for _, c := range strings.Split(envCollectors, ",") {
-		if c = strings.TrimSpace(c); c != "" {
-			collectors = append(collectors, c)
-		}
-	}
-	return collectors
+	return strings.Fields(envCollectors)
 }
 
 func isCollectorEnabled(name string, collectors []string) bool {

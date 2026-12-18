@@ -41,13 +41,15 @@ func TestParseEnvReference(t *testing.T) {
 		{name: "BooleanDefaultStringified", key: "WS_AI_MCP_ALLOW_WRITE", check: _default("false")},
 		{name: "List", key: "WS_AI_MCP_TOOLS", check: func(t *testing.T, p Property) {
 			assert.Equal(t, "list", p.Type)
-			assert.Equal(t, ",", p.Delimiter)
+			assert.Equal(t, " ", p.Delimiter)
 		}},
 		{name: "SecretTrue", key: "WS_AUTH_PASSWORD", check: func(t *testing.T, p Property) {
 			assert.Equal(t, true, p.Secret)
+			assert.Equal(t, true, p.FromFile)
 		}},
 		{name: "SecretDefaultsFalse", key: "WS_SERVER_PORT", check: func(t *testing.T, p Property) {
 			assert.Equal(t, false, p.Secret)
+			assert.Equal(t, false, p.FromFile)
 		}},
 	}
 	for _, c := range cases {
@@ -66,10 +68,10 @@ func TestParseEnvReference_Rejects(t *testing.T) {
 func TestParseEnvReference_Descriptions(t *testing.T) {
 	ref := _fixtureReference(t)
 	for key, want := range map[string][2]string{
-		"WS_APT_ADDITIONAL_PACKAGES":      {"Additional APT packages installed during startup.", "Accepts a **space-delimited** package list.\n"},
-		"WS_METRICS_PORT":                 {"Port on which the metrics endpoint listens.", "The metrics server exposes a `/` endpoint on this port.\n"},
-		"WS_SERVER_ROOT":                  {"Root directory for the workspace.", "Accepts a **path** to override the default `/workspace` location.\n"},
-		"WS_FEATURES_ADDITIONAL_FEATURES": {"The features additional features setting.", ""},
+		"WS_APT_ADDITIONAL_PACKAGES": {"Additional APT packages installed during startup.", "Accepts a **space-delimited** package list.\n"},
+		"WS_METRICS_PORT":            {"Port on which the metrics endpoint listens.", "The metrics server exposes a `/` endpoint on this port.\n"},
+		"WS_SERVER_ROOT":             {"Root directory for the workspace.", "Accepts a **path** to override the default `/workspace` location.\n"},
+		"WS_FEATURES_ADDITIONAL":     {"The features additional setting.", ""},
 	} {
 		prop := ref.Properties[key]
 		assert.DeepEqual(t, want, [2]string{prop.Description, prop.LongDescription})
@@ -215,6 +217,7 @@ func TestParseList(t *testing.T) {
 	}{
 		{"a,b,c", ",", []string{"a", "b", "c"}},
 		{"a b c", "", []string{"a", "b", "c"}},
+		{"a\n  b\tc\n", " ", []string{"a", "b", "c"}},
 		{"deb a; deb b", ";", []string{"deb a", "deb b"}},
 		{"a b, c d", ",", []string{"a b", "c d"}},
 		{"a,b,", ",", []string{"a", "b"}},

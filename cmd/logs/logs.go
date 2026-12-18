@@ -10,10 +10,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var (
-	validLogLevels  = []string{"debug", "info", "warn", "error"}
-	validLogTargets = []string{"main", "metrics", "docker", "cloudflared"}
-)
+var validLogLevels = []string{"debug", "info", "warn", "error"}
 
 var LogsCmd = cli.MCP(cli.New("logs", "0.2.0", "Retrieve workspace logs",
 	"Read a workspace daemon's log: the main log by default, or --target metrics|docker|cloudflared. Filter by --level and limit with --tail.",
@@ -24,8 +21,8 @@ var LogsCmd = cli.MCP(cli.New("logs", "0.2.0", "Retrieve workspace logs",
 			return fmt.Errorf("invalid log level %q (valid: %s)", level, strings.Join(validLogLevels, ", "))
 		}
 
-		if !slices.Contains(validLogTargets, target) {
-			return fmt.Errorf("invalid log target %q (valid: %s)", target, strings.Join(validLogTargets, ", "))
+		if !slices.Contains(logger.Names(), target) {
+			return fmt.Errorf("invalid log target %q (valid: %s)", target, strings.Join(logger.Names(), ", "))
 		}
 
 		reader, err := logger.NewReader(cli.Int(cmd, "tail"), level, target)
