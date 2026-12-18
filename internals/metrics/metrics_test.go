@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
 
@@ -102,4 +103,11 @@ func TestGetFileDescriptorStatsWithoutReadableProcesses(t *testing.T) {
 func TestBuildRegistryRejectsOnlyInvalidCollectors(t *testing.T) {
 	_, err := BuildRegistry([]string{"bogus"})
 	assert.ErrorContains(t, err, "no valid collectors in [bogus]")
+}
+
+func TestDefaultCollectorsSplitsOnWhitespace(t *testing.T) {
+	testutil.UseEnvFixture(t)
+	t.Setenv("WS_METRICS_COLLECTORS", " workspace  gpu,container.cpu ")
+
+	assert.DeepEqual(t, DefaultCollectors(), []string{"workspace", "gpu,container.cpu"})
 }

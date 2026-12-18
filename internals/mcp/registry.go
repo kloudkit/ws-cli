@@ -64,7 +64,7 @@ func ResolveSettings() (Settings, []string) {
 	}
 
 	if declared(toolsKey, &warnings) {
-		tools, err := config.ResolveListKey(toolsKey, ",")
+		tools, err := config.ResolveListKey(toolsKey, " ")
 		switch {
 		case err != nil:
 			settings.Tools = []string{}

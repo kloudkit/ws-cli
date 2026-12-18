@@ -78,7 +78,7 @@ var masterCmd = cli.New("master", "0.2.0", "Generate a cryptographically secure 
 	})
 
 var loginCmd = cli.New("login", "0.2.0", "Generate a workspace password hash for authentication",
-	"Prompt for a password and print its hash for the workspace server login (WS_AUTH_PASSWORD_HASHED). Store the hash, never the password.",
+	"Prompt for a password and print its hash for the workspace server login (WS_AUTH_PASSWORD). Store the hash, never the password.",
 	func(cmd *cobra.Command, args []string) error {
 		password, err := internalIO.ReadPasswordFromReader(cmd.InOrStdin())
 		if err != nil {
@@ -90,7 +90,7 @@ var loginCmd = cli.New("login", "0.2.0", "Generate a workspace password hash for
 			return err
 		}
 
-		return emitKey(cmd, hash, "Password hash written", "Workspace Password Hash", "Use this hash for WS_AUTH_PASSWORD_HASHED.")
+		return emitKey(cmd, hash, "Password hash written", "Workspace Password Hash", "Set WS_AUTH_PASSWORD to this hash.")
 	})
 
 var materializeCmd = cli.New("materialize", "0.5.0", "Project the configured master key to its conventional secret path",

@@ -169,7 +169,7 @@ func downloadWorkspace(t *testing.T, lock string) string {
 	t.Helper()
 
 	testutil.FakeWorkspace(t)
-	t.Setenv("WS_EDITOR_DISABLE_FILE_DOWNLOADS", lock)
+	t.Setenv("WS_EDITOR_FILE_DOWNLOADS_DISABLE", lock)
 
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
@@ -630,7 +630,7 @@ func TestDownloadRefusedWhenFileDownloadsDisabled(t *testing.T) {
 			for _, target := range []string{file, buildFolder(t), filepath.Join(t.TempDir(), "absent.iso")} {
 				_, err := clitest.Run(EditorCmd, "", "download", "--zip", target)
 
-				assert.Error(t, err, "file downloads are disabled in this workspace (WS_EDITOR_DISABLE_FILE_DOWNLOADS)", target)
+				assert.Error(t, err, "file downloads are disabled in this workspace (WS_EDITOR_FILE_DOWNLOADS_DISABLE)", target)
 			}
 
 			assert.Equal(t, len(editor.paths), 0)

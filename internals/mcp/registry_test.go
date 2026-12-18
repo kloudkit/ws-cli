@@ -236,13 +236,13 @@ func TestResolveSettings(t *testing.T) {
 			"Ignoring [WS_AI_MCP_ALLOW_WRITE]: it is not declared in this workspace",
 			"Ignoring [WS_AI_MCP_TOOLS]: it is not declared in this workspace",
 		}},
-		"TwoGroups":       {false, map[string]string{toolsKey: "info,editor"}, Settings{Tools: []string{"info", "editor"}}, nil},
-		"Padded":          {false, map[string]string{toolsKey: " info , editor_open "}, Settings{Tools: []string{"info", "editor_open"}}, nil},
+		"TwoGroups":       {false, map[string]string{toolsKey: "info editor"}, Settings{Tools: []string{"info", "editor"}}, nil},
+		"Padded":          {false, map[string]string{toolsKey: " info  editor_open "}, Settings{Tools: []string{"info", "editor_open"}}, nil},
 		"Bogus":           {false, map[string]string{toolsKey: "bogus"}, Settings{Tools: []string{"bogus"}}, nil},
-		"OnlySeparators":  {false, map[string]string{toolsKey: " , "}, Settings{Tools: []string{}}, nil},
+		"OnlySeparators":  {false, map[string]string{toolsKey: "   "}, Settings{Tools: []string{}}, nil},
 		"UnparsableTools": {false, map[string]string{allowKey: "true", toolsKey: "file:/nope"}, Settings{AllowWrite: true, Tools: []string{}}, []string{"Cannot read [WS_AI_MCP_TOOLS], serving no tools:"}},
 		"Star":            {false, map[string]string{toolsKey: "*"}, Settings{}, nil},
-		"StarAmongOthers": {false, map[string]string{toolsKey: "info, *"}, Settings{}, nil},
+		"StarAmongOthers": {false, map[string]string{toolsKey: "info *"}, Settings{}, nil},
 	}
 
 	for name, tc := range cases {

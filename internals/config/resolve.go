@@ -56,7 +56,7 @@ func readSecretFile(path string) (string, error) {
 	return strings.TrimSuffix(string(data), "\n"), nil
 }
 
-func resolveSecretFromEnv(prop Property, value string) (string, ResolveSource, error) {
+func resolveFromFile(prop Property, value string) (string, ResolveSource, error) {
 	file := strings.TrimPrefix(value, "file:")
 	if file == "" {
 		return "", SourceEnv, fmt.Errorf(
@@ -145,12 +145,10 @@ func resolveValueAndSource(ref *EnvReference, refErr error, runtimeKey string) (
 
 	if raw != "" {
 		if strings.HasPrefix(raw, "file:") {
-			if !hasProp || !prop.Secret {
-				return "", SourceEnv, fmt.Errorf(
-					"file: prefix is only valid on secret properties [%s]", runtimeKey,
-				)
+			if !hasProp || !prop.FromFile {
+				return "", SourceEnv, fmt.Errorf("file: is not accepted on this key [%s]", runtimeKey)
 			}
-			return resolveSecretFromEnv(prop, raw)
+			return resolveFromFile(prop, raw)
 		}
 		return raw, SourceEnv, nil
 	}

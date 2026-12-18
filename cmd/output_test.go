@@ -89,7 +89,6 @@ func installWorkspace(t *testing.T) *workspace {
 			"CLI_TEST_HELPER_MANIFEST=" + manifest,
 			"WS__INTERNAL_ENV_REFERENCE=" + testutil.EnvFixture,
 			"WS_LOGGING_DIR=" + logs,
-			"WS_LOGGING_MAIN_FILE=workspace.log",
 		},
 	}
 }

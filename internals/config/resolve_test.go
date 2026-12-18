@@ -80,7 +80,7 @@ func TestResolveKeyWithSource(t *testing.T) {
 		{name: "EnvWinsOverDefault", env: _env{"WS_SERVER_ROOT": "/custom"}, key: "WS_SERVER_ROOT", want: "/custom", source: SourceEnv},
 		{name: "UnsetReturnsDefault", key: "WS_SERVER_ROOT", want: "/workspace", source: SourceDefault},
 		{name: "EmptyEnvReturnsDefault", env: _env{"WS_SERVER_ROOT": ""}, key: "WS_SERVER_ROOT", want: "/workspace", source: SourceDefault},
-		{name: "NullDefaultReturnsEmpty", env: _env{"WS_FEATURES_ADDITIONAL_FEATURES": ""}, key: "WS_FEATURES_ADDITIONAL_FEATURES", source: SourceDefault},
+		{name: "NullDefaultReturnsEmpty", env: _env{"WS_FEATURES_ADDITIONAL": ""}, key: "WS_FEATURES_ADDITIONAL", source: SourceDefault},
 		{name: "UnknownKeyReturnsEmpty", env: _env{"WS_NOT_DECLARED": ""}, key: "WS_NOT_DECLARED", source: SourceDefault},
 		{name: "DeprecatedAliasWarns", env: _env{"WS_PORT": "8888"}, key: "WS_SERVER_PORT", want: "8888", source: SourceDeprecatedAlias, warn: "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n"},
 		{name: "BothSetPrefersPreferred", env: _env{"WS_SERVER_PORT": "9999", "WS_PORT": "8888"}, key: "WS_SERVER_PORT", want: "9999", source: SourceEnv},
@@ -104,7 +104,8 @@ func TestResolveKeyWithSource(t *testing.T) {
 		{name: "FilePrefixKeepsInnerNewline", files: _env{"{tmp}/pw": "secret\n\n"}, env: _env{"WS_AUTH_PASSWORD": "file:{tmp}/pw"}, key: "WS_AUTH_PASSWORD", want: "secret\n", source: SourceEnvFile},
 		{name: "FilePrefixMultiline", files: _env{"{tmp}/pw": "multi\nline\nvalue\n"}, env: _env{"WS_AUTH_PASSWORD": "file:{tmp}/pw"}, key: "WS_AUTH_PASSWORD", want: "multi\nline\nvalue", source: SourceEnvFile},
 		{name: "FilePrefixMissingFile", env: _env{"WS_AUTH_PASSWORD": "file:/no/such/path"}, key: "WS_AUTH_PASSWORD", err: "/no/such/path"},
-		{name: "FilePrefixOnNonSecret", env: _env{"WS_SERVER_ROOT": "file:/tmp/x"}, key: "WS_SERVER_ROOT", err: "file: prefix is only valid on secret properties [WS_SERVER_ROOT]"},
+		{name: "FilePrefixOnNonSecret", env: _env{"WS_SERVER_ROOT": "file:/tmp/x"}, key: "WS_SERVER_ROOT", err: "file: is not accepted on this key [WS_SERVER_ROOT]"},
+		{name: "FilePrefixOnFromFile", files: _env{"{tmp}/merge.json": "{}\n"}, env: _env{"WS_EDITOR_SETTINGS_MERGE": "file:{tmp}/merge.json"}, key: "WS_EDITOR_SETTINGS_MERGE", want: "{}", source: SourceEnvFile},
 		{name: "FilePrefixEmptyPath", env: _env{"WS_AUTH_PASSWORD": "file:"}, key: "WS_AUTH_PASSWORD", err: "file: prefix requires a path"},
 		{name: "FilePrefixTildeForPath", files: _env{"{tmp}/secrets/server.crt": "PEM-BODY\n"}, env: _env{"HOME": "{tmp}", "WS_SERVER_SSL_CERT": "file:~/secrets/server.crt"}, key: "WS_SERVER_SSL_CERT", want: "PEM-BODY", source: SourceEnvFile},
 		{name: "ConventionMountExists", files: _env{"{root}/auth/password": "fromconv\n"}, key: "WS_AUTH_PASSWORD", want: "fromconv", source: SourceSecretFileDefault},
@@ -187,7 +188,7 @@ func TestSecretConventionPath(t *testing.T) {
 	t.Setenv("WS__INTERNAL_SECRETS_ROOT", defaultSecretConventionRoot)
 	ref, err := LoadEnvReference()
 	assert.NilError(t, err)
-	for _, key := range []string{"WS_AUTH_PASSWORD", "WS_AUTH_PASSWORD_HASHED", "WS_AUTH_GITHUB_TOKEN", "WS_SECRETS_MASTER_KEY", "WS_SERVER_SSL_CERT", "WS_SERVER_SSL_KEY"} {
+	for _, key := range []string{"WS_AUTH_PASSWORD", "WS_AUTH_GITHUB_TOKEN", "WS_SECRETS_MASTER_KEY", "WS_SERVER_SSL_CERT", "WS_SERVER_SSL_KEY"} {
 		prop := ref.Properties[key]
 		want := "/run/secrets/workspace/" + strings.ToLower(strings.Replace(strings.TrimPrefix(key, "WS_"), "_", "/", 1))
 		assert.Equal(t, want, SecretConventionPath(prop.Group, prop.Name), key)

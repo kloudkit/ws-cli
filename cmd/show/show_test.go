@@ -132,7 +132,7 @@ func conventionSecret(t *testing.T) []string {
 }
 
 func TestShow(t *testing.T) {
-	const feats = "features.additional_features"
+	const feats = "features.additional"
 
 	cases := []showCase{
 		{name: "PathHomeEnv", env: []string{"WS_SERVER_ROOT=/app"}, args: []string{"path", "home"}, has: []string{"/app"}},
@@ -140,22 +140,24 @@ func TestShow(t *testing.T) {
 		{name: "PathHomeRaw", env: []string{"WS_SERVER_ROOT=/app"}, args: []string{"path", "home", "--raw"}, out: ptr("/app")},
 		{name: "PathVscodeHome", env: []string{"HOME=/app"}, args: []string{"path", "vscode-settings"}, has: []string{"/app/.local/share/ws-server/User/settings.json", "User"}},
 		{name: "PathVscodeNoHome", env: []string{"HOME="}, args: []string{"path", "vscode-settings"}, has: []string{"/home/kloud/.local/share/ws-server/User/settings.json"}},
+		{name: "PathLog", env: []string{"WS_LOGGING_DIR=/var/log/ws"}, args: []string{"path", "log", "docker", "--raw"}, out: ptr("/var/log/ws/dockerd.log")},
+		{name: "PathLogUnknown", env: []string{"WS_LOGGING_DIR=/var/log/ws"}, args: []string{"path", "log", "bogus"}, failed: true, errHas: []string{"valid: main, metrics, docker, cloudflared"}},
 		{name: "PathVscodeWorkspace", args: []string{"path", "vscode-settings", "--workspace"}, has: []string{"/workspace/.vscode/settings.json", "Workspace"}},
 
 		{name: "ValueDefault", env: []string{"WS_SERVER_ROOT="}, args: []string{"env", "server.root", "--value"}, out: ptr("/workspace")},
 		{name: "ValueEnv", env: []string{"WS_SERVER_ROOT=/custom"}, args: []string{"env", "server.root", "--value"}, out: ptr("/custom")},
 		{name: "ValueMultiSegment", env: []string{"WS_AUTH_GITHUB_TOKEN_FILE=/run/secrets/gh"}, args: []string{"env", "auth.github_token_file", "--value"}, out: ptr("/run/secrets/gh")},
-		{name: "ValueEmptyNoSkip", env: []string{"WS_FEATURES_ADDITIONAL_FEATURES="}, args: []string{"env", feats, "--value"}, out: ptr(""), stderr: ptr("")},
+		{name: "ValueEmptyNoSkip", env: []string{"WS_FEATURES_ADDITIONAL="}, args: []string{"env", feats, "--value"}, out: ptr(""), stderr: ptr("")},
 		{name: "ValuePathExpanded", env: []string{"HOME=/home/kloud", "WS_SECRETS_TOKEN_FILE="}, args: []string{"env", "secrets.token_file", "--value"}, out: ptr("/home/kloud/.ws/secrets/token")},
 		{name: "ValueSecretFile", setup: passwordFile, args: []string{"env", "auth.password", "--value"}, out: ptr("super-secret")},
-		{name: "ValueNonSecretFilePrefix", env: []string{"WS_SERVER_ROOT=file:/tmp/x"}, args: []string{"env", "server.root", "--value"}, failed: true, errHas: []string{"file: prefix is only valid on secret properties", "WS_SERVER_ROOT"}},
+		{name: "ValueNonSecretFilePrefix", env: []string{"WS_SERVER_ROOT=file:/tmp/x"}, args: []string{"env", "server.root", "--value"}, failed: true, errHas: []string{"file: is not accepted on this key [WS_SERVER_ROOT]"}},
 
 		{name: "AsBoolTrue", env: []string{"WS_SERVER_ROOT=true"}, args: []string{"env", "server.root", "--as", "bool"}},
 		{name: "AsBoolFalse", env: []string{"WS_SERVER_ROOT=false"}, args: []string{"env", "server.root", "--as", "bool"}, exit: 1},
-		{name: "AsBoolUnsetNoSkip", env: []string{"WS_FEATURES_ADDITIONAL_FEATURES="}, args: []string{"env", feats, "--as", "bool"}, failed: true},
+		{name: "AsBoolUnsetNoSkip", env: []string{"WS_FEATURES_ADDITIONAL="}, args: []string{"env", feats, "--as", "bool"}, failed: true},
 		{name: "AsInt", env: []string{"WS_METRICS_PORT="}, args: []string{"env", "metrics.port", "--as", "int"}, out: ptr("9100")},
-		{name: "AsList", env: []string{"WS_FEATURES_ADDITIONAL_FEATURES=tshark gh helm-extras"}, args: []string{"env", feats, "--as", "list"}, out: ptr("tshark\ngh\nhelm-extras")},
-		{name: "AsListVerbatim", env: []string{"WS_FEATURES_ADDITIONAL_FEATURES=a;b c"}, args: []string{"env", feats, "--as", "list"}, out: ptr("a;b\nc")},
+		{name: "AsList", env: []string{"WS_FEATURES_ADDITIONAL=tshark gh helm-extras"}, args: []string{"env", feats, "--as", "list"}, out: ptr("tshark\ngh\nhelm-extras")},
+		{name: "AsListVerbatim", env: []string{"WS_FEATURES_ADDITIONAL=a;b c"}, args: []string{"env", feats, "--as", "list"}, out: ptr("a;b\nc")},
 		{name: "AsUnknown", env: []string{"WS_SERVER_ROOT=anything"}, args: []string{"env", "server.root", "--as", "garbage"}, failed: true},
 		{name: "AsValueMutex", args: []string{"env", "server.root", "--value", "--as", "int"}, failed: true, errHas: []string{"none of the others can be"}},
 
@@ -180,7 +182,7 @@ func TestShow(t *testing.T) {
 
 		{name: "OrSkipValueSet", env: []string{"WS_SERVER_ROOT=/custom"}, args: []string{"env", "server.root", "--value", "--or-skip"}, out: ptr("/custom"), stderr: ptr("")},
 		{name: "OrSkipValueDefault", env: []string{"WS_SERVER_ROOT="}, args: []string{"env", "server.root", "--value", "--or-skip"}, out: ptr("/workspace")},
-		{name: "OrSkipValueUnset", env: []string{"WS_FEATURES_ADDITIONAL_FEATURES="}, args: []string{"env", feats, "--value", "--or-skip"}, exit: 1, out: ptr(""), errHas: []string{skip("WS_FEATURES_ADDITIONAL_FEATURES")}},
+		{name: "OrSkipValueUnset", env: []string{"WS_FEATURES_ADDITIONAL="}, args: []string{"env", feats, "--value", "--or-skip"}, exit: 1, out: ptr(""), errHas: []string{skip("WS_FEATURES_ADDITIONAL")}},
 		{name: "ValueCheckPreferred", env: []string{"WS_SERVER_PORT=9000", "WS_PORT="}, args: []string{"env", "server.port", "--value", "--check"}, out: ptr("9000"), errLacks: []string{"none of the others can be"}},
 		{name: "ValueCheckAliasOnly", env: []string{"WS_SERVER_PORT=", "WS_PORT=9001"}, args: []string{"env", "server.port", "--value", "--check", "--deprecated", "WS_PORT", "--or-skip"}, out: ptr("9001"), errHas: []string{deprecatedLine}},
 		{name: "ValueCheckNeither", env: []string{"WS_SERVER_PORT=", "WS_PORT="}, args: []string{"env", "server.port", "--value", "--check", "--or-skip"}, exit: 1, out: ptr(""), errHas: []string{skip("WS_SERVER_PORT")}},
@@ -191,12 +193,12 @@ func TestShow(t *testing.T) {
 		{name: "BoolOrSkipFalse", env: []string{"WS_SERVER_ROOT=false"}, args: []string{"env", "server.root", "--as", "bool", "--or-skip"}, exit: 1, errLacks: []string{skip("WS_SERVER_ROOT")}},
 		{name: "BoolOrSkipPaddedFalse", env: []string{"WS_SERVER_ROOT=  false  "}, args: []string{"env", "server.root", "--as", "bool", "--or-skip"}, exit: 1, errLacks: []string{skip("WS_SERVER_ROOT")}},
 		{name: "BoolOrSkipWhitespace", env: []string{"WS_SERVER_ROOT=   "}, args: []string{"env", "server.root", "--as", "bool", "--or-skip"}, exit: 1, errHas: []string{skip("WS_SERVER_ROOT")}},
-		{name: "BoolOrSkipUnset", env: []string{"WS_FEATURES_ADDITIONAL_FEATURES="}, args: []string{"env", feats, "--as", "bool", "--or-skip"}, exit: 1, errHas: []string{skip("WS_FEATURES_ADDITIONAL_FEATURES")}},
+		{name: "BoolOrSkipUnset", env: []string{"WS_FEATURES_ADDITIONAL="}, args: []string{"env", feats, "--as", "bool", "--or-skip"}, exit: 1, errHas: []string{skip("WS_FEATURES_ADDITIONAL")}},
 		{name: "BoolOrSkipNullDefault", env: []string{"WS_AUTH_GITHUB_TOKEN_FILE="}, args: []string{"env", "auth.github_token_file", "--as", "bool", "--or-skip"}, exit: 1, errHas: []string{skip("WS_AUTH_GITHUB_TOKEN_FILE")}},
 
-		{name: "ValidateLegal", env: []string{"WS_FEATURES_ADDITIONAL_FEATURES=tshark gh helm-extras"}, args: []string{"env", feats, "--as", "list", "--validate", charsetPackage}, out: ptr("tshark\ngh\nhelm-extras"), stderr: ptr("")},
-		{name: "ValidateLegalDomains", env: []string{"WS_FEATURES_ADDITIONAL_FEATURES=example.com api.example.org"}, args: []string{"env", feats, "--as", "list", "--validate", charsetDomain}, out: ptr("example.com\napi.example.org")},
-		{name: "ValidateOneBadFailsClosed", env: []string{"WS_FEATURES_ADDITIONAL_FEATURES=good evil;rm alsogood"}, args: []string{"env", feats, "--as", "list", "--validate", charsetPackage}, exit: 3, out: ptr(""), errHas: []string{"Rejected: invalid item [evil;rm]"}},
+		{name: "ValidateLegal", env: []string{"WS_FEATURES_ADDITIONAL=tshark gh helm-extras"}, args: []string{"env", feats, "--as", "list", "--validate", charsetPackage}, out: ptr("tshark\ngh\nhelm-extras"), stderr: ptr("")},
+		{name: "ValidateLegalDomains", env: []string{"WS_FEATURES_ADDITIONAL=example.com api.example.org"}, args: []string{"env", feats, "--as", "list", "--validate", charsetDomain}, out: ptr("example.com\napi.example.org")},
+		{name: "ValidateOneBadFailsClosed", env: []string{"WS_FEATURES_ADDITIONAL=good evil;rm alsogood"}, args: []string{"env", feats, "--as", "list", "--validate", charsetPackage}, exit: 3, out: ptr(""), errHas: []string{"Rejected: invalid item [evil;rm]"}},
 	}
 
 	for _, flags := range [][]string{{}, {"--value"}, {"--as", "bool"}, {"--as", "int"}, {"--as", "list"}, {"--value", "--check", "--or-skip"}} {
@@ -221,7 +223,7 @@ func TestShow(t *testing.T) {
 		{"evil.com;drop", charsetDomain},
 	} {
 		cases = append(cases, showCase{
-			name: "ValidateRejects" + bad.value, env: []string{"WS_FEATURES_ADDITIONAL_FEATURES=" + bad.value},
+			name: "ValidateRejects" + bad.value, env: []string{"WS_FEATURES_ADDITIONAL=" + bad.value},
 			args: []string{"env", feats, "--as", "list", "--delimiter", "|", "--validate", bad.charset},
 			exit: 3, out: ptr(""), errHas: []string{"Rejected: invalid item [" + bad.value + "]"},
 		})

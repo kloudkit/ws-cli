@@ -242,6 +242,8 @@ func formatGroupProp(key string) string {
 
 func init() {
 	ShowCmd.PersistentFlags().Bool("raw", false, "Output raw value without styling")
+	pathLogCmd.Args = cobra.ExactArgs(1)
+	pathLogCmd.ValidArgs = logger.Names()
 	pathVscodeCmd.Flags().Bool("workspace", false, "Get the workspace settings")
 	envCmd.Args = cobra.ExactArgs(1)
 	envCmd.Flags().Bool("value", false, "Emit just the raw resolved value as a single line, for scripts")
@@ -277,6 +279,17 @@ func makeValueCmd(use, short, long, title, label string, getter func() (string, 
 	})
 }
 
+var pathLogCmd = cli.MCP(cli.New("log <NAME>", "0.8.0", "Display the path of a workspace log file",
+	"Print the path of a workspace daemon's log file under the logging directory: main, metrics, docker or cloudflared.",
+	func(cmd *cobra.Command, args []string) error {
+		logPath, err := logger.Path(args[0])
+		if err != nil {
+			return err
+		}
+
+		return emit(cmd, "Log Path", args[0], "Path", logPath)
+	}), cli.MCPRead)
+
 var (
 	ipInternalCmd = cli.MCP(makeValueCmd("internal", "Display the internal IP address", "Print the workspace container's internal IP address.", "Internal IP Address", "Address", net.GetInternalIP), cli.MCPRead)
 	ipNodeCmd     = cli.MCP(makeValueCmd("node", "Display the node/host IP address", "Print the IP address of the node hosting the workspace.", "Node IP Address", "Address", net.GetNodeIP), cli.MCPRead)
@@ -298,8 +311,8 @@ ws_node_ip=$(ws-cli show ip node --raw); ssh -N -R "3001:${ws_node_ip}:3001" "${
 		ipInternalCmd, ipNodeCmd,
 	),
 	cli.Group("path", "0.2.0", "Display various paths",
-		"Print well-known workspace paths: the home root or the VS Code settings file.", "",
-		pathHomeCmd, pathVscodeCmd,
+		"Print well-known workspace paths: the home root, a daemon's log file or the VS Code settings file.", "",
+		pathHomeCmd, pathLogCmd, pathVscodeCmd,
 	),
 )
 

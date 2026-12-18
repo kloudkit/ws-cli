@@ -33,10 +33,6 @@ func _seedLogs(t *testing.T) {
 	}
 
 	t.Setenv("WS_LOGGING_DIR", tempDir)
-	t.Setenv("WS_LOGGING_MAIN_FILE", "workspace.log")
-	t.Setenv("WS_LOGGING_METRICS_FILE", "metrics.log")
-	t.Setenv("WS_LOGGING_DOCKER_FILE", "dockerd.log")
-	t.Setenv("WS_LOGGING_CLOUDFLARED_FILE", "cloudflared.log")
 }
 
 func TestLogsFlags(t *testing.T) {

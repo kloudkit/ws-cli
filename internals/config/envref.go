@@ -20,6 +20,7 @@ type Property struct {
 	Description     string  `yaml:"description"`
 	LongDescription string  `yaml:"longDescription"`
 	Secret          bool    `yaml:"secret"`
+	FromFile        bool    `yaml:"fromFile"`
 	Group           string  `yaml:"-"`
 	Name            string  `yaml:"-"`
 }
