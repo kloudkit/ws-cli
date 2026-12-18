@@ -217,6 +217,7 @@ func TestParseList(t *testing.T) {
 	}{
 		{"a,b,c", ",", []string{"a", "b", "c"}},
 		{"a b c", "", []string{"a", "b", "c"}},
+		{"a\n  b\tc\n", " ", []string{"a", "b", "c"}},
 		{"deb a; deb b", ";", []string{"deb a", "deb b"}},
 		{"a b, c d", ",", []string{"a b", "c d"}},
 		{"a,b,", ",", []string{"a", "b"}},

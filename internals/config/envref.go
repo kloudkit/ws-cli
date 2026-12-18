@@ -176,8 +176,8 @@ func ParseList(s, delim string) []string {
 	if s == "" {
 		return nil
 	}
-	if delim == "" {
-		delim = " "
+	if delim == "" || delim == " " {
+		return strings.Fields(s)
 	}
 	out := []string{}
 	for p := range strings.SplitSeq(s, delim) {
