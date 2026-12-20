@@ -140,12 +140,15 @@ func TestPropertyValidate(t *testing.T) {
 		{"int reject", Property{Type: "integer"}, "80x", false},
 		{"bool accept", Property{Type: "boolean"}, "true", true},
 		{"bool reject", Property{Type: "boolean"}, "maybe", false},
+		{"bool reject yes", Property{Type: "boolean"}, "yes", false},
 		{"path absolute", Property{Type: "path"}, "/a/b", true},
 		{"path relative", Property{Type: "path"}, "rel/path", true},
 		{"path newline", Property{Type: "path"}, "/a\nb", false},
 		{"path nul", Property{Type: "path"}, "/a\x00b", false},
 		{"pattern accept", str("[a-z]+", ""), "abc", true},
 		{"pattern reject", str("[a-z]+", ""), "ab1", false},
+		{"pattern whole value", str("password|oidc", ""), " oidc", false},
+		{"pattern no split", str("password|oidc", ""), "password oidc", false},
 		{"empty bypasses gates", Property{Type: "integer", Pattern: "[a-z]+"}, "", true},
 		{"string unconstrained", Property{Type: "string"}, "anything$(x)", true},
 		{"secret skipped", Property{Type: "integer", Pattern: "[a-z]+", Secret: true}, "s3cr3t-$(rm)", true},
@@ -182,19 +185,35 @@ func TestPropertyValidate(t *testing.T) {
 }
 
 func TestParseBool(t *testing.T) {
-	for _, in := range []string{"1", "true", "TRUE", "True", "yes", "YES", "on", "On"} {
+	var spellings struct {
+		Boolean struct {
+			True  []string `json:"true"`
+			False []string `json:"false"`
+		} `json:"boolean"`
+	}
+	data, err := os.ReadFile(envFixture)
+	assert.NilError(t, err)
+	assert.NilError(t, json.Unmarshal(data, &spellings))
+
+	trueSpellings := []string{"1", "true"}
+	falseSpellings := []string{"0", "false"}
+	assert.DeepEqual(t, spellings.Boolean.True, trueSpellings)
+	assert.DeepEqual(t, spellings.Boolean.False, falseSpellings)
+
+	for _, in := range append(trueSpellings, "TRUE", "True", " true", "true ", " 1 ") {
 		got, err := ParseBool(in)
 		assert.NilError(t, err, in)
 		assert.Assert(t, got, in)
 	}
-	for _, in := range []string{"0", "false", "FALSE", "False", "no", "NO", "off", "Off"} {
+	for _, in := range append(falseSpellings, "FALSE", "False", " false", "0\n") {
 		got, err := ParseBool(in)
 		assert.NilError(t, err, in)
 		assert.Assert(t, !got, in)
 	}
-	for _, in := range []string{"", "2", "truthy", "y", "n", "true ", " false", "*", "tru e"} {
+	for _, in := range []string{"", "  ", "2", "truthy", "ture", "y", "n", "yes", "YES", "no", "on", "On", "off", "*", "tru e"} {
 		_, err := ParseBool(in)
 		assert.ErrorContains(t, err, "not a boolean", in)
+		assert.ErrorContains(t, err, "accepted: 1/true or 0/false", in)
 	}
 }
 

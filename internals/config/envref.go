@@ -145,7 +145,12 @@ func (p Property) Validate(value string) error {
 		return fmt.Errorf("env [%s]: invalid declared pattern %q: %w", key, p.Pattern, err)
 	}
 
-	for _, token := range ParseList(value, p.Delimiter) {
+	tokens := []string{value}
+	if p.Delimiter != "" {
+		tokens = ParseList(value, p.Delimiter)
+	}
+
+	for _, token := range tokens {
 		if !re.MatchString(token) {
 			return fmt.Errorf("env [%s]: value [%s] rejected by pattern", key, token)
 		}
@@ -155,13 +160,13 @@ func (p Property) Validate(value string) error {
 }
 
 func ParseBool(s string) (bool, error) {
-	switch strings.ToLower(s) {
-	case "1", "true", "yes", "on":
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "1", "true":
 		return true, nil
-	case "0", "false", "no", "off":
+	case "0", "false":
 		return false, nil
 	}
-	return false, fmt.Errorf("not a boolean: %q (accepted: 1/true/yes/on or 0/false/no/off)", s)
+	return false, fmt.Errorf("not a boolean: %q (accepted: 1/true or 0/false)", s)
 }
 
 func ParseInt(s string) (int64, error) {

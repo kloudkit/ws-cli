@@ -619,7 +619,7 @@ func TestDownloadHelperProcess(t *testing.T) {
 }
 
 func TestDownloadRefusedWhenFileDownloadsDisabled(t *testing.T) {
-	for _, value := range []string{"1", "true", "yes", "on", "TRUE", "Yes"} {
+	for _, value := range []string{"1", "true", "TRUE", " True "} {
 		t.Run(value, func(t *testing.T) {
 			downloadWorkspace(t, value)
 			editor := editorAnswering(t, `{"downloaded":true}`)
@@ -638,8 +638,25 @@ func TestDownloadRefusedWhenFileDownloadsDisabled(t *testing.T) {
 	}
 }
 
+func TestDownloadRefusedWhenFileDownloadsDisableIsInvalid(t *testing.T) {
+	for _, value := range []string{"yes", "on", "off"} {
+		t.Run(value, func(t *testing.T) {
+			downloadWorkspace(t, value)
+			editor := editorAnswering(t, `{"downloaded":true}`)
+
+			file := filepath.Join(t.TempDir(), "big.iso")
+			assert.NilError(t, os.WriteFile(file, nil, 0o600))
+
+			_, err := clitest.Run(EditorCmd, "", "download", file)
+
+			assert.ErrorContains(t, err, "not a boolean")
+			assert.Equal(t, len(editor.paths), 0)
+		})
+	}
+}
+
 func TestDownloadSendsAFile(t *testing.T) {
-	for _, value := range []string{"", "false", "off"} {
+	for _, value := range []string{"", "  ", "false", "0"} {
 		t.Run("lock="+value, func(t *testing.T) {
 			downloadWorkspace(t, value)
 			editor := editorAnswering(t, `{"downloaded":true}`)

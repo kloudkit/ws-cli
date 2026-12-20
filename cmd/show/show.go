@@ -46,6 +46,10 @@ var envCmd = cli.MCP(cli.New("env <KEY>", "0.2.0", "Display the resolved value o
 
 		propMeta, exists, err := config.LookupProperty(key)
 		if err != nil {
+			if cli.String(cmd, "as") == "bool" {
+				fmt.Fprintln(cmd.ErrOrStderr(), err)
+				return exit(2)
+			}
 			return err
 		}
 		if !exists {
@@ -127,23 +131,22 @@ func runAs(cmd *cobra.Command, key, asType string, orSkip bool) error {
 func runBool(cmd *cobra.Command, key string, orSkip bool) error {
 	value, err := config.ResolveKey(key)
 	if err != nil {
-		return err
+		fmt.Fprintln(cmd.ErrOrStderr(), err)
+		return exit(2)
 	}
 
-	if orSkip {
-		value = strings.TrimSpace(value)
-		if value == "" {
-			skipBreadcrumb(cmd, key)
-			return exit(1)
-		}
+	if orSkip && strings.TrimSpace(value) == "" {
+		skipBreadcrumb(cmd, key)
+		return exit(1)
 	}
 
 	parsed, err := config.ParseBool(value)
 	if err != nil {
-		return err
+		fmt.Fprintf(cmd.ErrOrStderr(), "env [%s]: %v\n", key, err)
+		return exit(2)
 	}
 	if !parsed {
-		osExit(1)
+		return exit(1)
 	}
 	return nil
 }

@@ -39,7 +39,7 @@ func TestHolds(t *testing.T) {
 		"StringSetNegated":        {map[string]string{"WS_FEATURES_STORE_URL": "https://store"}, []string{"!features.store_url"}, false},
 		"BooleanDefaultFalse":     {nil, []string{"features.offline"}, false},
 		"BooleanDefaultNegated":   {nil, []string{"!features.offline"}, true},
-		"BooleanTrue":             {map[string]string{"WS_FEATURES_OFFLINE": "yes"}, []string{"features.offline"}, true},
+		"BooleanTrue":             {map[string]string{"WS_FEATURES_OFFLINE": "TRUE"}, []string{"features.offline"}, true},
 		"BooleanFalseIsNotEmpty":  {map[string]string{"WS_FEATURES_OFFLINE": "false"}, []string{"features.offline"}, false},
 		"BooleanUnparsable":       {map[string]string{"WS_FEATURES_OFFLINE": "maybe"}, []string{"features.offline"}, false},
 		"BooleanUnparsableNegate": {map[string]string{"WS_FEATURES_OFFLINE": "maybe"}, []string{"!features.offline"}, false},

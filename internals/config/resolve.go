@@ -143,7 +143,12 @@ func resolveValueAndSource(ref *EnvReference, refErr error, runtimeKey string) (
 	}
 	prop, hasProp := ref.Properties[runtimeKey]
 
-	if raw != "" {
+	read := env.String
+	if hasProp && prop.Type == "boolean" {
+		read = func(key string, _ ...string) string { return strings.TrimSpace(env.String(key)) }
+	}
+
+	if raw = read(runtimeKey); raw != "" {
 		if strings.HasPrefix(raw, "file:") {
 			if !hasProp || !prop.FromFile {
 				return "", SourceEnv, fmt.Errorf("file: is not accepted on this key [%s]", runtimeKey)
@@ -154,7 +159,7 @@ func resolveValueAndSource(ref *EnvReference, refErr error, runtimeKey string) (
 	}
 
 	for _, alias := range ref.AliasesByPreferred[runtimeKey] {
-		if v := env.String(alias); v != "" {
+		if v := read(alias); v != "" {
 			emitDeprecationWarn(alias, runtimeKey)
 			return v, SourceDeprecatedAlias, nil
 		}

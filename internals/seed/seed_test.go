@@ -8,6 +8,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/kloudkit/ws-cli/internals/secrets"
@@ -97,6 +98,7 @@ func TestApply(t *testing.T) {
 		fails    bool
 		want     string
 		mode     os.FileMode
+		dirMode  os.FileMode
 		output   string
 		hidden   string
 	}{
@@ -135,7 +137,11 @@ func TestApply(t *testing.T) {
 		},
 		{name: "SecretMissingKeyFailsClosed", secret: "X", mirror: "CIPHER", manifest: "seeds:\n  DEST:\n    secret: true\n", fails: true, output: "master key unavailable"},
 		{name: "SecretFreeManifestNeedsNoKey", manifest: "seeds:\n  DEST:\n    content: \"plain\\n\"\n", want: "plain\n"},
-		{name: "OwnedAncestorAllows", file: "nested/deep/out.txt", manifest: "seeds:\n  DEST:\n    content: \"ok\\n\"\n", want: "ok\n"},
+		{name: "OwnedAncestorAllows644", file: "nested/deep/out.txt", manifest: "seeds:\n  DEST:\n    mode: \"0o644\"\n    content: \"ok\\n\"\n", want: "ok\n", mode: 0o644, dirMode: 0o755},
+		{name: "OwnedAncestorAllows640", file: "nested/deep/out.txt", manifest: "seeds:\n  DEST:\n    mode: \"0o640\"\n    content: \"ok\\n\"\n", want: "ok\n", mode: 0o640, dirMode: 0o750},
+		{name: "OwnedAncestorAllows600", file: "nested/deep/out.txt", manifest: "seeds:\n  DEST:\n    mode: \"0o600\"\n    content: \"ok\\n\"\n", want: "ok\n", mode: 0o600, dirMode: 0o700},
+		{name: "OwnedAncestorAllows666", file: "nested/deep/out.txt", manifest: "seeds:\n  DEST:\n    mode: \"0o666\"\n    content: \"ok\\n\"\n", want: "ok\n", mode: 0o666, dirMode: 0o755},
+		{name: "OwnedAncestorAllows604", file: "nested/deep/out.txt", manifest: "seeds:\n  DEST:\n    mode: \"0o604\"\n    content: \"ok\\n\"\n", want: "ok\n", mode: 0o604, dirMode: 0o705},
 		{name: "ManifestWinsOverBare", mirror: "BARE\n", manifest: "seeds:\n  DEST:\n    mode: \"0o600\"\n    content: \"MANIFEST\\n\"\n", want: "MANIFEST\n", mode: 0o600},
 		{name: "ForceAbsentWrites", manifest: manifestFor("copy", "    mode: \"0o644\"\n", `"v1\n"`), want: "v1\n"},
 		{name: "ForceFalseSkipsExisting", existing: "orig\n", manifest: manifestFor("copy", "    mode: \"0o644\"\n", `"v2\n"`), want: "orig\n", output: "Skipping [DEST] (exists)"},
@@ -173,6 +179,11 @@ func TestApply(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			if tt.dirMode != 0 {
+				umask := syscall.Umask(0)
+				t.Cleanup(func() { syscall.Umask(umask) })
+			}
+
 			source := newSource(t)
 			dest := filepath.Join(t.TempDir(), cmp.Or(tt.file, "out.txt"))
 
@@ -215,6 +226,10 @@ func TestApply(t *testing.T) {
 
 			if tt.mode != 0 {
 				assert.Equal(t, mode(t, dest), tt.mode)
+			}
+			if tt.dirMode != 0 {
+				assert.Equal(t, mode(t, filepath.Dir(dest)), tt.dirMode)
+				assert.Equal(t, mode(t, filepath.Dir(filepath.Dir(dest))), tt.dirMode)
 			}
 			if tt.output != "" {
 				assert.Assert(t, strings.Contains(output, fill(tt.output)), output)

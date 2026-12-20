@@ -154,6 +154,10 @@ func TestShow(t *testing.T) {
 
 		{name: "AsBoolTrue", env: []string{"WS_SERVER_ROOT=true"}, args: []string{"env", "server.root", "--as", "bool"}},
 		{name: "AsBoolFalse", env: []string{"WS_SERVER_ROOT=false"}, args: []string{"env", "server.root", "--as", "bool"}, exit: 1},
+		{name: "AsBoolInvalidDeclared", env: []string{"WS_EDITOR_FILE_DOWNLOADS_DISABLE=yes"}, args: []string{"env", "editor.file_downloads_disable", "--as", "bool"}, exit: 2, out: ptr(""), errHas: []string{"WS_EDITOR_FILE_DOWNLOADS_DISABLE", "not a boolean"}},
+		{name: "AsBoolPaddedNoSkip", env: []string{"WS_EDITOR_FILE_DOWNLOADS_DISABLE= TRUE "}, args: []string{"env", "editor.file_downloads_disable", "--as", "bool"}, stderr: ptr("")},
+		{name: "AsBoolBlankIsDefault", env: []string{"WS_EDITOR_FILE_DOWNLOADS_DISABLE=   "}, args: []string{"env", "editor.file_downloads_disable", "--as", "bool"}, exit: 1, stderr: ptr("")},
+		{name: "AsBoolUnreadableReference", env: []string{"WS__INTERNAL_ENV_REFERENCE=/nonexistent/env.json", "WS_AUTH_SUDO_DISABLE=0"}, args: []string{"env", "auth.sudo_disable", "--as", "bool"}, exit: 2, errHas: []string{"cannot read"}},
 		{name: "AsBoolUnsetNoSkip", env: []string{"WS_FEATURES_ADDITIONAL="}, args: []string{"env", feats, "--as", "bool"}, failed: true},
 		{name: "AsInt", env: []string{"WS_METRICS_PORT="}, args: []string{"env", "metrics.port", "--as", "int"}, out: ptr("9100")},
 		{name: "AsList", env: []string{"WS_FEATURES_ADDITIONAL=tshark gh helm-extras"}, args: []string{"env", feats, "--as", "list"}, out: ptr("tshark\ngh\nhelm-extras")},

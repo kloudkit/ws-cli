@@ -76,7 +76,8 @@ func writeAtomic(anchor, dest string, content []byte, mode fs.FileMode) error {
 	}
 
 	if relDir := filepath.Dir(rel); relDir != "." {
-		if err := root.MkdirAll(relDir, mode&0o077|0o700); err != nil {
+		r := mode & 0o044
+		if err := root.MkdirAll(relDir, 0o700|r|r>>2); err != nil {
 			return fmt.Errorf("failed to create parent directory: %w", err)
 		}
 	}
