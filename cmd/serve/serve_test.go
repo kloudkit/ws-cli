@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kloudkit/ws-cli/cmd/clitest"
 	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
@@ -47,6 +48,34 @@ func TestServeTakenPort(t *testing.T) {
 		assert.Assert(t, !strings.Contains(err.Error()+out.String(), "abc"), c.args)
 		assert.Assert(t, !strings.Contains(out.String(), "Serving"))
 		assert.Equal(t, strings.Contains(out.String(), "Unknown collector 'bogus'"), strings.Contains(strings.Join(c.args, " "), "bogus"))
+	}
+}
+
+func TestServeMcpRefuses(t *testing.T) {
+	testutil.UseEnvFixture(t)
+
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	assert.NilError(t, err)
+	defer taken.Close()
+
+	port := strconv.Itoa(taken.Addr().(*net.TCPAddr).Port)
+
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--port", port}, "address already in use"},
+		{[]string{"--port", port, "--token", "abc"}, "accepts no arguments; pass a token as --token=<value>"},
+		{[]string{"--port", port, "--token="}, "token must be"},
+		{[]string{"--port", port, "--token=file:"}, "requires a path"},
+		{[]string{"--stdio", "--token=abc"}, "[stdio token] were all set"},
+		{[]string{"--stdio", "--port", port}, "[port stdio] were all set"},
+		{[]string{"--bind", "0.0.0.0"}, "unknown flag: --bind"},
+	} {
+		out, err := clitest.Run(ServeCmd, "", append([]string{"mcp"}, c.args...)...)
+		assert.ErrorContains(t, err, c.want, c.args)
+		assert.Assert(t, !strings.Contains(err.Error()+out, "abc"), c.args)
+		assert.Assert(t, !strings.Contains(out, "Press Ctrl+C"), c.args)
 	}
 }
 

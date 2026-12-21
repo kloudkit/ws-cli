@@ -77,6 +77,14 @@ func ResolveSettings() (Settings, []string) {
 	return settings, warnings
 }
 
+func DefaultPort() int {
+	port, err := config.ResolveInt("ai", "mcp_port")
+	if err != nil {
+		return 7180
+	}
+	return int(port)
+}
+
 func declared(key string, warnings *[]string) bool {
 	_, found, err := config.LookupProperty(key)
 	if err == nil && !found && env.String(key) != "" {

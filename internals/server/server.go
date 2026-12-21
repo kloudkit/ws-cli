@@ -49,6 +49,10 @@ func (r *responseRecorder) Write(b []byte) (int, error) {
 	return n, err
 }
 
+func (r *responseRecorder) Unwrap() http.ResponseWriter {
+	return r.ResponseWriter
+}
+
 func Listen(config Config) (net.Listener, error) {
 	return net.Listen("tcp", net.JoinHostPort(config.Bind, strconv.Itoa(config.Port)))
 }
