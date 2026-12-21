@@ -8,9 +8,11 @@ import (
 	"io"
 	"maps"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -28,7 +30,7 @@ import (
 func (w *workspace) server(extraEnv ...string) *exec.Cmd {
 	command := exec.Command(os.Args[0], "-test.run=^TestHelperProcess$")
 	command.Dir = filepath.Join(w.dir, "home")
-	command.Env = append(append([]string{helperArgsEnv + "=serve\x1fmcp"}, w.env...), extraEnv...)
+	command.Env = append(append([]string{helperArgsEnv + "=serve\x1fmcp\x1f--stdio"}, w.env...), extraEnv...)
 
 	return command
 }
@@ -392,18 +394,6 @@ func TestServeMcpOverStdio(t *testing.T) {
 		assert.Assert(t, time.Since(start) < 3*time.Second, "took %s", time.Since(start))
 	})
 
-	t.Run("RefusesArgsAndFlags", func(t *testing.T) {
-		out := ws.run(t, nil, "serve", "mcp", "extra")
-
-		assert.Assert(t, strings.Contains(out, `Unknown command "extra"`), out)
-
-		for _, flag := range []string{"--port", "--bind"} {
-			out := ws.run(t, nil, "serve", "mcp", flag, "1")
-
-			assert.Assert(t, strings.Contains(strings.ToLower(out), "unknown flag: "+flag), out)
-		}
-	})
-
 	for _, protocol := range []string{"2025-11-25", "2026-07-28"} {
 		t.Run("Protocol"+protocol, func(t *testing.T) {
 			session := ws.connect(t, protocol)
@@ -416,4 +406,157 @@ func TestServeMcpOverStdio(t *testing.T) {
 			assert.Assert(t, !failed)
 		})
 	}
+}
+
+type httpServer struct {
+	command *exec.Cmd
+	url     string
+	out     *bytes.Buffer
+}
+
+func (w *workspace) serve(t *testing.T, args ...string) *httpServer {
+	t.Helper()
+
+	command := exec.Command(os.Args[0], "-test.run=^TestHelperProcess$")
+	command.Dir = filepath.Join(w.dir, "home")
+	command.Env = append([]string{helperArgsEnv + "=" + strings.Join(append([]string{"serve", "mcp", "--port", "0"}, args...), "\x1f")}, w.env...)
+
+	stdout, err := command.StdoutPipe()
+	assert.NilError(t, err)
+	assert.NilError(t, command.Start())
+
+	watchdog := time.AfterFunc(time.Minute, func() { _ = command.Process.Kill() })
+	t.Cleanup(func() {
+		watchdog.Stop()
+		_ = command.Process.Kill()
+		_ = command.Wait()
+	})
+
+	server := &httpServer{command: command, out: &bytes.Buffer{}}
+	lines := bufio.NewScanner(stdout)
+	for !strings.Contains(server.out.String(), "Press Ctrl+C") && lines.Scan() {
+		server.out.WriteString(lines.Text() + "\n")
+	}
+	go func() { _, _ = io.Copy(io.Discard, stdout) }()
+
+	match := regexp.MustCompile(`URL +(http://127\.0\.0\.1:\d+\S*)`).FindStringSubmatch(server.out.String())
+	assert.Assert(t, match != nil, server.out.String())
+	server.url = match[1]
+
+	return server
+}
+
+type bearer string
+
+func (b bearer) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	if b != "" {
+		req.Header.Set("Authorization", "Bearer "+string(b))
+	}
+
+	return http.DefaultTransport.RoundTrip(req)
+}
+
+func (s *httpServer) connect(t *testing.T, token string) (*sdk.ClientSession, error) {
+	t.Helper()
+
+	transport := &sdk.StreamableClientTransport{Endpoint: s.url, HTTPClient: &http.Client{Transport: bearer(token)}, MaxRetries: -1}
+
+	session, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil).Connect(t.Context(), transport, nil)
+	if err == nil {
+		t.Cleanup(func() { _ = session.Close() })
+	}
+
+	return session, err
+}
+
+func (s *httpServer) request(t *testing.T, method, body string, header map[string]string) *http.Response {
+	t.Helper()
+
+	req, err := http.NewRequestWithContext(t.Context(), method, s.url, strings.NewReader(body))
+	assert.NilError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	for key, value := range header {
+		req.Header.Set(key, value)
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+	assert.NilError(t, err)
+
+	return resp
+}
+
+func TestServeMcpOverHTTP(t *testing.T) {
+	ws := installWorkspace(t)
+
+	t.Run("LoopbackByDefault", func(t *testing.T) {
+		server := ws.serve(t)
+
+		for _, want := range []string{"MCP Server", "Transport  http", "URL        http://127.0.0.1:", "Tools      ", "(read-only)"} {
+			assert.Assert(t, strings.Contains(server.out.String(), want), "%q is not in %s", want, server.out.String())
+		}
+
+		port := strings.TrimPrefix(server.url, "http://127.0.0.1:")
+		addrs, err := net.InterfaceAddrs()
+		assert.NilError(t, err)
+		for _, addr := range addrs {
+			if ip, ok := addr.(*net.IPNet); ok && !ip.IP.IsLoopback() && ip.IP.To4() != nil {
+				_, err := net.DialTimeout("tcp", net.JoinHostPort(ip.IP.String(), port), time.Second)
+				assert.Assert(t, err != nil, "reachable on %s", ip.IP)
+			}
+		}
+
+		session, err := server.connect(t, "")
+		assert.NilError(t, err)
+
+		stdio := listTools(t, ws.connect(t, ""))
+		assert.DeepEqual(t, slices.Sorted(maps.Keys(listTools(t, session))), slices.Sorted(maps.Keys(stdio)))
+
+		text, failed := callTool(t, session, "show_env", map[string]any{"args": []string{"server.port"}})
+		assert.Assert(t, strings.Contains(text, "8080") && !failed, text)
+
+		resp := server.request(t, http.MethodPost, initializeFrame, map[string]string{"Origin": "https://evil.example"})
+		resp.Body.Close()
+		assert.Equal(t, resp.StatusCode, http.StatusForbidden)
+	})
+
+	t.Run("TokenFromAFile", func(t *testing.T) {
+		secret := filepath.Join(ws.dir, "mcp-token")
+		assert.NilError(t, os.WriteFile(secret, []byte("s3cr3t\n"), 0o600))
+
+		server := ws.serve(t, "--token=file:"+secret)
+		assert.Assert(t, !strings.Contains(server.out.String(), "s3cr3t"), server.out.String())
+
+		resp := server.request(t, http.MethodPost, initializeFrame, nil)
+		resp.Body.Close()
+		assert.Equal(t, resp.StatusCode, http.StatusUnauthorized)
+		assert.Equal(t, resp.Header.Get("WWW-Authenticate"), "Bearer")
+
+		session, err := server.connect(t, "s3cr3t")
+		assert.NilError(t, err)
+		assert.Assert(t, listTools(t, session)["show_env"] != nil)
+	})
+
+	t.Run("StopsOnSIGTERMWithAnOpenStream", func(t *testing.T) {
+		server := ws.serve(t)
+
+		initialized := server.request(t, http.MethodPost, initializeFrame, nil)
+		initialized.Body.Close()
+		assert.Equal(t, initialized.StatusCode, http.StatusOK)
+		session := map[string]string{"Mcp-Session-Id": initialized.Header.Get("Mcp-Session-Id"), "MCP-Protocol-Version": "2025-11-25"}
+
+		notified := server.request(t, http.MethodPost, initializedFrame, session)
+		notified.Body.Close()
+
+		stream := server.request(t, http.MethodGet, "", session)
+		defer stream.Body.Close()
+		assert.Equal(t, stream.StatusCode, http.StatusOK)
+
+		start := time.Now()
+		assert.NilError(t, server.command.Process.Signal(syscall.SIGTERM))
+		assert.NilError(t, server.command.Wait())
+		_, _ = io.Copy(io.Discard, stream.Body)
+		assert.Assert(t, time.Since(start) < 3*time.Second, "took %s", time.Since(start))
+	})
 }

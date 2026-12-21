@@ -69,7 +69,7 @@ var metricsCmd = cli.New("metrics", "0.2.0", "Start the Prometheus metrics serve
 	})
 
 var mcpCmd = cli.New("mcp", "0.6.2", "Serve the workspace tools to AI agents over MCP",
-	"Run a Model Context Protocol server on stdin and stdout, for an AI agent in the workspace to start. Its tools are the ws-cli commands that opt in: read-only ones by default, the ones that act on the workspace too with WS_AI_MCP_ALLOW_WRITE, narrowed to the groups or tools named in WS_AI_MCP_TOOLS.",
+	"Run a Model Context Protocol server for the AI agents in the workspace: one shared server over streamable HTTP on 127.0.0.1 by default, or with --stdio a server on stdin and stdout for a single agent to start. Its tools are the ws-cli commands that opt in: read-only ones by default, the ones that act on the workspace too with WS_AI_MCP_ALLOW_WRITE, narrowed to the groups or tools named in WS_AI_MCP_TOOLS.",
 	func(cmd *cobra.Command, args []string) error {
 		settings, warnings := mcp.ResolveSettings()
 
@@ -78,29 +78,53 @@ var mcpCmd = cli.New("mcp", "0.6.2", "Serve the workspace tools to AI agents ove
 			return err
 		}
 
-		out, access := cmd.ErrOrStderr(), "read-only"
+		access := "read-only"
 		if settings.AllowWrite {
 			access = "read and write"
 		}
 
-		for _, warning := range append(warnings, unmatched...) {
-			styles.PrintWarning(out, warning)
-		}
-
-		pairs := []styles.Pair{{Key: "Transport", Value: "stdio"}, {Key: "Tools", Value: fmt.Sprintf("%d %s", len(tools), styles.Aside(access))}}
+		pairs := []styles.Pair{{Key: "Tools", Value: fmt.Sprintf("%d %s", len(tools), styles.Aside(access))}}
 		if settings.Tools != nil {
 			pairs = append(pairs, styles.Pair{Key: "Filter", Value: strings.Join(settings.Tools, ", ")})
 		}
 
-		styles.PrintTitle(out, "MCP Server")
-		styles.PrintKeyValues(out, pairs...)
-		server.PrintStop(out)
+		announce := func(out io.Writer, transport ...styles.Pair) {
+			for _, warning := range append(warnings, unmatched...) {
+				styles.PrintWarning(out, warning)
+			}
+
+			styles.PrintTitle(out, "MCP Server")
+			styles.PrintKeyValues(out, append(transport, pairs...)...)
+			server.PrintStop(out)
+		}
 
 		ctx, stop := cli.SignalContext()
 		defer stop()
 		context.AfterFunc(ctx, stop)
 
-		return mcp.Serve(ctx, cmd.Root().Version, tools, out)
+		if cli.Bool(cmd, "stdio") {
+			announce(cmd.ErrOrStderr(), styles.Pair{Key: "Transport", Value: "stdio"})
+
+			return mcp.Serve(ctx, cmd.Root().Version, tools, cmd.ErrOrStderr())
+		}
+
+		out := cmd.OutOrStdout()
+
+		config, handler, suffix, err := configure(cmd, mcp.Handler(ctx, cmd.Root().Version, tools, out))
+		if err != nil {
+			return err
+		}
+		config.Bind = "127.0.0.1"
+
+		listener, err := server.Listen(config)
+		if err != nil {
+			return err
+		}
+		defer listener.Close()
+
+		announce(out, styles.Pair{Key: "Transport", Value: "http"}, styles.Pair{Key: "URL", Value: "http://" + listener.Addr().String() + suffix})
+
+		return server.Handle(ctx, listener, http.NewCrossOriginProtection().Handler(handler), out)
 	})
 
 var ServeCmd = cli.Group("serve", "0.2.0", "Serve internal assets",
@@ -114,8 +138,11 @@ ws-cli serve current --port 38081
 # Serve it and make it public on its proxy-domain host until Ctrl+C
 ws-cli serve current --share
 
-# Serve the workspace tools to an AI agent over stdio
-ws-cli serve mcp`,
+# Serve the workspace tools to every AI agent over HTTP on 127.0.0.1
+ws-cli serve mcp
+
+# Serve them to one AI agent that starts the server over stdio
+ws-cli serve mcp --stdio`,
 	currentCmd, mcpCmd, metricsCmd)
 
 func configure(cmd *cobra.Command, handler http.Handler) (server.Config, http.Handler, string, error) {
@@ -218,13 +245,18 @@ func noArgs(_ *cobra.Command, args []string) error {
 func init() {
 	currentCmd.Flags().IntP("port", "p", 38080, "Port to serve assets on")
 	currentCmd.Flags().Bool("share", false, "Also make the site public on its proxy-domain host until you stop; dotfiles, directory listings and links leaving the folder answer 404")
-	mcpCmd.Args = cobra.NoArgs
 	for _, cmd := range []*cobra.Command{currentCmd, metricsCmd} {
-		cmd.Args = noArgs
 		cmd.Flags().String("bind", "0.0.0.0", "Bind address")
+	}
+	for _, cmd := range []*cobra.Command{currentCmd, metricsCmd, mcpCmd} {
+		cmd.Args = noArgs
 		cmd.Flags().String("token", "", "Answer only requests that carry a token: the bare flag (auto) generates one and adds it to the printed URL, --token=<value> uses that value, --token=file:<path> reads it from a file; an inline value is readable by every container user in /proc/<pid>/cmdline, so use file: for a value you set")
 		cmd.Flags().Lookup("token").NoOptDefVal = "auto"
 	}
 	metricsCmd.Flags().IntP("port", "p", metrics.DefaultPort(), "Port to serve metrics on")
 	metricsCmd.Flags().StringSlice("collectors", metrics.DefaultCollectors(), "Comma-separated list of collectors to enable (e.g., workspace,container.cpu,gpu)")
+	mcpCmd.Flags().IntP("port", "p", mcp.DefaultPort(), "Port to serve MCP on 127.0.0.1")
+	mcpCmd.Flags().Bool("stdio", false, "Serve one agent on stdin and stdout instead of HTTP")
+	mcpCmd.MarkFlagsMutuallyExclusive("stdio", "token")
+	mcpCmd.MarkFlagsMutuallyExclusive("stdio", "port")
 }

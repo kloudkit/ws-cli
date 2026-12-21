@@ -92,6 +92,19 @@ func TestAccessLogRecordsStatusAndSize(t *testing.T) {
 	}
 }
 
+func TestAccessLogLetsHandlersFlush(t *testing.T) {
+	var flushed error
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		flushed = http.NewResponseController(w).Flush()
+	})
+
+	recorder := httptest.NewRecorder()
+	accessLog(handler, &bytes.Buffer{}).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	assert.NilError(t, flushed)
+	assert.Assert(t, recorder.Flushed)
+}
+
 func TestResolveToken(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

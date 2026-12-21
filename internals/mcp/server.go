@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"time"
 
 	"github.com/kloudkit/ws-cli/internals/server"
@@ -31,20 +32,28 @@ func NewServer(version string, tools []Tool, run Runner, log io.Writer) *sdk.Ser
 }
 
 func Serve(ctx context.Context, version string, tools []Tool, log io.Writer) error {
-	run := func(call context.Context, args []string) (string, bool) {
+	err := NewServer(version, tools, bound(ctx), log).Run(ctx, &sdk.StdioTransport{})
+	if errors.Is(err, context.Canceled) {
+		return nil
+	}
+
+	return err
+}
+
+func Handler(ctx context.Context, version string, tools []Tool, log io.Writer) http.Handler {
+	server := NewServer(version, tools, bound(ctx), log)
+
+	return sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil)
+}
+
+func bound(ctx context.Context) Runner {
+	return func(call context.Context, args []string) (string, bool) {
 		call, cancel := context.WithCancel(call)
 		defer cancel()
 		defer context.AfterFunc(ctx, cancel)()
 
 		return Run(call, args)
 	}
-
-	err := NewServer(version, tools, run, log).Run(ctx, &sdk.StdioTransport{})
-	if errors.Is(err, context.Canceled) {
-		return nil
-	}
-
-	return err
 }
 
 func describe(tool Tool) *sdk.Tool {

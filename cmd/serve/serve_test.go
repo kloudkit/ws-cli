@@ -50,6 +50,41 @@ func TestServeTakenPort(t *testing.T) {
 	}
 }
 
+func TestServeMcpRefuses(t *testing.T) {
+	t.Setenv("WS__INTERNAL_ENV_REFERENCE", testutil.EnvFixture)
+
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	assert.NilError(t, err)
+	defer taken.Close()
+
+	port := strconv.Itoa(taken.Addr().(*net.TCPAddr).Port)
+
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--port", port}, "address already in use"},
+		{[]string{"--port", port, "--token", "abc"}, "accepts no arguments; pass a token as --token=<value>"},
+		{[]string{"--port", port, "--token="}, "token must be"},
+		{[]string{"--port", port, "--token=file:"}, "requires a path"},
+		{[]string{"--stdio", "--token=abc"}, "[stdio token] were all set"},
+		{[]string{"--stdio", "--port", port}, "[port stdio] were all set"},
+		{[]string{"--bind", "0.0.0.0"}, "unknown flag: --bind"},
+	} {
+		testutil.ResetCommandFlags(ServeCmd)
+
+		var out bytes.Buffer
+		ServeCmd.SetOut(&out)
+		ServeCmd.SetErr(&out)
+		ServeCmd.SetArgs(append([]string{"mcp"}, c.args...))
+
+		err := ServeCmd.Execute()
+		assert.ErrorContains(t, err, c.want, c.args)
+		assert.Assert(t, !strings.Contains(err.Error()+out.String(), "abc"), c.args)
+		assert.Assert(t, !strings.Contains(out.String(), "Press Ctrl+C"), c.args)
+	}
+}
+
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
