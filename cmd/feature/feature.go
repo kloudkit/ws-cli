@@ -2,6 +2,7 @@ package feature
 
 import (
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 
@@ -12,6 +13,8 @@ import (
 	"github.com/kloudkit/ws-cli/internals/styles"
 	"github.com/spf13/cobra"
 )
+
+const noStores = "No feature stores configured (set WS_FEATURES_STORES)"
 
 const scaffoldTemplate = `---
 - name: Install %s
@@ -91,13 +94,13 @@ var listCmd = cli.MCP(cli.New("list", "0.2.0", "List available features that can
 	}), cli.MCPRead)
 
 var infoCmd = cli.MCP(cli.New("info <name>", "0.2.0", "Show detailed information about a feature",
-	"Show a feature's description and the options it accepts, each with its default; a feature only the stores carry shows its package.",
+	"Show a feature's description and the options it accepts, each with its default.",
 	func(cmd *cobra.Command, args []string) error {
 		out := cmd.OutOrStdout()
 
 		feature, err := features.InfoFeature(featureDirs(cmd), args[0])
 		if err != nil && cli.Bool(cmd, "store") {
-			feature = storeFeature(args[0])
+			feature = storeFeature(out, args[0])
 		}
 		if feature == nil {
 			return fmt.Errorf("failed to get feature info: %w", err)
@@ -131,7 +134,7 @@ var storeCmd = cli.MCP(cli.New("store", "0.2.0", "Show the feature stores and wh
 		}
 
 		if len(stores) == 0 {
-			styles.PrintWarning(out, "No feature stores configured (set WS_FEATURES_STORES)")
+			styles.PrintWarning(out, noStores)
 			return nil
 		}
 
@@ -179,6 +182,10 @@ func resolveFeature(cmd *cobra.Command, name string) (string, error) {
 }
 
 func withStoreFeatures(local []*features.Feature, warnings []string) ([]*features.Feature, []string) {
+	if stores, _ := features.Stores(); len(stores) == 0 {
+		return local, append(warnings, noStores)
+	}
+
 	remote, err := features.StoreFeatures()
 	if err != nil {
 		return local, append(warnings, err.Error())
@@ -200,7 +207,13 @@ func withStoreFeatures(local []*features.Feature, warnings []string) ([]*feature
 	return local, warnings
 }
 
-func storeFeature(name string) *features.Feature {
+func storeFeature(out io.Writer, name string) *features.Feature {
+	if stores, _ := features.Stores(); len(stores) == 0 {
+		styles.PrintWarning(out, noStores)
+
+		return nil
+	}
+
 	remote, _ := features.StoreFeatures()
 
 	for _, f := range remote {

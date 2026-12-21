@@ -172,7 +172,7 @@ commands:
         - name: ws-cli feature info
           since: 0.2.0
           synopsis: Show detailed information about a feature
-          description: Show a feature's description and the options it accepts, each with its default; a feature only the stores carry shows its package.
+          description: Show a feature's description and the options it accepts, each with its default.
           usage: ws-cli feature info <name> [flags]
           mcp:
             name: feature_info

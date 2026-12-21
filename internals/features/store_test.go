@@ -106,8 +106,14 @@ mkdir -p "$(dirname "`+playbook+`")" && touch "`+playbook+`"
 	assert.NilError(t, err)
 	assert.Equal(t, path, playbook)
 
+	_fakePixi(t, "exit 1\n")
+
+	path, err = InstallFromStore("redis")
+	assert.NilError(t, err)
+	assert.Equal(t, path, playbook)
+
 	_, err = InstallFromStore("ghost")
-	assert.ErrorContains(t, err, "feature 'ghost' not found locally or in the feature stores")
+	assert.ErrorContains(t, err, "installing [ws-feature-ghost] from the feature stores failed")
 
 	_fakePixi(t, "exit 0\n")
 

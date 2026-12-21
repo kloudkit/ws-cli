@@ -72,6 +72,7 @@ func TestListWithStoreKeepsLocalNames(t *testing.T) {
 
 	root := t.TempDir()
 	assert.NilError(t, os.WriteFile(filepath.Join(root, "demo.yaml"), []byte(_optionsPlay), 0o644))
+	t.Setenv("WS_FEATURES_STORES", "oci://s/team")
 	_storePixi(t, `echo '{"noarch": [{"name": "ws-feature-demo", "version": "9", "channel": "oci://s/team/"}, {"name": "ws-feature-redis", "version": "1.0.0", "channel": "oci://s/team/"}]}'`)
 
 	out, err := clitest.Run(FeatureCmd, "", "list", "--store", "--root", root)
@@ -89,6 +90,27 @@ func TestListWithStoreKeepsLocalNames(t *testing.T) {
 	assert.Assert(t, strings.Contains(out, "demo"), out)
 }
 
+func TestStoreFlagsWithoutStoresSkipTheSearch(t *testing.T) {
+	testutil.UseEnvFixture(t)
+	t.Cleanup(func() { testutil.ResetCommandFlags(FeatureCmd) })
+
+	root := t.TempDir()
+	assert.NilError(t, os.WriteFile(filepath.Join(root, "demo.yaml"), []byte(_optionsPlay), 0o644))
+	t.Setenv("WS_FEATURES_STORES", "")
+	_storePixi(t, "echo 'pixi ran' >&2; exit 1\n")
+
+	out, err := clitest.Run(FeatureCmd, "", "list", "--store", "--root", root)
+	assert.NilError(t, err)
+	assert.Assert(t, strings.Contains(out, "No feature stores configured"), out)
+	assert.Assert(t, !strings.Contains(out, "pixi ran"), out)
+	assert.Assert(t, strings.Contains(out, "demo"), out)
+
+	out, err = clitest.Run(FeatureCmd, "", "info", "redis", "--store", "--root", root)
+	assert.ErrorContains(t, err, "failed to get feature info")
+	assert.Assert(t, strings.Contains(out, "No feature stores configured"), out)
+	assert.Assert(t, !strings.Contains(out, "pixi ran"), out)
+}
+
 func TestInstallMissFallsBackToTheStoresOnlyWhenSet(t *testing.T) {
 	testutil.UseEnvFixture(t)
 	t.Cleanup(func() { testutil.ResetCommandFlags(FeatureCmd) })
@@ -102,7 +124,7 @@ func TestInstallMissFallsBackToTheStoresOnlyWhenSet(t *testing.T) {
 
 	t.Setenv("WS_FEATURES_STORES", "oci://s/team")
 	_, err = resolveFeature(installCmd, "redis")
-	assert.ErrorContains(t, err, "not found locally or in the feature stores")
+	assert.ErrorContains(t, err, "from the feature stores failed")
 
 	_, err = clitest.Run(FeatureCmd, "", "install", "redis", "--root", root)
 	assert.ErrorContains(t, err, "feature 'redis' not found")

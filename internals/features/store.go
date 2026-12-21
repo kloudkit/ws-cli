@@ -89,15 +89,19 @@ func StoreFeatures() ([]*Feature, error) {
 
 func InstallFromStore(name string) (string, error) {
 	env := storePackage + name
+	playbook := filepath.Join(os.Getenv("PIXI_HOME"), "envs", env, "share", "workspace", "features.d", name+".yaml")
+
+	if _, err := os.Stat(playbook); err == nil {
+		return playbook, nil
+	}
 
 	cmd := exec.Command(pixi, "global", "install", "--environment", env, env)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("feature '%s' not found locally or in the feature stores", name)
+		return "", fmt.Errorf("feature '%s' is not local, and installing [%s] from the feature stores failed: %w", name, env, err)
 	}
 
-	playbook := filepath.Join(os.Getenv("PIXI_HOME"), "envs", env, "share", "workspace", "features.d", name+".yaml")
 	if _, err := os.Stat(playbook); err != nil {
 		return "", fmt.Errorf("package [%s] holds no playbook [%s]", env, playbook)
 	}
