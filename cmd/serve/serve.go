@@ -2,10 +2,12 @@ package serve
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 
@@ -116,10 +118,33 @@ ws-cli serve current --share
 ws-cli serve mcp`,
 	currentCmd, mcpCmd, metricsCmd)
 
-func serve(cmd *cobra.Command, handler http.Handler, announce func(io.Writer, string)) error {
+func configure(cmd *cobra.Command, handler http.Handler) (server.Config, http.Handler, string, error) {
 	config := server.Config{Port: cli.Int(cmd, "port"), Bind: cli.String(cmd, "bind")}
+	if !cmd.Flags().Changed("token") {
+		return config, handler, "", nil
+	}
 
-	return server.Serve(config, handler, cmd.OutOrStdout(), func(url string) { announce(cmd.OutOrStdout(), url) })
+	value := cli.String(cmd, "token")
+	token, err := server.ResolveToken(value)
+	if err != nil {
+		return config, nil, "", err
+	}
+
+	suffix := ""
+	if value == "auto" {
+		suffix = "?token=" + url.QueryEscape(token)
+	}
+
+	return config, server.Gate(handler, token), suffix, nil
+}
+
+func serve(cmd *cobra.Command, handler http.Handler, announce func(io.Writer, string)) error {
+	config, handler, suffix, err := configure(cmd, handler)
+	if err != nil {
+		return err
+	}
+
+	return server.Serve(config, handler, cmd.OutOrStdout(), func(url string) { announce(cmd.OutOrStdout(), url+suffix) })
 }
 
 func serveShared(cmd *cobra.Command, root string, announce func(io.Writer, string)) error {
@@ -128,7 +153,12 @@ func serveShared(cmd *cobra.Command, root string, announce func(io.Writer, strin
 		return fmt.Errorf("error resolving %s: %w", root, err)
 	}
 
-	listener, err := server.Listen(server.Config{Port: cli.Int(cmd, "port"), Bind: cli.String(cmd, "bind")})
+	config, handler, suffix, err := configure(cmd, handler)
+	if err != nil {
+		return err
+	}
+
+	listener, err := server.Listen(config)
 	if err != nil {
 		return err
 	}
@@ -154,8 +184,11 @@ func serveShared(cmd *cobra.Command, root string, announce func(io.Writer, strin
 	shared := false
 	by, err := port.Hold(holding, number, func(event port.Event) {
 		shared = true
-		announce(out, server.DisplayURL(listener.Addr()))
+		announce(out, server.DisplayURL(listener.Addr())+suffix)
 		fmt.Fprintln(out)
+		for i := range event.URLs {
+			event.URLs[i] += suffix
+		}
 		portcmd.PrintShared(out, event)
 		server.PrintStop(out)
 	})
@@ -174,12 +207,24 @@ func serveShared(cmd *cobra.Command, root string, announce func(io.Writer, strin
 	return nil
 }
 
+func noArgs(_ *cobra.Command, args []string) error {
+	if len(args) > 0 {
+		return errors.New("accepts no arguments; pass a token as --token=<value>")
+	}
+
+	return nil
+}
+
 func init() {
 	currentCmd.Flags().IntP("port", "p", 38080, "Port to serve assets on")
 	currentCmd.Flags().Bool("share", false, "Also make the site public on its proxy-domain host until you stop; dotfiles, directory listings and links leaving the folder answer 404")
-	currentCmd.Flags().String("bind", "0.0.0.0", "Bind address")
 	mcpCmd.Args = cobra.NoArgs
-	metricsCmd.Flags().String("bind", "0.0.0.0", "Bind address")
+	for _, cmd := range []*cobra.Command{currentCmd, metricsCmd} {
+		cmd.Args = noArgs
+		cmd.Flags().String("bind", "0.0.0.0", "Bind address")
+		cmd.Flags().String("token", "", "Answer only requests that carry a token: the bare flag (auto) generates one and adds it to the printed URL, --token=<value> uses that value, --token=file:<path> reads it from a file; an inline value is readable by every container user in /proc/<pid>/cmdline, so use file: for a value you set")
+		cmd.Flags().Lookup("token").NoOptDefVal = "auto"
+	}
 	metricsCmd.Flags().IntP("port", "p", metrics.DefaultPort(), "Port to serve metrics on")
 	metricsCmd.Flags().StringSlice("collectors", metrics.DefaultCollectors(), "Comma-separated list of collectors to enable (e.g., workspace,container.cpu,gpu)")
 }

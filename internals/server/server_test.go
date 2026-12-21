@@ -5,6 +5,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -78,13 +80,124 @@ func TestAccessLogRecordsStatusAndSize(t *testing.T) {
 
 	for _, c := range cases {
 		var buffer bytes.Buffer
-		req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+		req := httptest.NewRequest(http.MethodGet, "/healthz?token=secret", nil)
 		req.RemoteAddr = "10.0.0.5:53124"
 
 		accessLog(c.handler, &buffer).ServeHTTP(httptest.NewRecorder(), req)
 
 		line := strings.TrimRight(testutil.StripAnsi(buffer.String()), "\n")
 		assert.Assert(t, cmp.Regexp(`^\[.*?\]\s+info\s+`, line))
+		assert.Assert(t, !strings.Contains(line, "secret"), line)
 		assert.Assert(t, cmp.Regexp(`GET /healthz `+c.status+` \d+(\.\d+)?(ns|µs|ms|s) 10\.0\.0\.5:53124 `+c.size+`$`, line))
 	}
+}
+
+func TestResolveToken(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	write := func(name, contents string) string {
+		file := filepath.Join(home, name)
+		assert.NilError(t, os.WriteFile(file, []byte(contents), 0o600))
+		return file
+	}
+
+	write("tok", "s3cr3t\n")
+	blank, doubled := write("blank", "\n"), write("doubled", "tok\n\n")
+
+	first, err := ResolveToken("auto")
+	assert.NilError(t, err)
+	second, err := ResolveToken("auto")
+	assert.NilError(t, err)
+	assert.Assert(t, cmp.Regexp(`^[A-Z2-7]{26}$`, first))
+	assert.Assert(t, first != second)
+
+	for value, want := range map[string]string{"abc.DEF_~+/-==": "abc.DEF_~+/-==", "file:~/tok": "s3cr3t"} {
+		got, err := ResolveToken(value)
+		assert.NilError(t, err, value)
+		assert.Equal(t, got, want)
+	}
+
+	for _, value := range []string{"", "file:", "file:" + filepath.Join(home, "missing"), "a b", "to=k", "file:" + blank, "file:" + doubled} {
+		_, err := ResolveToken(value)
+		assert.Assert(t, err != nil, value)
+	}
+}
+
+func TestGate(t *testing.T) {
+	reached := 0
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached++ })
+
+	mux := http.NewServeMux()
+	assert.Equal(t, Gate(mux, ""), http.Handler(mux))
+
+	gate := Gate(handler, "T0ken")
+
+	do := func(target string, headers map[string]string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		gate.ServeHTTP(rec, req)
+		return rec
+	}
+
+	for _, scheme := range []string{"Bearer", "bearer", "BEARER"} {
+		assert.Equal(t, do("/", map[string]string{"Authorization": scheme + " T0ken"}).Code, http.StatusOK, scheme)
+	}
+
+	for _, c := range []struct {
+		target, header, value string
+	}{
+		{"/", "", ""},
+		{"/", "Authorization", "Bearer wrong"},
+		{"/", "Authorization", "Basic T0ken"},
+		{"/", "Authorization", "Bearer T0k"},
+		{"/?token=wrong", "Sec-Fetch-Mode", "navigate"},
+	} {
+		before := reached
+		rec := do(c.target, map[string]string{c.header: c.value})
+		assert.Equal(t, rec.Code, http.StatusUnauthorized, c.value)
+		assert.Equal(t, rec.Header().Get("WWW-Authenticate"), "Bearer", c.value)
+		assert.Equal(t, reached, before, c.value)
+	}
+
+	before := reached
+	rec := do("/a%20b?x=1&token=T0ken", map[string]string{"Sec-Fetch-Mode": "navigate"})
+	assert.Equal(t, rec.Code, http.StatusSeeOther)
+	assert.Equal(t, rec.Header().Get("Location"), "/a%20b?x=1")
+	assert.Equal(t, reached, before)
+
+	reordered := do("/a%20b?b=1&a=2&x=%zz&token=T0ken", map[string]string{"Sec-Fetch-Mode": "navigate"})
+	assert.Equal(t, reordered.Header().Get("Location"), "/a%20b?b=1&a=2&x=%zz")
+
+	cookies := rec.Result().Cookies()
+	assert.Equal(t, len(cookies), 1)
+	session := cookies[0]
+	assert.Assert(t, strings.HasPrefix(session.Name, "ws-serve-"))
+	assert.Assert(t, session.HttpOnly)
+	assert.Equal(t, session.SameSite, http.SameSiteLaxMode)
+	assert.Equal(t, session.Path, "/")
+	assert.Assert(t, session.Value != "T0ken")
+
+	assert.Equal(t, do("/", nil, &http.Cookie{Name: session.Name, Value: session.Value}).Code, http.StatusOK)
+	assert.Equal(t, do("/", nil, &http.Cookie{Name: session.Name, Value: "T0ken"}).Code, http.StatusUnauthorized)
+
+	rec = do("/?token=T0ken", nil)
+	assert.Equal(t, rec.Code, http.StatusOK)
+	assert.Equal(t, rec.Header().Get("Location"), "")
+	assert.Equal(t, rec.Result().Cookies()[0].Name, session.Name)
+
+	other := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/?token=T0ken", nil)
+	req.Header.Set("Sec-Fetch-Mode", "navigate")
+	Gate(handler, "T0ken").ServeHTTP(other, req)
+	assert.Assert(t, other.Result().Cookies()[0].Name != session.Name)
+
+	gate = Gate(handler, "T0ken")
+	assert.Equal(t, do("/", nil, &http.Cookie{Name: session.Name, Value: session.Value}).Code, http.StatusUnauthorized)
 }

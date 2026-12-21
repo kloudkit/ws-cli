@@ -24,17 +24,29 @@ func TestServeTakenPort(t *testing.T) {
 
 	port := strconv.Itoa(taken.Addr().(*net.TCPAddr).Port)
 
-	for _, args := range [][]string{{"current"}, {"metrics", "--collectors", "workspace"}, {"metrics", "--collectors", "bogus,workspace"}} {
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"current"}, "address already in use"},
+		{[]string{"metrics", "--collectors", "workspace"}, "address already in use"},
+		{[]string{"current", "--token", "abc"}, "accepts no arguments; pass a token as --token=<value>"},
+		{[]string{"current", "--token="}, "token must be"},
+		{[]string{"metrics", "--collectors", "workspace", "--token=file:"}, "requires a path"},
+		{[]string{"metrics", "--collectors", "bogus,workspace"}, "address already in use"},
+	} {
 		testutil.ResetCommandFlags(ServeCmd)
 
 		var out bytes.Buffer
 		ServeCmd.SetOut(&out)
 		ServeCmd.SetErr(&out)
-		ServeCmd.SetArgs(append(args, "--bind", "127.0.0.1", "--port", port))
+		ServeCmd.SetArgs(append(c.args, "--bind", "127.0.0.1", "--port", port))
 
-		assert.ErrorContains(t, ServeCmd.Execute(), "address already in use", args[0])
+		err := ServeCmd.Execute()
+		assert.ErrorContains(t, err, c.want, c.args)
+		assert.Assert(t, !strings.Contains(err.Error()+out.String(), "abc"), c.args)
 		assert.Assert(t, !strings.Contains(out.String(), "Serving"))
-		assert.Equal(t, strings.Contains(out.String(), "Unknown collector 'bogus'"), strings.Contains(args[len(args)-1], "bogus"))
+		assert.Equal(t, strings.Contains(out.String(), "Unknown collector 'bogus'"), strings.Contains(strings.Join(c.args, " "), "bogus"))
 	}
 }
 
@@ -56,17 +68,50 @@ func (b *syncBuffer) String() string {
 }
 
 func TestServeAnnounces(t *testing.T) {
-	for _, args := range [][]string{{"current"}, {"metrics", "--collectors", "workspace"}} {
+	secret := filepath.Join(t.TempDir(), "token")
+	assert.NilError(t, os.WriteFile(secret, []byte("s3cr3t\n"), 0o600))
+
+	for _, c := range []struct {
+		args   []string
+		bearer string
+	}{
+		{args: []string{"current"}},
+		{args: []string{"metrics", "--collectors", "workspace"}},
+		{args: []string{"current", "--token"}},
+		{args: []string{"metrics", "--collectors", "workspace", "--token=file:" + secret}, bearer: "s3cr3t"},
+	} {
 		out := &syncBuffer{}
 		testutil.ResetCommandFlags(ServeCmd)
 		ServeCmd.SetOut(out)
-		ServeCmd.SetArgs(append(args, "--bind", "127.0.0.1", "--port", "0"))
+		ServeCmd.SetArgs(append(c.args, "--bind", "127.0.0.1", "--port", "0"))
 
 		go func() { _ = ServeCmd.Execute() }()
 
 		assert.Assert(t, poll(func() bool { return strings.Contains(out.String(), "Press Ctrl+C") }), out.String())
-		assert.Assert(t, strings.Contains(testutil.StripAnsi(out.String()), "URL"))
+
+		text := testutil.StripAnsi(out.String())
+		match := regexp.MustCompile(`(http://localhost:\d+)(\?token=[A-Z2-7]{26})?`).FindStringSubmatch(text)
+		assert.Assert(t, match != nil, text)
+		assert.Equal(t, match[2] != "", c.args[len(c.args)-1] == "--token", text)
+
+		gated := strings.Contains(strings.Join(c.args, " "), "--token")
+		assert.Equal(t, get(t, match[1], "") == http.StatusUnauthorized, gated, c.args)
+		assert.Equal(t, get(t, match[0], c.bearer), http.StatusOK, c.args)
 	}
+}
+
+func get(t *testing.T, url, bearer string) int {
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	assert.NilError(t, err)
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+	assert.NilError(t, err)
+	resp.Body.Close()
+
+	return resp.StatusCode
 }
 
 func poll(cond func() bool) bool {
@@ -92,7 +137,7 @@ func TestServeShareConfinesAndEnds(t *testing.T) {
 	testutil.ResetCommandFlags(ServeCmd)
 	ServeCmd.SetOut(out)
 	ServeCmd.SetErr(out)
-	ServeCmd.SetArgs([]string{"current", "--share", "--bind", "127.0.0.1", "--port", "0"})
+	ServeCmd.SetArgs([]string{"current", "--share", "--token", "--bind", "127.0.0.1", "--port", "0"})
 
 	finished := make(chan error, 1)
 	go func() { finished <- ServeCmd.Execute() }()
@@ -102,13 +147,13 @@ func TestServeShareConfinesAndEnds(t *testing.T) {
 	text := testutil.StripAnsi(out.String())
 	local := regexp.MustCompile(`http://localhost:\d+`).FindString(text)
 	assert.Assert(t, local != "", text)
-	assert.Assert(t, strings.Contains(text, ".ws.example"), text)
+	query := regexp.MustCompile(`\?token=[A-Z2-7]{26}`).FindString(text)
+	assert.Assert(t, strings.Contains(text, local+query), text)
+	assert.Assert(t, strings.Contains(text, ".ws.example"+query), text)
+	assert.Equal(t, get(t, local+"/", ""), http.StatusUnauthorized)
 
 	for path, status := range map[string]int{"/": http.StatusOK, "/.env": http.StatusNotFound, "/empty/": http.StatusNotFound} {
-		resp, err := http.Get(local + path)
-		assert.NilError(t, err)
-		resp.Body.Close()
-		assert.Equal(t, resp.StatusCode, status, path)
+		assert.Equal(t, get(t, local+path+query, ""), status, path)
 	}
 
 	server.Unshare <- "the editor"

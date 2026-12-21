@@ -48,7 +48,7 @@ func SecretConventionPath(group, prop string) string {
 	return root + "/" + strings.ToLower(group) + "/" + strings.ToLower(prop)
 }
 
-func readSecretFile(path string) (string, error) {
+func ReadSecretFile(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("read secret file [%s]: %w", path, err)
@@ -66,7 +66,7 @@ func resolveFromFile(prop Property, value string) (string, ResolveSource, error)
 	if prop.Type == "path" {
 		file = path.ExpandHome(file)
 	}
-	contents, err := readSecretFile(file)
+	contents, err := ReadSecretFile(file)
 	if err != nil {
 		return "", SourceEnv, err
 	}
@@ -166,7 +166,7 @@ func resolveValueAndSource(ref *EnvReference, refErr error, runtimeKey string) (
 	}
 
 	if hasProp && prop.Secret {
-		contents, err := readSecretFile(SecretConventionPath(prop.Group, prop.Name))
+		contents, err := ReadSecretFile(SecretConventionPath(prop.Group, prop.Name))
 		if err == nil {
 			return contents, SourceSecretFileDefault, nil
 		}

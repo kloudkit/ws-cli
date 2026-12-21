@@ -2,6 +2,9 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"io"
@@ -11,11 +14,14 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/logger"
+	wspath "github.com/kloudkit/ws-cli/internals/path"
 	"github.com/kloudkit/ws-cli/internals/styles"
 )
 
@@ -23,6 +29,8 @@ type Config struct {
 	Port int
 	Bind string
 }
+
+var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9._~+/-]+=*$`)
 
 type responseRecorder struct {
 	http.ResponseWriter
@@ -158,6 +166,78 @@ func accessLog(next http.Handler, w io.Writer) http.Handler {
 
 		LogRequest(w, req.Method, req.URL.Path, rec.status, time.Since(start), req.RemoteAddr, rec.size)
 	})
+}
+
+func ResolveToken(value string) (string, error) {
+	token := value
+
+	if value == "auto" {
+		token = rand.Text()
+	} else if file, ok := strings.CutPrefix(value, "file:"); ok {
+		if file == "" {
+			return "", errors.New("--token=file: requires a path")
+		}
+
+		var err error
+		if token, err = config.ReadSecretFile(wspath.ExpandHome(file)); err != nil {
+			return "", err
+		}
+	}
+
+	if !tokenPattern.MatchString(token) {
+		return "", errors.New("token must be one or more of [A-Za-z0-9._~+/-] followed by optional '='")
+	}
+
+	return token, nil
+}
+
+func Gate(next http.Handler, token string) http.Handler {
+	if token == "" {
+		return next
+	}
+
+	name, session := "ws-serve-"+rand.Text(), rand.Text()
+
+	return http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		queried := matches(req.URL.Query().Get("token"), token)
+		if queried {
+			http.SetCookie(rw, &http.Cookie{Name: name, Value: session, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		}
+
+		if queried && req.Header.Get("Sec-Fetch-Mode") == "navigate" {
+			var kept []string
+			for pair := range strings.SplitSeq(req.URL.RawQuery, "&") {
+				if key, _, _ := strings.Cut(pair, "="); key != "token" {
+					kept = append(kept, pair)
+				}
+			}
+
+			target := req.URL.EscapedPath()
+			if len(kept) > 0 {
+				target += "?" + strings.Join(kept, "&")
+			}
+
+			http.Redirect(rw, req, target, http.StatusSeeOther)
+			return
+		}
+
+		scheme, bearer, _ := strings.Cut(req.Header.Get("Authorization"), " ")
+		cookie, _ := req.Cookie(name)
+
+		if queried || (strings.EqualFold(scheme, "Bearer") && matches(bearer, token)) || (cookie != nil && matches(cookie.Value, session)) {
+			next.ServeHTTP(rw, req)
+			return
+		}
+
+		rw.Header().Set("WWW-Authenticate", "Bearer")
+		http.Error(rw, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
+	})
+}
+
+func matches(got, want string) bool {
+	a, b := sha256.Sum256([]byte(got)), sha256.Sum256([]byte(want))
+
+	return subtle.ConstantTimeCompare(a[:], b[:]) == 1
 }
 
 func DisplayURL(addr net.Addr) string {
