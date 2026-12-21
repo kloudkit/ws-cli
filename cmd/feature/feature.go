@@ -2,9 +2,7 @@ package feature
 
 import (
 	"fmt"
-	"io"
 	"slices"
-	"strings"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/internals/config"
@@ -13,8 +11,6 @@ import (
 	"github.com/kloudkit/ws-cli/internals/styles"
 	"github.com/spf13/cobra"
 )
-
-const noStores = "No feature stores configured (set WS_FEATURES_STORES)"
 
 const scaffoldTemplate = `---
 - name: Install %s
@@ -63,7 +59,11 @@ var listCmd = cli.MCP(cli.New("list", "0.2.0", "List available features that can
 		}
 
 		if cli.Bool(cmd, "store") {
-			result.Features, result.Warnings = withStoreFeatures(result.Features, result.Warnings)
+			remote, err := features.StoreFeatures()
+			if err != nil {
+				result.Warnings = append(result.Warnings, err.Error())
+			}
+			result.Features = features.Merge(result.Features, remote)
 		}
 
 		for _, w := range result.Warnings {
@@ -100,9 +100,15 @@ var infoCmd = cli.MCP(cli.New("info <name>", "0.2.0", "Show detailed information
 
 		feature, err := features.InfoFeature(featureDirs(cmd), args[0])
 		if err != nil && cli.Bool(cmd, "store") {
-			feature = storeFeature(out, args[0])
+			remote, storeErr := features.StoreFeatures()
+			if storeErr != nil {
+				styles.PrintWarning(out, storeErr.Error())
+			}
+			if i := slices.IndexFunc(remote, func(f *features.Feature) bool { return f.Name == args[0] }); i >= 0 {
+				feature, err = remote[i], nil
+			}
 		}
-		if feature == nil {
+		if err != nil {
 			return fmt.Errorf("failed to get feature info: %w", err)
 		}
 
@@ -134,7 +140,7 @@ var storeCmd = cli.MCP(cli.New("store", "0.2.0", "Show the feature stores and wh
 		}
 
 		if len(stores) == 0 {
-			styles.PrintWarning(out, noStores)
+			styles.PrintWarning(out, features.ErrNoStores.Error())
 			return nil
 		}
 
@@ -170,59 +176,11 @@ ws-cli feature install redis --skip-extensions`,
 
 func resolveFeature(cmd *cobra.Command, name string) (string, error) {
 	featurePath, err := features.ResolveFeaturePath(featureDirs(cmd), name)
-	if err == nil || cmd.Flags().Changed("root") {
-		return featurePath, err
+	if err != nil && !cmd.Flags().Changed("root") && features.HasStores() {
+		return features.InstallFromStore(name)
 	}
 
-	if stores, _ := features.Stores(); len(stores) == 0 {
-		return "", err
-	}
-
-	return features.InstallFromStore(name)
-}
-
-func withStoreFeatures(local []*features.Feature, warnings []string) ([]*features.Feature, []string) {
-	if stores, _ := features.Stores(); len(stores) == 0 {
-		return local, append(warnings, noStores)
-	}
-
-	remote, err := features.StoreFeatures()
-	if err != nil {
-		return local, append(warnings, err.Error())
-	}
-
-	known := map[string]bool{}
-	for _, f := range local {
-		known[f.Name] = true
-	}
-
-	for _, f := range remote {
-		if !known[f.Name] {
-			local = append(local, f)
-		}
-	}
-
-	slices.SortFunc(local, func(a, b *features.Feature) int { return strings.Compare(a.Name, b.Name) })
-
-	return local, warnings
-}
-
-func storeFeature(out io.Writer, name string) *features.Feature {
-	if stores, _ := features.Stores(); len(stores) == 0 {
-		styles.PrintWarning(out, noStores)
-
-		return nil
-	}
-
-	remote, _ := features.StoreFeatures()
-
-	for _, f := range remote {
-		if f.Name == name {
-			return f
-		}
-	}
-
-	return nil
+	return featurePath, err
 }
 
 func featureDirs(cmd *cobra.Command) []string {

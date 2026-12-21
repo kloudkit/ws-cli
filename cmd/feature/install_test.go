@@ -3,6 +3,7 @@ package feature
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,74 +59,56 @@ func TestInfoListsOptionsWithDefaults(t *testing.T) {
 	assert.Assert(t, !strings.Contains(out, "_internal"))
 }
 
-func _storePixi(t *testing.T, script string) {
-	t.Helper()
+func TestStoreFallbacks(t *testing.T) {
+	const search = `echo '{"noarch": [{"name": "ws-feature-demo", "version": "9", "channel": "oci://s/team/"}, {"name": "ws-feature-redis", "version": "1.0.0", "channel": "oci://s/team/"}]}'`
 
-	bin := t.TempDir()
-	assert.NilError(t, os.WriteFile(filepath.Join(bin, "pixi"), []byte("#!/bin/sh\n"+script), 0o755))
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-}
+	cases := map[string]struct {
+		stores, pixi string
+		args         []string
+		err          string
+		has, hasNot  []string
+	}{
+		"ListMergesLocalFirst": {"oci://s/team", search, []string{"list", "--store", "--root", "ROOT"}, "", []string{"redis", "(store)", "demo"}, []string{"9 from"}},
+		"ListWarnsOnSearch":    {"oci://s/team", "echo 'failed to query the channels' >&2; exit 1", []string{"list", "--store", "--root", "ROOT"}, "", []string{"failed to query the channels", "demo"}, nil},
+		"ListWithoutStores":    {"", "echo 'pixi ran' >&2; exit 1", []string{"list", "--store", "--root", "ROOT"}, "", []string{"no feature stores configured", "demo"}, []string{"pixi ran"}},
+		"InfoFromStore":        {"oci://s/team", search, []string{"info", "redis", "--store", "--root", "ROOT"}, "", []string{"1.0.0 from oci://s/team/"}, nil},
+		"InfoWithoutStores":    {"", "echo 'pixi ran' >&2; exit 1", []string{"info", "redis", "--store", "--root", "ROOT"}, "failed to get feature info", []string{"no feature stores configured"}, []string{"pixi ran"}},
+		"InstallWithoutStores": {"", "exit 1", []string{"install", "redis"}, "feature 'redis' not found", nil, nil},
+		"InstallFromStores":    {"oci://s/team", "exit 1", []string{"install", "redis"}, "from the feature stores failed", nil, nil},
+		"InstallUnderRoot":     {"oci://s/team", "exit 1", []string{"install", "redis", "--root", "ROOT"}, "feature 'redis' not found", nil, nil},
+	}
 
-func TestListWithStoreKeepsLocalNames(t *testing.T) {
-	testutil.UseEnvFixture(t)
-	t.Cleanup(func() { testutil.ResetCommandFlags(FeatureCmd) })
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			testutil.UseEnvFixture(t)
+			t.Cleanup(func() { testutil.ResetCommandFlags(FeatureCmd) })
 
-	root := t.TempDir()
-	assert.NilError(t, os.WriteFile(filepath.Join(root, "demo.yaml"), []byte(_optionsPlay), 0o644))
-	t.Setenv("WS_FEATURES_STORES", "oci://s/team")
-	_storePixi(t, `echo '{"noarch": [{"name": "ws-feature-demo", "version": "9", "channel": "oci://s/team/"}, {"name": "ws-feature-redis", "version": "1.0.0", "channel": "oci://s/team/"}]}'`)
+			root := t.TempDir()
+			assert.NilError(t, os.WriteFile(filepath.Join(root, "demo.yaml"), []byte(_optionsPlay), 0o644))
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("PIXI_HOME", t.TempDir())
+			t.Setenv("WS_FEATURES_STORES", c.stores)
+			testutil.FakeCommand(t, "pixi", c.pixi)
 
-	out, err := clitest.Run(FeatureCmd, "", "list", "--store", "--root", root)
-	assert.NilError(t, err)
-	out = testutil.StripAnsi(out)
-	assert.Assert(t, strings.Contains(out, "redis"), out)
-	assert.Assert(t, strings.Contains(out, "(store)"), out)
-	assert.Assert(t, !strings.Contains(out, "9 from"), out)
+			args := slices.Clone(c.args)
+			if i := slices.Index(args, "ROOT"); i >= 0 {
+				args[i] = root
+			}
 
-	_storePixi(t, "echo 'failed to query the channels' >&2; exit 1\n")
+			out, err := clitest.Run(FeatureCmd, "", args...)
+			if c.err != "" {
+				assert.ErrorContains(t, err, c.err)
+			} else {
+				assert.NilError(t, err)
+			}
 
-	out, err = clitest.Run(FeatureCmd, "", "list", "--store", "--root", root)
-	assert.NilError(t, err)
-	assert.Assert(t, strings.Contains(out, "failed to query the channels"), out)
-	assert.Assert(t, strings.Contains(out, "demo"), out)
-}
-
-func TestStoreFlagsWithoutStoresSkipTheSearch(t *testing.T) {
-	testutil.UseEnvFixture(t)
-	t.Cleanup(func() { testutil.ResetCommandFlags(FeatureCmd) })
-
-	root := t.TempDir()
-	assert.NilError(t, os.WriteFile(filepath.Join(root, "demo.yaml"), []byte(_optionsPlay), 0o644))
-	t.Setenv("WS_FEATURES_STORES", "")
-	_storePixi(t, "echo 'pixi ran' >&2; exit 1\n")
-
-	out, err := clitest.Run(FeatureCmd, "", "list", "--store", "--root", root)
-	assert.NilError(t, err)
-	assert.Assert(t, strings.Contains(out, "No feature stores configured"), out)
-	assert.Assert(t, !strings.Contains(out, "pixi ran"), out)
-	assert.Assert(t, strings.Contains(out, "demo"), out)
-
-	out, err = clitest.Run(FeatureCmd, "", "info", "redis", "--store", "--root", root)
-	assert.ErrorContains(t, err, "failed to get feature info")
-	assert.Assert(t, strings.Contains(out, "No feature stores configured"), out)
-	assert.Assert(t, !strings.Contains(out, "pixi ran"), out)
-}
-
-func TestInstallMissFallsBackToTheStoresOnlyWhenSet(t *testing.T) {
-	testutil.UseEnvFixture(t)
-	t.Cleanup(func() { testutil.ResetCommandFlags(FeatureCmd) })
-
-	root := t.TempDir()
-	_storePixi(t, "echo called >&2; exit 1\n")
-
-	t.Setenv("WS_FEATURES_STORES", "")
-	_, err := resolveFeature(installCmd, "redis")
-	assert.ErrorContains(t, err, "feature 'redis' not found")
-
-	t.Setenv("WS_FEATURES_STORES", "oci://s/team")
-	_, err = resolveFeature(installCmd, "redis")
-	assert.ErrorContains(t, err, "from the feature stores failed")
-
-	_, err = clitest.Run(FeatureCmd, "", "install", "redis", "--root", root)
-	assert.ErrorContains(t, err, "feature 'redis' not found")
+			out = testutil.StripAnsi(out)
+			for _, s := range c.has {
+				assert.Assert(t, strings.Contains(out, s), out)
+			}
+			for _, s := range c.hasNot {
+				assert.Assert(t, !strings.Contains(out, s), out)
+			}
+		})
+	}
 }

@@ -8,30 +8,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
 
-const _search = `{
-  "noarch": [
-    {"name": "ws-feature-redis", "version": "1.0.0", "channel": "oci://fs.internal/team/"},
-    {"name": "ws-feature-redis", "version": "1.0.0", "channel": "oci://fs.internal/team/"},
-    {"name": "ws-feature-hello", "version": "2.0.0", "channel": "oci://fs.internal/kloudkit/"}
-  ]
-}`
-
-func _fakePixi(t *testing.T, script string) string {
-	t.Helper()
-
-	dir := t.TempDir()
-	path := filepath.Join(dir, "pixi")
-	assert.NilError(t, os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o755))
-
-	original := pixi
-	pixi = path
-	t.Cleanup(func() { pixi = original })
-
-	return dir
-}
+const _search = `cat <<'EOF'
+{"noarch": [
+  {"name": "ws-feature-redis", "version": "1.0.0", "channel": "oci://fs.internal/team/"},
+  {"name": "ws-feature-redis", "version": "0.9.0", "channel": "oci://fs.internal/team/"},
+  {"name": "ws-feature-hello", "version": "2.0.0", "channel": "oci://fs.internal/kloudkit/"}
+]}
+EOF`
 
 func TestProbe(t *testing.T) {
 	cases := map[string]struct {
@@ -70,53 +57,76 @@ func TestProbe(t *testing.T) {
 }
 
 func TestStoreFeatures(t *testing.T) {
-	_fakePixi(t, "cat <<'EOF'\n"+_search+"\nEOF\n")
+	cases := map[string]struct {
+		stores, pixi string
+		want         []string
+		err          string
+	}{
+		"Found":     {"oci://fs.internal/team", _search, []string{"hello 2.0.0 from oci://fs.internal/kloudkit/", "redis 1.0.0 from oci://fs.internal/team/"}, ""},
+		"None":      {"oci://fs.internal/team", "echo '  × no packages found matching' >&2; exit 1", nil, ""},
+		"Fails":     {"oci://fs.internal/team", "echo 'failed to query the channels' >&2; exit 1", nil, "failed to query the channels"},
+		"NoStores":  {"", "echo 'pixi ran' >&2; exit 1", nil, ErrNoStores.Error()},
+		"BadOutput": {"oci://fs.internal/team", "echo '['", nil, "failed to parse the store search"},
+	}
 
-	found, err := StoreFeatures()
-	assert.NilError(t, err)
-	assert.DeepEqual(t, found, []*Feature{
-		{Name: "hello", Description: "2.0.0 from oci://fs.internal/kloudkit/", Source: SourceStore},
-		{Name: "redis", Description: "1.0.0 from oci://fs.internal/team/", Source: SourceStore},
-	})
-}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			testutil.UseEnvFixture(t)
+			t.Setenv("WS_FEATURES_STORES", c.stores)
+			testutil.FakeCommand(t, "pixi", c.pixi)
 
-func TestStoreFeaturesErrors(t *testing.T) {
-	_fakePixi(t, "echo '  × no packages found matching' >&2; exit 1\n")
+			found, err := StoreFeatures()
+			if c.err != "" {
+				assert.ErrorContains(t, err, c.err)
+				return
+			}
 
-	found, err := StoreFeatures()
-	assert.NilError(t, err)
-	assert.Equal(t, len(found), 0)
-
-	_fakePixi(t, "echo 'failed to query the channels' >&2; exit 1\n")
-
-	_, err = StoreFeatures()
-	assert.ErrorContains(t, err, "failed to query the channels")
+			assert.NilError(t, err)
+			var got []string
+			for _, f := range found {
+				assert.Equal(t, f.Source, SourceStore)
+				got = append(got, f.Name+" "+f.Description)
+			}
+			assert.DeepEqual(t, got, c.want)
+		})
+	}
 }
 
 func TestInstallFromStore(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("PIXI_HOME", home)
+	playbook := func(home, name string) string {
+		return filepath.Join(home, "envs", "ws-feature-"+name, "share", "workspace", "features.d", name+".yaml")
+	}
 
-	playbook := filepath.Join(home, "envs", "ws-feature-redis", "share", "workspace", "features.d", "redis.yaml")
-	_fakePixi(t, `[ "$*" = "global install --environment ws-feature-redis ws-feature-redis" ] || exit 1
-mkdir -p "$(dirname "`+playbook+`")" && touch "`+playbook+`"
-`)
+	cases := map[string]struct {
+		pixi      string
+		installed bool
+		err       string
+	}{
+		"Installs":  {`[ "$*" = "global install --environment ws-feature-redis ws-feature-redis" ] && mkdir -p "$(dirname "$PLAYBOOK")" && touch "$PLAYBOOK"`, false, ""},
+		"Reuses":    {"exit 1", true, ""},
+		"StoreFail": {"exit 1", false, "installing [ws-feature-redis] from the feature stores failed"},
+	}
 
-	path, err := InstallFromStore("redis")
-	assert.NilError(t, err)
-	assert.Equal(t, path, playbook)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("PIXI_HOME", home)
+			t.Setenv("PLAYBOOK", playbook(home, "redis"))
+			testutil.FakeCommand(t, "pixi", c.pixi)
 
-	_fakePixi(t, "exit 1\n")
+			if c.installed {
+				assert.NilError(t, os.MkdirAll(filepath.Dir(playbook(home, "redis")), 0o755))
+				assert.NilError(t, os.WriteFile(playbook(home, "redis"), nil, 0o644))
+			}
 
-	path, err = InstallFromStore("redis")
-	assert.NilError(t, err)
-	assert.Equal(t, path, playbook)
+			path, err := InstallFromStore("redis")
+			if c.err != "" {
+				assert.ErrorContains(t, err, c.err)
+				return
+			}
 
-	_, err = InstallFromStore("ghost")
-	assert.ErrorContains(t, err, "installing [ws-feature-ghost] from the feature stores failed")
-
-	_fakePixi(t, "exit 0\n")
-
-	_, err = InstallFromStore("empty")
-	assert.ErrorContains(t, err, "holds no playbook")
+			assert.NilError(t, err)
+			assert.Equal(t, path, playbook(home, "redis"))
+		})
+	}
 }

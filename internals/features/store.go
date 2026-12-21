@@ -3,8 +3,8 @@ package features
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -17,18 +17,21 @@ import (
 	"github.com/kloudkit/ws-cli/internals/config"
 )
 
-const (
-	SourceStore  FeatureSource = "store"
-	storePackage               = "ws-feature-"
-)
+const storePackage = "ws-feature-"
 
 var (
-	pixi        = "pixi"
+	ErrNoStores = errors.New("no feature stores configured (set WS_FEATURES_STORES)")
 	storeClient = &http.Client{Timeout: 5 * time.Second}
 )
 
 func Stores() ([]string, error) {
 	return config.ResolveListKey(config.RuntimeKey("features", "stores"), "")
+}
+
+func HasStores() bool {
+	stores, _ := Stores()
+
+	return len(stores) > 0
 }
 
 func Probe(channel string) error {
@@ -51,9 +54,13 @@ func Probe(channel string) error {
 }
 
 func StoreFeatures() ([]*Feature, error) {
+	if !HasStores() {
+		return nil, ErrNoStores
+	}
+
 	var stdout, stderr bytes.Buffer
 
-	cmd := exec.Command(pixi, "search", "--json", "--platform", "noarch", storePackage+"*")
+	cmd := exec.Command("pixi", "search", "--json", "--platform", "noarch", storePackage+"*")
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 
 	if err := cmd.Run(); err != nil {
@@ -69,22 +76,21 @@ func StoreFeatures() ([]*Feature, error) {
 		return nil, fmt.Errorf("failed to parse the store search: %w", err)
 	}
 
-	found := map[string]*Feature{}
+	var found []*Feature
 	for _, records := range subdirs {
-		for _, record := range records {
-			name := strings.TrimPrefix(record.Name, storePackage)
-			if _, seen := found[name]; !seen {
-				found[name] = &Feature{Name: name, Description: record.Version + " from " + record.Channel, Source: SourceStore}
-			}
+		for _, r := range records {
+			found = append(found, &Feature{Name: strings.TrimPrefix(r.Name, storePackage), Description: r.Version + " from " + r.Channel, Source: SourceStore})
 		}
 	}
 
-	result := make([]*Feature, 0, len(found))
-	for _, name := range slices.Sorted(maps.Keys(found)) {
-		result = append(result, found[name])
-	}
+	return Merge(nil, found), nil
+}
 
-	return result, nil
+func Merge(first, second []*Feature) []*Feature {
+	all := append(slices.Clone(first), second...)
+	slices.SortStableFunc(all, func(a, b *Feature) int { return strings.Compare(a.Name, b.Name) })
+
+	return slices.CompactFunc(all, func(a, b *Feature) bool { return a.Name == b.Name })
 }
 
 func InstallFromStore(name string) (string, error) {
@@ -95,15 +101,11 @@ func InstallFromStore(name string) (string, error) {
 		return playbook, nil
 	}
 
-	cmd := exec.Command(pixi, "global", "install", "--environment", env, env)
+	cmd := exec.Command("pixi", "global", "install", "--environment", env, env)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 
 	if err := cmd.Run(); err != nil {
 		return "", fmt.Errorf("feature '%s' is not local, and installing [%s] from the feature stores failed: %w", name, env, err)
-	}
-
-	if _, err := os.Stat(playbook); err != nil {
-		return "", fmt.Errorf("package [%s] holds no playbook [%s]", env, playbook)
 	}
 
 	return playbook, nil
