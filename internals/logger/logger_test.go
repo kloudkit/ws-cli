@@ -192,6 +192,58 @@ func TestReaderFollowHonorsTail(t *testing.T) {
 	waitFor(t, func() bool { return out.String() == "b\nc\nd\n" })
 }
 
+func TestReaderFollowsRotationThroughSymlink(t *testing.T) {
+	dir := t.TempDir()
+	logdir := filepath.Join(dir, "metrics")
+	current := filepath.Join(logdir, "current")
+
+	assert.NilError(t, os.Mkdir(logdir, 0o755))
+	assert.NilError(t, os.WriteFile(current, []byte("a\n"), 0o644))
+	assert.NilError(t, os.Symlink("metrics/current", filepath.Join(dir, "metrics.log")))
+	t.Setenv("WS_LOGGING_DIR", dir)
+
+	reader, err := NewReader(0, "", "metrics")
+	assert.NilError(t, err)
+
+	out := &syncBuffer{}
+	go reader.ReadLogs(out, true)
+
+	waitFor(t, func() bool { return out.String() == "a\n" })
+
+	appendLine(t, current, "b\n")
+	assert.NilError(t, os.Rename(current, filepath.Join(logdir, "@400000006b28ce6e25da48a6.s")))
+	assert.NilError(t, os.WriteFile(current, []byte("c\n"), 0o644))
+
+	waitFor(t, func() bool { return out.String() == "a\nb\nc\n" })
+
+	appendLine(t, current, "d\n")
+
+	waitFor(t, func() bool { return out.String() == "a\nb\nc\nd\n" })
+}
+
+func TestReaderFollowRewindsAfterTruncation(t *testing.T) {
+	reader, logPath := _reader(t, map[string]string{"workspace.log": "a\nb\n"}, "main", 0, "")
+
+	out := &syncBuffer{}
+	go reader.ReadLogs(out, true)
+
+	waitFor(t, func() bool { return out.String() == "a\nb\n" })
+
+	assert.NilError(t, os.WriteFile(logPath, []byte("c\n"), 0o644))
+
+	waitFor(t, func() bool { return out.String() == "a\nb\nc\n" })
+}
+
+func appendLine(t *testing.T, path, line string) {
+	t.Helper()
+
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
+	assert.NilError(t, err)
+	_, err = file.WriteString(line)
+	assert.NilError(t, err)
+	assert.NilError(t, file.Close())
+}
+
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer

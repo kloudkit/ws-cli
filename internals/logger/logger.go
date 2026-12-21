@@ -135,7 +135,7 @@ func (r *Reader) ReadLogs(writer io.Writer, follow bool) error {
 		return fmt.Errorf("failed to open log file: %w", err)
 	}
 
-	defer file.Close()
+	defer func() { file.Close() }()
 
 	if r.tailLines > 0 {
 		offset, err := r.tailOffset(file)
@@ -162,9 +162,63 @@ func (r *Reader) ReadLogs(writer io.Writer, follow bool) error {
 		if pending, err = r.drain(reader, writer, pending, false); err != nil {
 			return err
 		}
+
+		switch r.moved(file) {
+		case rotated:
+			next, err := os.Open(r.logPath)
+			if err != nil {
+				continue
+			}
+
+			if pending, err = r.drain(reader, writer, pending, true); err != nil {
+				next.Close()
+				return err
+			}
+
+			file.Close()
+			file = next
+			reader.Reset(file)
+		case truncated:
+			if _, err := file.Seek(0, io.SeekStart); err != nil {
+				return err
+			}
+
+			pending = ""
+			reader.Reset(file)
+		}
 	}
 
 	return nil
+}
+
+type move int
+
+const (
+	unmoved move = iota
+	rotated
+	truncated
+)
+
+func (r *Reader) moved(file *os.File) move {
+	onDisk, err := os.Stat(r.logPath)
+	if err != nil {
+		return unmoved
+	}
+
+	open, err := file.Stat()
+	if err != nil {
+		return unmoved
+	}
+
+	if !os.SameFile(onDisk, open) {
+		return rotated
+	}
+
+	if offset, err := file.Seek(0, io.SeekCurrent); err == nil && open.Size() < offset {
+		return truncated
+	}
+
+	return unmoved
 }
 
 func (r *Reader) drain(reader *bufio.Reader, writer io.Writer, pending string, flush bool) (string, error) {
