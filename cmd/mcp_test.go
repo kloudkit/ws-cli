@@ -118,7 +118,7 @@ func TestMcpToolsNeverLeakSecrets(t *testing.T) {
 
 	session := ws.connect(t, "",
 		"WS_AI_MCP_ALLOW_WRITE=true",
-		"WS_FEATURES_STORE_URL=http://127.0.0.1:1",
+		"WS_FEATURES_STORES=oci://127.0.0.1:1/kloudkit",
 		"WS_AUTH_PASSWORD="+canaries["auth.password"],
 		"WS_AUTH_TOKEN=file:"+tokenFile,
 		"WS__INTERNAL_SECRETS_ROOT="+secrets,
@@ -376,7 +376,7 @@ func TestServeMcpOverStdio(t *testing.T) {
 			}
 		}()
 
-		server := ws.start(t, "WS_FEATURES_STORE_URL=http://"+store.Addr().String())
+		server := ws.start(t, "WS_FEATURES_STORES=oci://"+store.Addr().String()+"/kloudkit")
 		server.send(t, initializeFrame, initializedFrame, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"feature_store","arguments":{}}}`)
 		server.read(t, 1)
 

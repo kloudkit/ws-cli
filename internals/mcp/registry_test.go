@@ -18,7 +18,7 @@ func useReference(t *testing.T, withoutMcp bool) {
 		t.Setenv("WS__INTERNAL_ENV_REFERENCE", testutil.EnvFixtureWithout(t, "ai"))
 	}
 
-	for _, key := range []string{"WS_AI_MCP_ALLOW_WRITE", "WS_AI_MCP_TOOLS", "WS_FEATURES_STORE_URL", "WS_FEATURES_OFFLINE", "WS_FEATURES_TOKEN"} {
+	for _, key := range []string{"WS_AI_MCP_ALLOW_WRITE", "WS_AI_MCP_TOOLS", "WS_FEATURES_STORES", "WS_FEATURES_OFFLINE", "WS_FEATURES_TOKEN"} {
 		t.Setenv(key, "")
 	}
 }
@@ -58,7 +58,7 @@ func syntheticTree() *cobra.Command {
 	return group("ws-cli",
 		group("info", leaf("version", read()), leaf("env", nil)),
 		group("editor", leaf("list", read()), open, reap),
-		group("feature", leaf("store", read(AnnotationWhen, "features.store_url"))),
+		group("feature", leaf("store", read(AnnotationWhen, "features.stores"))),
 		group("show", leaf("env <KEY>", read()), group("path", leaf("vscode-settings", read()))),
 		logs,
 	)
@@ -271,7 +271,7 @@ func TestWhen(t *testing.T) {
 		assert.NilError(t, err)
 		assert.Equal(t, names(tools), "")
 
-		t.Setenv("WS_FEATURES_STORE_URL", "https://store")
+		t.Setenv("WS_FEATURES_STORES", "oci://store/kloudkit")
 		tools, _, err = BuildTools(syntheticTree(), Settings{Tools: []string{"feature"}})
 		assert.NilError(t, err)
 		assert.Equal(t, names(tools), "feature_store")

@@ -3,73 +3,114 @@ package features
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"gotest.tools/v3/assert"
 )
 
-const _storeManifest = `{
-  "built": "2026-11-01T05:18:23Z",
-  "packages": [
-    {"name": "apache2-bin", "version": "2.4.68-1~deb13u1", "architecture": "amd64", "link": "pool/main/a/apache2/apache2-bin_2.4.68-1~deb13u1_amd64.deb", "type": "apt"},
-    {"name": "bun", "version": "1.3.9", "architecture": "amd64", "link": "artifacts/bun/amd64.zip", "type": "artifact"},
-    {"name": "bun", "version": "1.3.9", "architecture": "arm64", "link": "artifacts/bun/arm64.zip", "type": "artifact"},
-    {"name": "composer", "version": null, "architecture": null, "link": "artifacts/composer/composer", "type": "artifact"},
-    {"name": "gh", "version": "2.102.0", "architecture": "amd64", "link": "artifacts/gh/amd64.tar.gz", "type": "artifact"}
+const _search = `{
+  "noarch": [
+    {"name": "ws-feature-redis", "version": "1.0.0", "channel": "oci://fs.internal/team/"},
+    {"name": "ws-feature-redis", "version": "1.0.0", "channel": "oci://fs.internal/team/"},
+    {"name": "ws-feature-hello", "version": "2.0.0", "channel": "oci://fs.internal/kloudkit/"}
   ]
 }`
 
-func _store(t *testing.T, path, body string) string {
+func _fakePixi(t *testing.T, script string) string {
 	t.Helper()
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != path {
-			http.NotFound(w, r)
-			return
-		}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "pixi")
+	assert.NilError(t, os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o755))
 
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(body))
-	}))
-	t.Cleanup(srv.Close)
+	original := pixi
+	pixi = path
+	t.Cleanup(func() { pixi = original })
 
-	return srv.URL
+	return dir
 }
 
-func TestFetchStoreManifest(t *testing.T) {
-	cases := []struct {
-		name, path, base string
+func TestProbe(t *testing.T) {
+	cases := map[string]struct {
+		status int
+		err    string
 	}{
-		{"Root", "/manifest.json", ""},
-		{"TrailingSlash", "/manifest.json", "/"},
-		{"Prefix", "/store/manifest.json", "/store"},
+		"Answers":      {http.StatusOK, ""},
+		"AsksForLogin": {http.StatusUnauthorized, ""},
+		"Refuses":      {http.StatusNotFound, "status 404"},
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			manifest, err := FetchStoreManifest(_store(t, c.path, _storeManifest) + c.base)
-			assert.NilError(t, err)
 
-			assert.Equal(t, manifest.Built, "2026-11-01T05:18:23Z")
-			assert.DeepEqual(t, manifest.Artifacts(), []StorePackage{
-				{Name: "bun", Version: "1.3.9", Type: "artifact"},
-				{Name: "composer", Type: "artifact"},
-				{Name: "gh", Version: "2.102.0", Type: "artifact"},
-			})
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, r.URL.Path, "/v2/")
+				w.WriteHeader(c.status)
+			}))
+			t.Cleanup(srv.Close)
+
+			original := storeClient
+			storeClient = srv.Client()
+			t.Cleanup(func() { storeClient = original })
+
+			err := Probe("oci://" + strings.TrimPrefix(srv.URL, "https://") + "/kloudkit")
+			if c.err == "" {
+				assert.NilError(t, err)
+			} else {
+				assert.ErrorContains(t, err, c.err)
+			}
 		})
+	}
+
+	for _, channel := range []string{"https://fs.internal/kloudkit", "oci:///kloudkit", "%"} {
+		assert.ErrorContains(t, Probe(channel), "not an oci:// channel", channel)
 	}
 }
 
-func TestFetchStoreManifestErrors(t *testing.T) {
-	cases := []struct {
-		name, path, body, err string
-	}{
-		{"NotFound", "/artifacts/manifest.json", _storeManifest, "feature store returned status 404"},
-		{"Invalid", "/manifest.json", "<html>", "failed to parse manifest"},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			_, err := FetchStoreManifest(_store(t, c.path, c.body))
-			assert.ErrorContains(t, err, c.err)
-		})
-	}
+func TestStoreFeatures(t *testing.T) {
+	_fakePixi(t, "cat <<'EOF'\n"+_search+"\nEOF\n")
+
+	found, err := StoreFeatures()
+	assert.NilError(t, err)
+	assert.DeepEqual(t, found, []*Feature{
+		{Name: "hello", Description: "2.0.0 from oci://fs.internal/kloudkit/", Source: SourceStore},
+		{Name: "redis", Description: "1.0.0 from oci://fs.internal/team/", Source: SourceStore},
+	})
+}
+
+func TestStoreFeaturesErrors(t *testing.T) {
+	_fakePixi(t, "echo '  × no packages found matching' >&2; exit 1\n")
+
+	found, err := StoreFeatures()
+	assert.NilError(t, err)
+	assert.Equal(t, len(found), 0)
+
+	_fakePixi(t, "echo 'failed to query the channels' >&2; exit 1\n")
+
+	_, err = StoreFeatures()
+	assert.ErrorContains(t, err, "failed to query the channels")
+}
+
+func TestInstallFromStore(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("PIXI_HOME", home)
+
+	playbook := filepath.Join(home, "envs", "ws-feature-redis", "share", "workspace", "features.d", "redis.yaml")
+	_fakePixi(t, `[ "$*" = "global install --environment ws-feature-redis ws-feature-redis" ] || exit 1
+mkdir -p "$(dirname "`+playbook+`")" && touch "`+playbook+`"
+`)
+
+	path, err := InstallFromStore("redis")
+	assert.NilError(t, err)
+	assert.Equal(t, path, playbook)
+
+	_, err = InstallFromStore("ghost")
+	assert.ErrorContains(t, err, "feature 'ghost' not found locally or in the feature stores")
+
+	_fakePixi(t, "exit 0\n")
+
+	_, err = InstallFromStore("empty")
+	assert.ErrorContains(t, err, "holds no playbook")
 }

@@ -9,8 +9,8 @@ import (
 
 func TestParseCondition(t *testing.T) {
 	for term, want := range map[string]Condition{
-		"features.store_url":   {Group: "features", Prop: "store_url"},
-		"!features.store_url":  {Group: "features", Prop: "store_url", Negated: true},
+		"features.stores":      {Group: "features", Prop: "stores"},
+		"!features.stores":     {Group: "features", Prop: "stores", Negated: true},
 		"ai.mcp_allow_write":   {Group: "ai", Prop: "mcp_allow_write"},
 		"!group2.prop_3_value": {Group: "group2", Prop: "prop_3_value", Negated: true},
 	} {
@@ -20,7 +20,7 @@ func TestParseCondition(t *testing.T) {
 		assert.Equal(t, condition.String(), term)
 	}
 
-	for _, term := range []string{"", "features", "features.", ".store_url", "Features.store_url", "features.store_url.x", "!", "!!features.store_url", "features store_url", " features.store_url", "WS_FEATURES_STORE_URL"} {
+	for _, term := range []string{"", "features", "features.", ".stores", "Features.stores", "features.stores.x", "!", "!!features.stores", "features stores", " features.stores", "WS_FEATURES_STORES"} {
 		_, err := ParseCondition(term)
 		assert.ErrorContains(t, err, "malformed term", "%q", term)
 		assert.ErrorContains(t, err, "[!]<group>.<prop>", "%q", term)
@@ -33,10 +33,10 @@ func TestHolds(t *testing.T) {
 		terms []string
 		want  bool
 	}{
-		"StringUnset":             {nil, []string{"features.store_url"}, false},
-		"StringUnsetNegated":      {nil, []string{"!features.store_url"}, true},
-		"StringSet":               {map[string]string{"WS_FEATURES_STORE_URL": "https://store"}, []string{"features.store_url"}, true},
-		"StringSetNegated":        {map[string]string{"WS_FEATURES_STORE_URL": "https://store"}, []string{"!features.store_url"}, false},
+		"StringUnset":             {nil, []string{"features.stores"}, false},
+		"StringUnsetNegated":      {nil, []string{"!features.stores"}, true},
+		"StringSet":               {map[string]string{"WS_FEATURES_STORES": "oci://store/kloudkit"}, []string{"features.stores"}, true},
+		"StringSetNegated":        {map[string]string{"WS_FEATURES_STORES": "oci://store/kloudkit"}, []string{"!features.stores"}, false},
 		"BooleanDefaultFalse":     {nil, []string{"features.offline"}, false},
 		"BooleanDefaultNegated":   {nil, []string{"!features.offline"}, true},
 		"BooleanTrue":             {map[string]string{"WS_FEATURES_OFFLINE": "TRUE"}, []string{"features.offline"}, true},
@@ -46,8 +46,8 @@ func TestHolds(t *testing.T) {
 		"Undeclared":              {map[string]string{"WS_FEATURES_GHOST": "1"}, []string{"features.ghost"}, false},
 		"UndeclaredNegated":       {nil, []string{"!features.ghost"}, false},
 		"SecretSet":               {map[string]string{"WS_FEATURES_TOKEN": "hunter2"}, []string{"features.token"}, true},
-		"AllMustHold":             {map[string]string{"WS_FEATURES_STORE_URL": "https://store"}, []string{"features.store_url", "features.offline"}, false},
-		"AllHold":                 {map[string]string{"WS_FEATURES_STORE_URL": "https://store"}, []string{"features.store_url", "!features.offline"}, true},
+		"AllMustHold":             {map[string]string{"WS_FEATURES_STORES": "oci://store/kloudkit"}, []string{"features.stores", "features.offline"}, false},
+		"AllHold":                 {map[string]string{"WS_FEATURES_STORES": "oci://store/kloudkit"}, []string{"features.stores", "!features.offline"}, true},
 		"NoConditions":            {nil, nil, true},
 	}
 
@@ -55,7 +55,7 @@ func TestHolds(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			_installFixture(t)
 
-			for _, key := range []string{"WS_FEATURES_STORE_URL", "WS_FEATURES_OFFLINE", "WS_FEATURES_TOKEN"} {
+			for _, key := range []string{"WS_FEATURES_STORES", "WS_FEATURES_OFFLINE", "WS_FEATURES_TOKEN"} {
 				t.Setenv(key, "")
 			}
 
@@ -80,7 +80,7 @@ func TestHolds(t *testing.T) {
 	t.Run("UnreadableReference", func(t *testing.T) {
 		t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "missing.json"))
 
-		_, err := Holds([]Condition{{Group: "features", Prop: "store_url"}})
+		_, err := Holds([]Condition{{Group: "features", Prop: "stores"}})
 		assert.ErrorContains(t, err, "cannot read")
 	})
 }
