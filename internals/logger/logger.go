@@ -163,62 +163,42 @@ func (r *Reader) ReadLogs(writer io.Writer, follow bool) error {
 			return err
 		}
 
-		switch r.moved(file) {
-		case rotated:
-			next, err := os.Open(r.logPath)
-			if err != nil {
-				continue
-			}
-
-			if pending, err = r.drain(reader, writer, pending, true); err != nil {
-				next.Close()
-				return err
-			}
-
-			file.Close()
-			file = next
-			reader.Reset(file)
-		case truncated:
-			if _, err := file.Seek(0, io.SeekStart); err != nil {
-				return err
-			}
-
-			pending = ""
-			reader.Reset(file)
+		if !r.replaced(file) {
+			continue
 		}
+
+		next, err := os.Open(r.logPath)
+		if err != nil {
+			continue
+		}
+
+		if pending, err = r.drain(reader, writer, pending, true); err != nil {
+			next.Close()
+			return err
+		}
+
+		file.Close()
+		file = next
+		reader.Reset(file)
 	}
 
 	return nil
 }
 
-type move int
-
-const (
-	unmoved move = iota
-	rotated
-	truncated
-)
-
-func (r *Reader) moved(file *os.File) move {
+func (r *Reader) replaced(file *os.File) bool {
 	onDisk, err := os.Stat(r.logPath)
 	if err != nil {
-		return unmoved
+		return false
 	}
 
 	open, err := file.Stat()
 	if err != nil {
-		return unmoved
+		return false
 	}
 
-	if !os.SameFile(onDisk, open) {
-		return rotated
-	}
+	offset, err := file.Seek(0, io.SeekCurrent)
 
-	if offset, err := file.Seek(0, io.SeekCurrent); err == nil && open.Size() < offset {
-		return truncated
-	}
-
-	return unmoved
+	return !os.SameFile(onDisk, open) || (err == nil && open.Size() < offset)
 }
 
 func (r *Reader) drain(reader *bufio.Reader, writer io.Writer, pending string, flush bool) (string, error) {
