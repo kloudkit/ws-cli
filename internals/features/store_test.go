@@ -3,73 +3,130 @@ package features
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
 
-const _storeManifest = `{
-  "built": "2026-11-01T05:18:23Z",
-  "packages": [
-    {"name": "apache2-bin", "version": "2.4.68-1~deb13u1", "architecture": "amd64", "link": "pool/main/a/apache2/apache2-bin_2.4.68-1~deb13u1_amd64.deb", "type": "apt"},
-    {"name": "bun", "version": "1.3.9", "architecture": "amd64", "link": "artifacts/bun/amd64.zip", "type": "artifact"},
-    {"name": "bun", "version": "1.3.9", "architecture": "arm64", "link": "artifacts/bun/arm64.zip", "type": "artifact"},
-    {"name": "composer", "version": null, "architecture": null, "link": "artifacts/composer/composer", "type": "artifact"},
-    {"name": "gh", "version": "2.102.0", "architecture": "amd64", "link": "artifacts/gh/amd64.tar.gz", "type": "artifact"}
-  ]
-}`
+const _search = `cat <<'EOF'
+{"noarch": [
+  {"name": "ws-feature-redis", "version": "1.0.0", "channel": "oci://fs.internal/team/"},
+  {"name": "ws-feature-redis", "version": "0.9.0", "channel": "oci://fs.internal/team/"},
+  {"name": "ws-feature-hello", "version": "2.0.0", "channel": "oci://fs.internal/kloudkit/"}
+]}
+EOF`
 
-func _store(t *testing.T, path, body string) string {
-	t.Helper()
+func TestProbe(t *testing.T) {
+	cases := map[string]struct {
+		status int
+		err    string
+	}{
+		"Answers":      {http.StatusOK, ""},
+		"AsksForLogin": {http.StatusUnauthorized, ""},
+		"Refuses":      {http.StatusNotFound, "status 404"},
+	}
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != path {
-			http.NotFound(w, r)
-			return
-		}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, r.URL.Path, "/v2/")
+				w.WriteHeader(c.status)
+			}))
+			t.Cleanup(srv.Close)
 
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(body))
-	}))
-	t.Cleanup(srv.Close)
+			original := storeClient
+			storeClient = srv.Client()
+			t.Cleanup(func() { storeClient = original })
 
-	return srv.URL
+			err := Probe("oci://" + strings.TrimPrefix(srv.URL, "https://") + "/kloudkit")
+			if c.err == "" {
+				assert.NilError(t, err)
+			} else {
+				assert.ErrorContains(t, err, c.err)
+			}
+		})
+	}
+
+	for _, channel := range []string{"https://fs.internal/kloudkit", "oci:///kloudkit", "%"} {
+		assert.ErrorContains(t, Probe(channel), "not an oci:// channel", channel)
+	}
 }
 
-func TestFetchStoreManifest(t *testing.T) {
-	cases := []struct {
-		name, path, base string
+func TestStoreFeatures(t *testing.T) {
+	cases := map[string]struct {
+		stores, pixi string
+		want         []string
+		err          string
 	}{
-		{"Root", "/manifest.json", ""},
-		{"TrailingSlash", "/manifest.json", "/"},
-		{"Prefix", "/store/manifest.json", "/store"},
+		"Found":     {"oci://fs.internal/team", _search, []string{"hello 2.0.0 from oci://fs.internal/kloudkit/", "redis 1.0.0 from oci://fs.internal/team/"}, ""},
+		"None":      {"oci://fs.internal/team", "echo '  × no packages found matching' >&2; exit 1", nil, ""},
+		"Fails":     {"oci://fs.internal/team", "echo 'failed to query the channels' >&2; exit 1", nil, "failed to query the channels"},
+		"NoStores":  {"", "echo 'pixi ran' >&2; exit 1", nil, ErrNoStores.Error()},
+		"BadOutput": {"oci://fs.internal/team", "echo '['", nil, "failed to parse the store search"},
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			manifest, err := FetchStoreManifest(_store(t, c.path, _storeManifest) + c.base)
-			assert.NilError(t, err)
 
-			assert.Equal(t, manifest.Built, "2026-11-01T05:18:23Z")
-			assert.DeepEqual(t, manifest.Artifacts(), []StorePackage{
-				{Name: "bun", Version: "1.3.9", Type: "artifact"},
-				{Name: "composer", Type: "artifact"},
-				{Name: "gh", Version: "2.102.0", Type: "artifact"},
-			})
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			testutil.UseEnvFixture(t)
+			t.Setenv("WS_FEATURES_STORES", c.stores)
+			testutil.FakeCommand(t, "pixi", c.pixi)
+
+			found, err := StoreFeatures()
+			if c.err != "" {
+				assert.ErrorContains(t, err, c.err)
+				return
+			}
+
+			assert.NilError(t, err)
+			var got []string
+			for _, f := range found {
+				assert.Equal(t, f.Source, SourceStore)
+				got = append(got, f.Name+" "+f.Description)
+			}
+			assert.DeepEqual(t, got, c.want)
 		})
 	}
 }
 
-func TestFetchStoreManifestErrors(t *testing.T) {
-	cases := []struct {
-		name, path, body, err string
-	}{
-		{"NotFound", "/artifacts/manifest.json", _storeManifest, "feature store returned status 404"},
-		{"Invalid", "/manifest.json", "<html>", "failed to parse manifest"},
+func TestInstallFromStore(t *testing.T) {
+	playbook := func(home, name string) string {
+		return filepath.Join(home, "envs", "ws-feature-"+name, "share", "workspace", "features.d", name+".yaml")
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			_, err := FetchStoreManifest(_store(t, c.path, c.body))
-			assert.ErrorContains(t, err, c.err)
+
+	cases := map[string]struct {
+		pixi      string
+		installed bool
+		err       string
+	}{
+		"Installs":  {`[ "$*" = "global install --environment ws-feature-redis ws-feature-redis" ] && mkdir -p "$(dirname "$PLAYBOOK")" && touch "$PLAYBOOK"`, false, ""},
+		"Reuses":    {"exit 1", true, ""},
+		"StoreFail": {"exit 1", false, "installing [ws-feature-redis] from the feature stores failed"},
+	}
+
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("PIXI_HOME", home)
+			t.Setenv("PLAYBOOK", playbook(home, "redis"))
+			testutil.FakeCommand(t, "pixi", c.pixi)
+
+			if c.installed {
+				assert.NilError(t, os.MkdirAll(filepath.Dir(playbook(home, "redis")), 0o755))
+				assert.NilError(t, os.WriteFile(playbook(home, "redis"), nil, 0o644))
+			}
+
+			path, err := InstallFromStore("redis")
+			if c.err != "" {
+				assert.ErrorContains(t, err, c.err)
+				return
+			}
+
+			assert.NilError(t, err)
+			assert.Equal(t, path, playbook(home, "redis"))
 		})
 	}
 }

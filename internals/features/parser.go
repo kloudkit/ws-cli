@@ -19,6 +19,7 @@ const (
 	SourceSystem   FeatureSource = "system"
 	SourceUser     FeatureSource = "user"
 	SourceOverride FeatureSource = "override"
+	SourceStore    FeatureSource = "store"
 )
 
 type Option struct {

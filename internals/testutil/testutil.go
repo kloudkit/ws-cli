@@ -169,3 +169,11 @@ func FakeWorkspace(t *testing.T) {
 	t.Cleanup(func() { config.DefaultManifestPath = previous })
 	UseEnvFixture(t)
 }
+
+func FakeCommand(t *testing.T, name, script string) {
+	t.Helper()
+
+	dir := t.TempDir()
+	assert.NilError(t, os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script+"\n"), 0o755))
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}

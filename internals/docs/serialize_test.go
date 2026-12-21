@@ -56,7 +56,7 @@ func TestSerializeSortsChildrenAndOmitsHidden(t *testing.T) {
 }
 
 func TestSerializeMcp(t *testing.T) {
-	logs := leaf("logs", map[string]string{"mcp": "read", "mcp.flags": "tail,level", "mcp.when": "features.store_url, !ai.mcp_allow_write"})
+	logs := leaf("logs", map[string]string{"mcp": "read", "mcp.flags": "tail,level", "mcp.when": "features.stores, !ai.mcp_allow_write"})
 	logs.Flags().Int("tail", 0, "Lines")
 	logs.Flags().String("level", "", "Level")
 
@@ -69,7 +69,7 @@ func TestSerializeMcp(t *testing.T) {
         name: logs
         access: read
         when:
-            - features.store_url
+            - features.stores
             - '!ai.mcp_allow_write'
         flags:
             - tail

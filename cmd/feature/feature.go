@@ -2,6 +2,7 @@ package feature
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/internals/config"
@@ -23,11 +24,11 @@ const scaffoldTemplate = `---
 `
 
 var installCmd = cli.New("install <name>", "0.2.0", "Install additional pre-configured features",
-	"Run a feature's playbook to install it. Pass variables with --opt KEY=VAL, and skip parts you do not want with --skip-extensions, --skip-completion, or --skip-repository.",
+	"Run a feature's playbook to install it. A name with no local playbook installs from a ws-feature-<name> package in the feature stores. Pass variables with --opt KEY=VAL, and skip parts you do not want with --skip-extensions, --skip-completion, or --skip-repository.",
 	func(cmd *cobra.Command, args []string) error {
 		out := cmd.OutOrStdout()
 
-		featurePath, err := features.ResolveFeaturePath(featureDirs(cmd), args[0])
+		featurePath, err := resolveFeature(cmd, args[0])
 		if err != nil {
 			return err
 		}
@@ -48,13 +49,21 @@ var installCmd = cli.New("install <name>", "0.2.0", "Install additional pre-conf
 	})
 
 var listCmd = cli.MCP(cli.New("list", "0.2.0", "List available features that can be installed",
-	"List the features you can install, marking where each comes from: the shipped set, a workspace override, or your own ~/.ws/features.d.",
+	"List the features you can install, marking where each comes from: the shipped set, a workspace override, your own ~/.ws/features.d, or the feature stores.",
 	func(cmd *cobra.Command, args []string) error {
 		out := cmd.OutOrStdout()
 
 		result, err := features.ListFeatures(featureDirs(cmd))
 		if err != nil {
 			return fmt.Errorf("failed to list features: %w", err)
+		}
+
+		if cli.Bool(cmd, "store") {
+			remote, err := features.StoreFeatures()
+			if err != nil {
+				result.Warnings = append(result.Warnings, err.Error())
+			}
+			result.Features = features.Merge(result.Features, remote)
 		}
 
 		for _, w := range result.Warnings {
@@ -90,6 +99,15 @@ var infoCmd = cli.MCP(cli.New("info <name>", "0.2.0", "Show detailed information
 		out := cmd.OutOrStdout()
 
 		feature, err := features.InfoFeature(featureDirs(cmd), args[0])
+		if err != nil && cli.Bool(cmd, "store") {
+			remote, storeErr := features.StoreFeatures()
+			if storeErr != nil {
+				styles.PrintWarning(out, storeErr.Error())
+			}
+			if i := slices.IndexFunc(remote, func(f *features.Feature) bool { return f.Name == args[0] }); i >= 0 {
+				feature, err = remote[i], nil
+			}
+		}
 		if err != nil {
 			return fmt.Errorf("failed to get feature info: %w", err)
 		}
@@ -111,43 +129,34 @@ var infoCmd = cli.MCP(cli.New("info <name>", "0.2.0", "Show detailed information
 		return nil
 	}), cli.MCPRead)
 
-var storeCmd = cli.MCP(cli.New("store", "0.2.0", "List packages available in the feature store",
-	"List the artifacts published to the feature store (WS_FEATURES_STORE_URL), the offline mirror that features install from when the network is locked down.",
+var storeCmd = cli.MCP(cli.New("store", "0.2.0", "Show the feature stores and whether each answers",
+	"List the OCI channels in WS_FEATURES_STORES, in priority order, and whether each registry answers.",
 	func(cmd *cobra.Command, args []string) error {
 		out := cmd.OutOrStdout()
 
-		storeURL, _ := config.Resolve("features", "store_url")
-		if storeURL == "" {
-			styles.PrintWarning(out, "Feature store not configured (set WS_FEATURES_STORE_URL)")
-			return nil
-		}
-
-		manifest, err := features.FetchStoreManifest(storeURL)
+		stores, err := features.Stores()
 		if err != nil {
-			return fmt.Errorf("failed to fetch store manifest: %w", err)
+			return err
 		}
 
-		artifacts := manifest.Artifacts()
-		if len(artifacts) == 0 {
-			styles.PrintEmpty(out, "Feature store is empty")
+		if len(stores) == 0 {
+			styles.PrintWarning(out, features.ErrNoStores.Error())
 			return nil
 		}
 
-		items := make([]styles.DescriptionItem, len(artifacts))
-		for i, a := range artifacts {
-			items[i] = styles.DescriptionItem{Name: a.Name, Description: a.Version}
+		items := make([]styles.DescriptionItem, len(stores))
+		for i, store := range stores {
+			items[i] = styles.DescriptionItem{Name: store, Description: "answers"}
+			if err := features.Probe(store); err != nil {
+				items[i].Description = "unreachable " + styles.Aside(err.Error())
+			}
 		}
 
-		styles.PrintTitle(out, "Feature Store", len(items))
+		styles.PrintTitle(out, "Feature Stores", len(items))
 		styles.PrintList(out, items)
 
-		if manifest.Built != "" {
-			fmt.Fprintln(out)
-			styles.PrintMuted(out, "Built: "+manifest.Built)
-		}
-
 		return nil
-	}), cli.MCPRead, cli.MCPWhen("features.store_url"))
+	}), cli.MCPRead, cli.MCPWhen("features.stores"))
 
 var newCmd = cli.New("new [name]", "0.2.0", "Print boilerplate for a custom feature playbook",
 	`Print a starter feature playbook to stdout. Redirect it into ~/.ws/features.d/<name>.yaml, extend it, then install it with "ws-cli feature install <name>".`,
@@ -164,6 +173,15 @@ ws-cli feature list
 # Install one, skipping its VS Code extensions
 ws-cli feature install redis --skip-extensions`,
 	installCmd, listCmd, infoCmd, storeCmd, newCmd)
+
+func resolveFeature(cmd *cobra.Command, name string) (string, error) {
+	featurePath, err := features.ResolveFeaturePath(featureDirs(cmd), name)
+	if err != nil && !cmd.Flags().Changed("root") && features.HasStores() {
+		return features.InstallFromStore(name)
+	}
+
+	return featurePath, err
+}
 
 func featureDirs(cmd *cobra.Command) []string {
 	root := cli.String(cmd, "root")
@@ -207,6 +225,10 @@ func init() {
 
 	installCmd.Args, infoCmd.Args, newCmd.Args = cobra.ExactArgs(1), cobra.ExactArgs(1), cobra.MaximumNArgs(1)
 	listCmd.Aliases = []string{"ls"}
+
+	for _, c := range []*cobra.Command{listCmd, infoCmd} {
+		c.Flags().Bool("store", false, "Also read the ws-feature-<name> packages in the feature stores")
+	}
 
 	newCmd.Example = `# Start a custom feature in your own features folder
 ws-cli feature new redis > ~/.ws/features.d/redis.yaml`
