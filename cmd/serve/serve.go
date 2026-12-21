@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -114,7 +115,6 @@ var mcpCmd = cli.New("mcp", "0.6.2", "Serve the workspace tools to AI agents ove
 		if err != nil {
 			return err
 		}
-		config.Bind = "127.0.0.1"
 
 		listener, err := server.Listen(config)
 		if err != nil {
@@ -146,7 +146,7 @@ ws-cli serve mcp --stdio`,
 	currentCmd, mcpCmd, metricsCmd)
 
 func configure(cmd *cobra.Command, handler http.Handler) (server.Config, http.Handler, string, error) {
-	config := server.Config{Port: cli.Int(cmd, "port"), Bind: cli.String(cmd, "bind")}
+	config := server.Config{Port: cli.Int(cmd, "port"), Bind: cmp.Or(cli.String(cmd, "bind"), "127.0.0.1")}
 	if !cmd.Flags().Changed("token") {
 		return config, handler, "", nil
 	}

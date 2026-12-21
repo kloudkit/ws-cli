@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kloudkit/ws-cli/cmd/clitest"
 	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
@@ -51,7 +52,7 @@ func TestServeTakenPort(t *testing.T) {
 }
 
 func TestServeMcpRefuses(t *testing.T) {
-	t.Setenv("WS__INTERNAL_ENV_REFERENCE", testutil.EnvFixture)
+	testutil.UseEnvFixture(t)
 
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	assert.NilError(t, err)
@@ -71,17 +72,10 @@ func TestServeMcpRefuses(t *testing.T) {
 		{[]string{"--stdio", "--port", port}, "[port stdio] were all set"},
 		{[]string{"--bind", "0.0.0.0"}, "unknown flag: --bind"},
 	} {
-		testutil.ResetCommandFlags(ServeCmd)
-
-		var out bytes.Buffer
-		ServeCmd.SetOut(&out)
-		ServeCmd.SetErr(&out)
-		ServeCmd.SetArgs(append([]string{"mcp"}, c.args...))
-
-		err := ServeCmd.Execute()
+		out, err := clitest.Run(ServeCmd, "", append([]string{"mcp"}, c.args...)...)
 		assert.ErrorContains(t, err, c.want, c.args)
-		assert.Assert(t, !strings.Contains(err.Error()+out.String(), "abc"), c.args)
-		assert.Assert(t, !strings.Contains(out.String(), "Press Ctrl+C"), c.args)
+		assert.Assert(t, !strings.Contains(err.Error()+out, "abc"), c.args)
+		assert.Assert(t, !strings.Contains(out, "Press Ctrl+C"), c.args)
 	}
 }
 

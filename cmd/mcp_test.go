@@ -28,9 +28,8 @@ import (
 )
 
 func (w *workspace) server(extraEnv ...string) *exec.Cmd {
-	command := exec.Command(os.Args[0], "-test.run=^TestHelperProcess$")
-	command.Dir = filepath.Join(w.dir, "home")
-	command.Env = append(append([]string{helperArgsEnv + "=serve\x1fmcp\x1f--stdio"}, w.env...), extraEnv...)
+	command := w.command("serve", "mcp", "--stdio")
+	command.Env = append(command.Env, extraEnv...)
 
 	return command
 }
@@ -411,16 +410,13 @@ func TestServeMcpOverStdio(t *testing.T) {
 type httpServer struct {
 	command *exec.Cmd
 	url     string
-	out     *bytes.Buffer
+	out     string
 }
 
 func (w *workspace) serve(t *testing.T, args ...string) *httpServer {
 	t.Helper()
 
-	command := exec.Command(os.Args[0], "-test.run=^TestHelperProcess$")
-	command.Dir = filepath.Join(w.dir, "home")
-	command.Env = append([]string{helperArgsEnv + "=" + strings.Join(append([]string{"serve", "mcp", "--port", "0"}, args...), "\x1f")}, w.env...)
-
+	command := w.command(append([]string{"serve", "mcp", "--port", "0"}, args...)...)
 	stdout, err := command.StdoutPipe()
 	assert.NilError(t, err)
 	assert.NilError(t, command.Start())
@@ -432,42 +428,40 @@ func (w *workspace) serve(t *testing.T, args ...string) *httpServer {
 		_ = command.Wait()
 	})
 
-	server := &httpServer{command: command, out: &bytes.Buffer{}}
-	lines := bufio.NewScanner(stdout)
-	for !strings.Contains(server.out.String(), "Press Ctrl+C") && lines.Scan() {
-		server.out.WriteString(lines.Text() + "\n")
+	var out strings.Builder
+	for lines := bufio.NewScanner(stdout); lines.Scan(); {
+		out.WriteString(lines.Text() + "\n")
+		if strings.Contains(lines.Text(), "Press Ctrl+C") {
+			break
+		}
 	}
 	go func() { _, _ = io.Copy(io.Discard, stdout) }()
 
-	match := regexp.MustCompile(`URL +(http://127\.0\.0\.1:\d+\S*)`).FindStringSubmatch(server.out.String())
-	assert.Assert(t, match != nil, server.out.String())
-	server.url = match[1]
+	match := regexp.MustCompile(`URL +(http://127\.0\.0\.1:\d+\S*)`).FindStringSubmatch(out.String())
+	assert.Assert(t, match != nil, out.String())
 
-	return server
+	return &httpServer{command: command, url: match[1], out: out.String()}
 }
 
 type bearer string
 
 func (b bearer) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = req.Clone(req.Context())
-	if b != "" {
-		req.Header.Set("Authorization", "Bearer "+string(b))
-	}
+	req.Header.Set("Authorization", "Bearer "+string(b))
 
 	return http.DefaultTransport.RoundTrip(req)
 }
 
-func (s *httpServer) connect(t *testing.T, token string) (*sdk.ClientSession, error) {
+func (s *httpServer) connect(t *testing.T, token string) *sdk.ClientSession {
 	t.Helper()
 
 	transport := &sdk.StreamableClientTransport{Endpoint: s.url, HTTPClient: &http.Client{Transport: bearer(token)}, MaxRetries: -1}
 
 	session, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil).Connect(t.Context(), transport, nil)
-	if err == nil {
-		t.Cleanup(func() { _ = session.Close() })
-	}
+	assert.NilError(t, err)
+	t.Cleanup(func() { _ = session.Close() })
 
-	return session, err
+	return session
 }
 
 func (s *httpServer) request(t *testing.T, method, body string, header map[string]string) *http.Response {
@@ -483,6 +477,7 @@ func (s *httpServer) request(t *testing.T, method, body string, header map[strin
 
 	resp, err := http.DefaultClient.Do(req)
 	assert.NilError(t, err)
+	t.Cleanup(func() { _ = resp.Body.Close() })
 
 	return resp
 }
@@ -490,12 +485,16 @@ func (s *httpServer) request(t *testing.T, method, body string, header map[strin
 func TestServeMcpOverHTTP(t *testing.T) {
 	ws := installWorkspace(t)
 
-	t.Run("LoopbackByDefault", func(t *testing.T) {
-		server := ws.serve(t)
+	secret := filepath.Join(ws.dir, "mcp-token")
+	assert.NilError(t, os.WriteFile(secret, []byte("s3cr3t\n"), 0o600))
 
+	server := ws.serve(t, "--token=file:"+secret)
+
+	t.Run("ListensOnLoopbackOnly", func(t *testing.T) {
 		for _, want := range []string{"MCP Server", "Transport  http", "URL        http://127.0.0.1:", "Tools      ", "(read-only)"} {
-			assert.Assert(t, strings.Contains(server.out.String(), want), "%q is not in %s", want, server.out.String())
+			assert.Assert(t, strings.Contains(server.out, want), "%q is not in %s", want, server.out)
 		}
+		assert.Assert(t, !strings.Contains(server.out, "s3cr3t"), server.out)
 
 		port := strings.TrimPrefix(server.url, "http://127.0.0.1:")
 		addrs, err := net.InterfaceAddrs()
@@ -506,51 +505,34 @@ func TestServeMcpOverHTTP(t *testing.T) {
 				assert.Assert(t, err != nil, "reachable on %s", ip.IP)
 			}
 		}
+	})
 
-		session, err := server.connect(t, "")
-		assert.NilError(t, err)
+	t.Run("RefusesWithoutTheToken", func(t *testing.T) {
+		resp := server.request(t, http.MethodPost, initializeFrame, nil)
+		assert.Equal(t, resp.StatusCode, http.StatusUnauthorized)
+		assert.Equal(t, resp.Header.Get("WWW-Authenticate"), "Bearer")
+	})
 
-		stdio := listTools(t, ws.connect(t, ""))
-		assert.DeepEqual(t, slices.Sorted(maps.Keys(listTools(t, session))), slices.Sorted(maps.Keys(stdio)))
-
-		text, failed := callTool(t, session, "show_env", map[string]any{"args": []string{"server.port"}})
-		assert.Assert(t, strings.Contains(text, "8080") && !failed, text)
-
+	t.Run("ForbidsAForeignOrigin", func(t *testing.T) {
 		resp := server.request(t, http.MethodPost, initializeFrame, map[string]string{"Origin": "https://evil.example"})
-		resp.Body.Close()
 		assert.Equal(t, resp.StatusCode, http.StatusForbidden)
 	})
 
-	t.Run("TokenFromAFile", func(t *testing.T) {
-		secret := filepath.Join(ws.dir, "mcp-token")
-		assert.NilError(t, os.WriteFile(secret, []byte("s3cr3t\n"), 0o600))
-
-		server := ws.serve(t, "--token=file:"+secret)
-		assert.Assert(t, !strings.Contains(server.out.String(), "s3cr3t"), server.out.String())
-
-		resp := server.request(t, http.MethodPost, initializeFrame, nil)
-		resp.Body.Close()
-		assert.Equal(t, resp.StatusCode, http.StatusUnauthorized)
-		assert.Equal(t, resp.Header.Get("WWW-Authenticate"), "Bearer")
-
-		session, err := server.connect(t, "s3cr3t")
-		assert.NilError(t, err)
-		assert.Assert(t, listTools(t, session)["show_env"] != nil)
+	t.Run("ServesTheToolsWithTheToken", func(t *testing.T) {
+		text, failed := callTool(t, server.connect(t, "s3cr3t"), "show_env", map[string]any{"args": []string{"server.port"}})
+		assert.Assert(t, strings.Contains(text, "8080") && !failed, text)
 	})
 
 	t.Run("StopsOnSIGTERMWithAnOpenStream", func(t *testing.T) {
-		server := ws.serve(t)
+		auth := map[string]string{"Authorization": "Bearer s3cr3t"}
 
-		initialized := server.request(t, http.MethodPost, initializeFrame, nil)
-		initialized.Body.Close()
+		initialized := server.request(t, http.MethodPost, initializeFrame, auth)
 		assert.Equal(t, initialized.StatusCode, http.StatusOK)
-		session := map[string]string{"Mcp-Session-Id": initialized.Header.Get("Mcp-Session-Id"), "MCP-Protocol-Version": "2025-11-25"}
+		session := map[string]string{"Authorization": auth["Authorization"], "Mcp-Session-Id": initialized.Header.Get("Mcp-Session-Id"), "MCP-Protocol-Version": "2025-11-25"}
 
-		notified := server.request(t, http.MethodPost, initializedFrame, session)
-		notified.Body.Close()
+		server.request(t, http.MethodPost, initializedFrame, session)
 
 		stream := server.request(t, http.MethodGet, "", session)
-		defer stream.Body.Close()
 		assert.Equal(t, stream.StatusCode, http.StatusOK)
 
 		start := time.Now()

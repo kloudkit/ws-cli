@@ -96,16 +96,20 @@ func installWorkspace(t *testing.T) *workspace {
 func (w *workspace) run(t *testing.T, extraEnv []string, args ...string) string {
 	t.Helper()
 
-	env := append([]string{helperArgsEnv + "=" + strings.Join(args, "\x1f")}, w.env...)
-	env = append(env, extraEnv...)
-
-	command := exec.Command(os.Args[0], "-test.run=^TestHelperProcess$")
-	command.Dir = filepath.Join(w.dir, "home")
-	command.Env = env
+	command := w.command(args...)
+	command.Env = append(command.Env, extraEnv...)
 
 	out, _ := command.CombinedOutput()
 
 	return string(out)
+}
+
+func (w *workspace) command(args ...string) *exec.Cmd {
+	command := exec.Command(os.Args[0], "-test.run=^TestHelperProcess$")
+	command.Dir = filepath.Join(w.dir, "home")
+	command.Env = append([]string{helperArgsEnv + "=" + strings.Join(args, "\x1f")}, w.env...)
+
+	return command
 }
 
 var pipedCommands = [][]string{

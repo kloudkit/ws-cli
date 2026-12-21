@@ -37,13 +37,20 @@ func (r *recorder) spawned() [][]string {
 	return slices.Clone(r.calls)
 }
 
-func connect(t *testing.T, settings Settings, runner Runner) *sdk.ClientSession {
+func buildTools(t *testing.T, settings Settings) []Tool {
 	t.Helper()
 	useReference(t, false)
 
 	tools, _, err := BuildTools(syntheticTree(), settings)
 	assert.NilError(t, err)
 
+	return tools
+}
+
+func connect(t *testing.T, settings Settings, runner Runner) *sdk.ClientSession {
+	t.Helper()
+
+	tools := buildTools(t, settings)
 	serverSide, clientSide := sdk.NewInMemoryTransports()
 
 	serverSession, err := NewServer("1.2.3", tools, runner, io.Discard).Connect(t.Context(), serverSide, nil)
@@ -103,12 +110,8 @@ func TestServerInMemory(t *testing.T) {
 
 func serveHTTP(t *testing.T, token string) *httptest.Server {
 	t.Helper()
-	useReference(t, false)
 
-	tools, _, err := BuildTools(syntheticTree(), Settings{})
-	assert.NilError(t, err)
-
-	site := httptest.NewServer(http.NewCrossOriginProtection().Handler(server.Gate(Handler(t.Context(), "1.2.3", tools, io.Discard), token)))
+	site := httptest.NewServer(http.NewCrossOriginProtection().Handler(server.Gate(Handler(t.Context(), "1.2.3", buildTools(t, Settings{}), io.Discard), token)))
 	t.Cleanup(site.Close)
 
 	return site
@@ -156,26 +159,22 @@ func TestServerOverHTTP(t *testing.T) {
 	open, gated := serveHTTP(t, ""), serveHTTP(t, token)
 	want := listed(t, connect(t, Settings{}, (&recorder{}).run))
 
-	t.Run("ListsWhatStdioLists", func(t *testing.T) {
-		for _, site := range []*httptest.Server{open, gated} {
-			session, err := connectHTTP(t, site.URL, token, "2025-11-25")
-			assert.NilError(t, err)
+	for _, protocol := range []string{"2025-11-25", "2026-07-28"} {
+		t.Run("ListsWhatStdioListsFrom"+protocol, func(t *testing.T) {
+			for _, site := range []*httptest.Server{open, gated} {
+				session, err := connectHTTP(t, site.URL, token, protocol)
+				assert.NilError(t, err)
 
-			assert.Equal(t, session.InitializeResult().ProtocolVersion, "2025-11-25")
-			assert.DeepEqual(t, listed(t, session), want)
-		}
-	})
+				assert.Equal(t, session.InitializeResult().ProtocolVersion, "2025-11-25")
+				assert.DeepEqual(t, listed(t, session), want)
+			}
+		})
+	}
 
-	t.Run("FallsBackFrom20260728", func(t *testing.T) {
+	t.Run("Answers20260728WithTheLegacyVersions", func(t *testing.T) {
 		status, body := post(t, open.URL, `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}`, map[string]string{"MCP-Protocol-Version": "2026-07-28"})
 		assert.Equal(t, status, http.StatusBadRequest)
 		assert.Assert(t, strings.Contains(body, `"code":-32022`) && strings.Contains(body, `"2025-11-25"`), body)
-
-		session, err := connectHTTP(t, open.URL, "", "2026-07-28")
-		assert.NilError(t, err)
-
-		assert.Equal(t, session.InitializeResult().ProtocolVersion, "2025-11-25")
-		assert.DeepEqual(t, listed(t, session), want)
 	})
 
 	t.Run("RefusesWithoutTheToken", func(t *testing.T) {
