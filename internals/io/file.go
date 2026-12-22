@@ -34,21 +34,16 @@ func ParseFileMode(modeStr string) (fs.FileMode, error) {
 		return DefaultFileMode, nil
 	}
 
-	var mode uint64
-	var err error
+	digits, octal := strings.CutPrefix(strings.ToLower(modeStr), "0o")
+	mode, err := strconv.ParseUint(digits, 8, 32)
 
-	if strings.HasPrefix(modeStr, "0o") || strings.HasPrefix(modeStr, "0O") {
-		mode, err = strconv.ParseUint(modeStr[2:], 8, 32)
-	} else {
-		mode, err = strconv.ParseUint(modeStr, 10, 32)
-	}
-
-	if err != nil {
-		return 0, fmt.Errorf("invalid file mode [%s]: %w", modeStr, err)
-	}
-
-	if mode > 0o777 {
+	switch {
+	case err != nil:
+		return 0, fmt.Errorf("invalid file mode [%s]: write it in octal, such as 0o600", modeStr)
+	case mode > 0o777:
 		return 0, fmt.Errorf("invalid file mode [%s]: exceeds 0o777", modeStr)
+	case !octal:
+		return 0, fmt.Errorf("invalid file mode [%s]: write it as 0o%03o", modeStr, mode)
 	}
 
 	return fs.FileMode(mode), nil

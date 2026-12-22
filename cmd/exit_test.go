@@ -47,7 +47,7 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 		"Typo in help":          {args: []string{"help", "infoo"}, has: []string{`nknown command "infoo" for "ws-cli"`, "info"}, code: 2},
 		"Typo in a help topic":  {args: []string{"help", "log", "infoo"}, has: []string{`nknown command "infoo" for "ws-cli log"`}, code: 2},
 		"Wrong port":            {args: []string{"port", "share", "abc"}, has: []string{`nvalid port "abc"`}, code: 2},
-		"Wrong mode":            {args: []string{"secrets", "new-key", "--output", "/nonexistent/key", "--mode", "999x"}, has: []string{"nvalid file mode [999x]"}, code: 2},
+		"Wrong mode":            {args: []string{"secrets", "new-key", "--output", "/nonexistent/key", "--mode", "400"}, has: []string{"nvalid file mode [400]: write it as 0o400"}, code: 2},
 		"Wrong token":           {args: []string{"serve", "metrics", "--token=file:"}, has: []string{"--token=file: requires a path"}, code: 2},
 		"Wrong log":             {args: []string{"info", "path", "log", "nope"}, has: []string{`nknown log "nope"`}, code: 2},
 		"Flag starts the error": {args: []string{"secrets", "new-key", "--length", "0"}, has: []string{"--length must be positive"}, code: 2},
