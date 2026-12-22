@@ -21,6 +21,7 @@ import (
 
 var (
 	quotedCall  = regexp.MustCompile("[`\"'](ws-cli [^`\"']+)")
+	bareCall    = regexp.MustCompile(`ws-cli [a-z-]+ [a-z-]+`)
 	settingName = regexp.MustCompile(`\bWS_[A-Z][A-Z0-9_]*[A-Z0-9]\b`)
 )
 
@@ -158,6 +159,16 @@ func TestEveryCommandNamedInTextExists(t *testing.T) {
 		}
 	})
 
+	eachCommand(func(c *cobra.Command) {
+		c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+			for _, call := range bareCall.FindAllString(f.Usage, -1) {
+				found, _, err := cmd.RootCmd().Find(strings.Fields(call)[1:])
+				assert.NilError(t, err, "--%s of %q", f.Name, c.CommandPath())
+				assert.Assert(t, !found.HasSubCommands(), "--%s of %q names %q, which is no command", f.Name, c.CommandPath(), call)
+			}
+		})
+	})
+
 	for path, literals := range sourceLiterals(t) {
 		for _, text := range literals {
 			for _, match := range quotedCall.FindAllStringSubmatch(text, -1) {
@@ -192,7 +203,7 @@ func TestEverySettingNamedInHelpIsDeclared(t *testing.T) {
 func TestSilentExitWritesNothingToATerminal(t *testing.T) {
 	ws := installWorkspace(t)
 
-	terminal := testutil.StartInTerminal(t, ws.command("show", "env", "editor.file_downloads_disable", "--as", "bool"))
+	terminal := testutil.StartInTerminal(t, ws.command("config", "get", "editor.file_downloads_disable", "--as", "bool"))
 	code, took := terminal.Wait()
 
 	assert.Equal(t, code, 1)

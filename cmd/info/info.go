@@ -3,15 +3,12 @@ package info
 import (
 	"fmt"
 	"io"
-	"maps"
 	"runtime/debug"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/internals/config"
-	"github.com/kloudkit/ws-cli/internals/env"
 	"github.com/kloudkit/ws-cli/internals/metrics"
 	"github.com/kloudkit/ws-cli/internals/styles"
 )
@@ -52,34 +49,6 @@ var versionCmd = cli.Command{
 		rows := slices.DeleteFunc([][]string{{"workspace", found.Workspace}, {"ws-cli", found.CLI}, {"VSCode", found.VSCode}}, func(row []string) bool { return row[1] == "" })
 
 		return cli.Result{Data: found, Text: styles.NewTable().Title("Versions").Rows(rows...).Print, Warnings: warnings}, nil
-	},
-}
-
-var envCmd = cli.Command{
-	Use:   "env",
-	Since: "0.2.0",
-	Short: "Display effective workspace environment variables",
-	Long:  "Print every WS_* variable in effect, sorted: the resolved environment the workspace booted with.",
-	Result: func(*cli.Context) (cli.Result, error) {
-		all := env.GetAll()
-
-		reference, err := config.LoadEnvReference()
-		if err != nil {
-			return cli.Result{}, err
-		}
-
-		var rows [][]string
-		for _, key := range slices.Sorted(maps.Keys(all)) {
-			if strings.HasPrefix(key, "WS_") {
-				rows = append(rows, []string{key, reference.Display(key, all[key])})
-			}
-		}
-
-		if len(rows) == 0 {
-			return cli.Empty(rows, "No WS_* variables set"), nil
-		}
-
-		return cli.Result{Data: rows, Text: styles.NewTable().Title("Workspace Variables", len(rows)).Rows(rows...).Print}, nil
 	},
 }
 
@@ -202,13 +171,15 @@ func status(running time.Duration) string {
 }
 
 var Group = cli.Group{
-	Use:   "info",
-	Since: "0.2.0",
-	Short: "Display workspace information",
-	Long:  "Report facts about the running workspace: version, effective environment, installed extensions, live resource metrics, and uptime.",
+	Use:        "info",
+	Since:      "0.2.0",
+	Short:      "Display workspace information",
+	Long:       "Report facts about the running workspace: versions, addresses, paths, installed extensions, live resource usage and uptime.",
+	SuggestFor: []string{"show"},
 	Examples: cli.Examples{
 		{Note: "Show the installed versions", Line: "ws-cli info version"},
 		{Note: "Watch live resource usage", Line: "ws-cli info metrics"},
+		{Note: "Reach a local port from the node of the workspace", Line: `ws_node_ip=$(ws-cli info ip node --raw); ssh -N -R "3001:${ws_node_ip}:3001" "${ws_node_ip}"`},
 	},
-	Commands: []cli.Node{envCmd, extensionsCmd, metricsCmd, uptimeCmd, versionCmd},
+	Commands: []cli.Node{extensionsCmd, ipGroup, metricsCmd, pathGroup, uptimeCmd, versionCmd},
 }

@@ -21,10 +21,10 @@ func run(t *testing.T, stdin string, args ...string) string {
 }
 
 func TestGenerate(t *testing.T) {
-	assert.Equal(t, len(strings.TrimSpace(run(t, "", "generate", "master", "--length", "16", "--raw"))), 24)
+	assert.Equal(t, len(strings.TrimSpace(run(t, "", "new-key", "--length", "16", "--raw"))), 24)
 
 	keyFile := filepath.Join(t.TempDir(), "master.key")
-	output := run(t, "", "generate", "master", "--output", keyFile)
+	output := run(t, "", "new-key", "--output", keyFile)
 	assert.Assert(t, strings.Contains(output, "✓ Master key written"), output)
 	assert.Equal(t, strings.Count(output, keyFile), 1)
 	assert.Equal(t, strings.Count(output, "✓"), 1)
@@ -33,7 +33,7 @@ func TestGenerate(t *testing.T) {
 	assert.NilError(t, err)
 	assert.Equal(t, len(content), 45)
 
-	hash := strings.TrimSpace(run(t, "testpassword123", "generate", "login", "--raw"))
+	hash := strings.TrimSpace(run(t, "testpassword123", "hash-password", "--raw"))
 	assert.Assert(t, strings.HasPrefix(hash, "$argon2id$v=19$m=65536,t=3,p=4$"), hash)
 }
 
@@ -56,8 +56,8 @@ func TestEncryptDecrypt(t *testing.T) {
 }
 
 func TestStyledOutputs(t *testing.T) {
-	assert.Assert(t, strings.Contains(run(t, "", "generate", "master"), "Store this key securely"))
-	assert.Assert(t, strings.Contains(run(t, "pw", "generate", "login"), "WS_AUTH_PASSWORD"))
+	assert.Assert(t, strings.Contains(run(t, "", "new-key"), "Store this key securely"))
+	assert.Assert(t, strings.Contains(run(t, "pw", "hash-password"), "WS_AUTH_PASSWORD"))
 
 	root := t.TempDir()
 	t.Setenv("WS__INTERNAL_SECRETS_ROOT", root)
@@ -69,10 +69,10 @@ func TestStyledOutputs(t *testing.T) {
 
 func TestErrors(t *testing.T) {
 	cases := map[string][]string{
-		"invalid key length":   {"generate", "master", "--length", "0"},
+		"invalid key length":   {"new-key", "--length", "0"},
 		"master key not found": {"encrypt", "x"},
 		"invalid encrypted":    {"decrypt", "nodollar", "--master", "MTIzNDU2Nzg5MDEyMzQ1Ng=="},
-		"empty password":       {"generate", "login"},
+		"empty password":       {"hash-password"},
 	}
 
 	for want, args := range cases {

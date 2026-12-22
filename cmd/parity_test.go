@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 	"testing"
 
 	"gotest.tools/v3/assert"
@@ -22,8 +21,8 @@ type outcome struct {
 }
 
 type parityForm struct {
-	name string
-	old  []string
+	name    string
+	command []string
 }
 
 type parityState struct {
@@ -32,22 +31,22 @@ type parityState struct {
 }
 
 var parityForms = []parityForm{
-	{"show", nil},
-	{"value", []string{"--value"}},
-	{"value-or-skip", []string{"--value", "--or-skip"}},
-	{"gate", []string{"--value", "--check"}},
-	{"gate-or-skip", []string{"--value", "--check", "--or-skip"}},
-	{"gate-deprecated-or-skip", []string{"--value", "--check", "--deprecated", "WS_PORT", "--or-skip"}},
-	{"bool", []string{"--as", "bool"}},
-	{"bool-or-skip", []string{"--as", "bool", "--or-skip"}},
-	{"int", []string{"--as", "int"}},
-	{"int-or-skip", []string{"--as", "int", "--or-skip"}},
-	{"list", []string{"--as", "list"}},
-	{"list-or-skip", []string{"--as", "list", "--or-skip"}},
-	{"list-validate", []string{"--as", "list", "--validate", "[a-z0-9]+"}},
-	{"list-delimiter", []string{"--as", "list", "--delimiter", ";"}},
-	{"check", []string{"--check"}},
-	{"check-deprecated", []string{"--check", "--deprecated", "WS_PORT"}},
+	{"show", []string{"show"}},
+	{"value", []string{"get"}},
+	{"value-or-skip", []string{"get", "--or-skip"}},
+	{"gate", []string{"get", "--if-set"}},
+	{"gate-or-skip", []string{"get", "--if-set", "--or-skip"}},
+	{"gate-deprecated-or-skip", []string{"get", "--if-set", "--deprecated", "WS_PORT", "--or-skip"}},
+	{"bool", []string{"get", "--as", "bool"}},
+	{"bool-or-skip", []string{"get", "--as", "bool", "--or-skip"}},
+	{"int", []string{"get", "--as", "int"}},
+	{"int-or-skip", []string{"get", "--as", "int", "--or-skip"}},
+	{"list", []string{"get", "--as", "list"}},
+	{"list-or-skip", []string{"get", "--as", "list", "--or-skip"}},
+	{"list-validate", []string{"get", "--as", "list", "--validate", "[a-z0-9]+"}},
+	{"list-delimiter", []string{"get", "--as", "list", "--delimiter", ";"}},
+	{"check", []string{"check"}},
+	{"check-deprecated", []string{"check", "--deprecated", "WS_PORT"}},
 }
 
 func parityStates(dir string) []parityState {
@@ -99,53 +98,39 @@ func TestSettingReadsMatchTheRecordedBehavior(t *testing.T) {
 	assert.NilError(t, os.MkdirAll(filepath.Join(ws.dir, "mounts", "auth"), 0o700))
 	assert.NilError(t, os.WriteFile(filepath.Join(ws.dir, "mounts", "auth", "token"), []byte("from-mount\n"), 0o600))
 
-	table := filepath.Join("testdata", "parity.json")
-	recording := os.Getenv("UPDATE_PARITY") != ""
-	recorded := map[string]outcome{}
+	raw, err := os.ReadFile(filepath.Join("testdata", "parity.json"))
+	assert.NilError(t, err)
 
-	if !recording {
-		raw, err := os.ReadFile(table)
-		assert.NilError(t, err)
-		assert.NilError(t, json.Unmarshal(raw, &recorded))
-	}
+	var recorded map[string]outcome
+	assert.NilError(t, json.Unmarshal(raw, &recorded))
+	assert.Equal(t, len(recorded), len(parityStates(ws.dir))*len(parityForms))
 
-	var mu sync.Mutex
+	for _, state := range parityStates(ws.dir) {
+		for _, form := range parityForms {
+			name := state.name + "/" + form.name
 
-	t.Run("cases", func(t *testing.T) {
-		for _, state := range parityStates(ws.dir) {
-			for _, form := range parityForms {
-				name := state.name + "/" + form.name
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
 
-				t.Run(name, func(t *testing.T) {
-					t.Parallel()
+				command := ws.command(append(append([]string{"config"}, form.command...), state.key)...)
+				command.Env = append(append(command.Env, "WS__INTERNAL_SECRETS_ROOT="+filepath.Join(ws.dir, "mounts")), state.env...)
 
-					command := ws.command(append([]string{"show", "env", state.key}, form.old...)...)
-					command.Env = append(append(command.Env, "WS__INTERNAL_SECRETS_ROOT="+filepath.Join(ws.dir, "mounts")), state.env...)
-					got := capture(t, command)
-					got.Stdout = strings.ReplaceAll(got.Stdout, ws.dir, "<tmp>")
-					got.Stderr = strings.ReplaceAll(logStamp.ReplaceAllString(got.Stderr, "<time>"), ws.dir, "<tmp>")
+				got := capture(t, command)
+				got.Stdout = strings.ReplaceAll(got.Stdout, ws.dir, "<tmp>")
+				got.Stderr = strings.ReplaceAll(logStamp.ReplaceAllString(got.Stderr, "<time>"), ws.dir, "<tmp>")
 
-					mu.Lock()
-					defer mu.Unlock()
-
-					if recording {
-						recorded[name] = got
-						return
-					}
-
-					want, ok := recorded[name]
-					assert.Assert(t, ok, "not recorded")
-					assert.DeepEqual(t, got, want)
-				})
-			}
+				assert.DeepEqual(t, unwrapped(got), unwrapped(recorded[name]))
+			})
 		}
-	})
-
-	if recording {
-		raw, err := json.MarshalIndent(recorded, "", "  ")
-		assert.NilError(t, err)
-		assert.NilError(t, os.WriteFile(table, append(raw, '\n'), 0o644))
 	}
+}
+
+func unwrapped(o outcome) outcome {
+	if strings.Contains(o.Stderr, "ERROR") {
+		o.Stderr = strings.Join(strings.Fields(o.Stderr), " ")
+	}
+
+	return o
 }
 
 func capture(t *testing.T, command *exec.Cmd) outcome {

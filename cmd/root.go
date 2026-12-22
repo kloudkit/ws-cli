@@ -7,6 +7,7 @@ import (
 	"charm.land/fang/v2"
 	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/cmd/clip"
+	configcmd "github.com/kloudkit/ws-cli/cmd/config"
 	"github.com/kloudkit/ws-cli/cmd/editor"
 	"github.com/kloudkit/ws-cli/cmd/feature"
 	"github.com/kloudkit/ws-cli/cmd/info"
@@ -16,7 +17,6 @@ import (
 	"github.com/kloudkit/ws-cli/cmd/secrets"
 	"github.com/kloudkit/ws-cli/cmd/seed"
 	"github.com/kloudkit/ws-cli/cmd/serve"
-	"github.com/kloudkit/ws-cli/cmd/show"
 	"github.com/kloudkit/ws-cli/cmd/template"
 	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/styles"
@@ -35,11 +35,11 @@ var group = cli.Group{
 	},
 	Commands: []cli.Node{
 		clip.Group,
+		configcmd.Group,
 		editor.Group,
 		feature.Group,
 		port.Group,
 		serve.Group,
-		show.Group,
 		template.Group,
 		info.Group,
 		log.Group,

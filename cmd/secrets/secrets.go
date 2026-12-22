@@ -105,13 +105,14 @@ var decryptCmd = cli.Command{
 	},
 }
 
-var masterCmd = cli.Command{
-	Use:   "master",
-	Since: "0.2.0",
-	Short: "Generate a cryptographically secure master key",
-	Long:  "Generate a random master key, printed base64-encoded, for encrypt, decrypt, and the seed engine. --length sets the byte size (default 32).",
-	Flags: slices.Concat(cli.Flags{cli.Int("length", 32, "Key length in bytes")}, outputFlags),
-	Raw:   true,
+var newKeyCmd = cli.Command{
+	Use:        "new-key",
+	Since:      "0.8.0",
+	SuggestFor: []string{"generate"},
+	Short:      "Generate a cryptographically secure master key",
+	Long:       "Generate a random master key, printed base64-encoded, for encrypt, decrypt, and the seed engine. --length sets the byte size (default 32).",
+	Flags:      slices.Concat(cli.Flags{cli.Int("length", 32, "Key length in bytes")}, outputFlags),
+	Raw:        true,
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		length := ctx.Int("length")
 		if length <= 0 {
@@ -126,13 +127,14 @@ var masterCmd = cli.Command{
 	},
 }
 
-var loginCmd = cli.Command{
-	Use:   "login",
-	Since: "0.2.0",
-	Short: "Generate a workspace password hash for authentication",
-	Long:  "Prompt for a password and print its hash for the workspace server login (WS_AUTH_PASSWORD). Store the hash, never the password.",
-	Flags: outputFlags,
-	Raw:   true,
+var hashPasswordCmd = cli.Command{
+	Use:        "hash-password",
+	Since:      "0.8.0",
+	SuggestFor: []string{"generate"},
+	Short:      "Generate a workspace password hash for authentication",
+	Long:       "Prompt for a password and print its hash for the workspace server login (WS_AUTH_PASSWORD). Store the hash, never the password.",
+	Flags:      outputFlags,
+	Raw:        true,
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		password, err := internalIO.ReadPasswordFromReader(ctx.In())
 		if err != nil {
@@ -173,18 +175,8 @@ var Group = cli.Group{
 	Short: "Manage encryption and decryption of secrets",
 	Long:  "Encrypt and decrypt values under a master key, and generate the keys themselves. Encrypted values are what the seed engine's secrets: map stores and decrypts at boot.",
 	Examples: cli.Examples{
-		{Note: "Generate a master key", Line: "ws-cli secrets generate master"},
+		{Note: "Generate a master key", Line: "ws-cli secrets new-key"},
 		{Note: "Encrypt a value under it", Line: `ws-cli secrets encrypt "s3cr3t" --master ~/.ws/master.key`},
 	},
-	Commands: []cli.Node{
-		encryptCmd, decryptCmd,
-		cli.Group{
-			Use:      "generate",
-			Since:    "0.2.0",
-			Short:    "Generate master keys or login password hashes",
-			Long:     "Generate the credentials the workspace needs: a master key for secrets, or a login password hash for the server.",
-			Commands: []cli.Node{masterCmd, loginCmd},
-		},
-		materializeCmd,
-	},
+	Commands: []cli.Node{encryptCmd, decryptCmd, newKeyCmd, hashPasswordCmd, materializeCmd},
 }

@@ -35,6 +35,8 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 		"Typo in a group":       {args: []string{"log", "infoo", "x"}, has: []string{`nknown command "infoo" for "ws-cli log"`, "info"}, code: 2},
 		"Typo before a flag":    {args: []string{"log", "infoo", "--stamp"}, has: []string{`nknown command "infoo" for "ws-cli log"`}, code: 2},
 		"Typo at the root":      {args: []string{"prot", "list"}, has: []string{`nknown command "prot" for "ws-cli"`, "port"}, code: 2},
+		"Old name":              {args: []string{"show", "env", "server.port"}, has: []string{`nknown command "show" for "ws-cli"`, "config", "info"}, code: 2},
+		"Old flag":              {args: []string{"config", "get", "server.port", "--check", "--as", "bool"}, has: []string{"nknown flag: --check"}, code: 2},
 		"Unknown flag":          {args: []string{"info", "version", "--bogus"}, has: []string{"nknown flag: --bogus"}, code: 2},
 		"Missing argument":      {args: []string{"port", "share"}, has: []string{"ccepts 1 arg(s), received 0"}, code: 2},
 		"Outside a workspace":   {args: []string{"info", "version"}, env: []string{"CLI_TEST_HELPER_MANIFEST=/nonexistent"}, has: []string{"requires a running Kloud Workspace"}, code: 2},
@@ -84,14 +86,4 @@ func TestSettingsAreReadOnce(t *testing.T) {
 	out, err := command.CombinedOutput()
 	assert.NilError(t, err, "a second read of the settings blocks on the pipe: %s", out)
 	assert.Equal(t, string(out), "info  x\n")
-}
-
-func TestInfoEnvPrintsNoSecret(t *testing.T) {
-	ws := installWorkspace(t)
-
-	got := ws.capture(t, []string{"WS_AUTH_PASSWORD=canary", "WS_AUTH_PASSWORD_HASHED=canary", "WS_MADE_UP=canary", "WS_APT_ADDITIONAL_REPOS=https://u:canary@h/r"}, "info", "env")
-
-	assert.Equal(t, got.Code, 0, got.Stderr)
-	assert.Assert(t, !strings.Contains(got.Stdout, "canary"), got.Stdout)
-	assert.Assert(t, strings.Contains(got.Stdout, "https://***@h/r") && strings.Contains(got.Stdout, "WS_MADE_UP"), got.Stdout)
 }

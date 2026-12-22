@@ -152,7 +152,7 @@ func TestMcpToolsNeverLeakSecrets(t *testing.T) {
 
 	for key := range canaries {
 		t.Run(key, func(t *testing.T) {
-			text, failed := callTool(t, session, "show_env", map[string]any{"args": []string{key}})
+			text, failed := callTool(t, session, "config_show", map[string]any{"args": []string{key}})
 
 			assertClean(t, text)
 			assert.Assert(t, !failed, text)
@@ -164,7 +164,7 @@ func TestMcpToolsNeverLeakSecrets(t *testing.T) {
 	t.Run("UnreadableSecretFile", func(t *testing.T) {
 		broken := ws.connect(t, "", "WS_AUTH_TOKEN=file:"+filepath.Join(ws.dir, "missing"), "WS_AUTH_PASSWORD="+canaries["auth.password"])
 
-		text, failed := callTool(t, broken, "show_env", map[string]any{"args": []string{"auth.token"}})
+		text, failed := callTool(t, broken, "config_show", map[string]any{"args": []string{"auth.token"}})
 
 		assertClean(t, text)
 		assert.Assert(t, failed, text)
@@ -177,7 +177,7 @@ func TestMcpToolsNeverLeakSecrets(t *testing.T) {
 			{"args": []string{"--value", "auth.password"}},
 			{"args": []string{"auth.password", "--value"}},
 		} {
-			text, failed := callTool(t, session, "show_env", arguments)
+			text, failed := callTool(t, session, "config_show", arguments)
 
 			assertClean(t, text)
 			assert.Assert(t, failed, text)
@@ -261,10 +261,10 @@ func TestServeMcpOverStdio(t *testing.T) {
 	ws := installWorkspace(t)
 
 	t.Run("EveryStdoutLineIsAFrame", func(t *testing.T) {
-		server := ws.start(t, "WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS=show template")
+		server := ws.start(t, "WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS=config template")
 
 		server.send(t, initializeFrame, initializedFrame, listFrame,
-			`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"show_env","arguments":{"args":["server.port"]}}}`,
+			`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"config_show","arguments":{"args":["server.port"]}}}`,
 			`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"template_show","arguments":{"args":["nope"]}}}`,
 		)
 		server.read(t, 4)
@@ -287,7 +287,7 @@ func TestServeMcpOverStdio(t *testing.T) {
 		assert.Equal(t, initialized.ServerInfo.Version, cmd.RootCmd().Version)
 		assert.Assert(t, initialized.ServerInfo.Version != "")
 
-		assert.Assert(t, strings.Contains(string(frames[2].Result), `"name":"show_env"`), string(frames[2].Result))
+		assert.Assert(t, strings.Contains(string(frames[2].Result), `"name":"config_show"`), string(frames[2].Result))
 
 		value := string(frames[3].Result)
 		assert.Assert(t, strings.Contains(value, "8080") && !strings.Contains(value, "isError"), value)
@@ -295,7 +295,7 @@ func TestServeMcpOverStdio(t *testing.T) {
 		missing := string(frames[4].Result)
 		assert.Assert(t, strings.Contains(missing, `"isError":true`) && strings.Contains(missing, "Template 'nope' not found"), missing)
 
-		for _, want := range []string{"MCP Server", "Transport  stdio", fmt.Sprintf("Tools      %d (read and write)", strings.Count(string(frames[2].Result), `"inputSchema"`)), "Filter     show, template", "Press Ctrl+C to stop", "info  show_env ok ", "info  template_show failed "} {
+		for _, want := range []string{"MCP Server", "Transport  stdio", fmt.Sprintf("Tools      %d (read and write)", strings.Count(string(frames[2].Result), `"inputSchema"`)), "Filter     config, template", "Press Ctrl+C to stop", "info  config_show ok ", "info  template_show failed "} {
 			assert.Assert(t, strings.Contains(server.stderr.String(), want), "%q is not in %s", want, server.stderr.String())
 		}
 	})
@@ -303,7 +303,7 @@ func TestServeMcpOverStdio(t *testing.T) {
 	t.Run("SettingsShapeTheList", func(t *testing.T) {
 		session := ws.connect(t, "", "WS_AI_MCP_ALLOW_WRITE=true", "WS_AI_MCP_TOOLS= info  editor_open ")
 
-		assert.DeepEqual(t, slices.Sorted(maps.Keys(listTools(t, session))), []string{"editor_open", "info_extensions", "info_metrics", "info_uptime", "info_version"})
+		assert.DeepEqual(t, slices.Sorted(maps.Keys(listTools(t, session))), []string{"editor_open", "info_extensions", "info_ip_internal", "info_ip_node", "info_metrics", "info_path_home", "info_path_log", "info_path_vscode_settings", "info_uptime", "info_version"})
 	})
 
 	t.Run("WarnsOnStderrOnly", func(t *testing.T) {
@@ -376,14 +376,14 @@ func TestServeMcpOverStdio(t *testing.T) {
 		}()
 
 		server := ws.start(t, "WS_FEATURES_STORES=oci://"+store.Addr().String()+"/kloudkit")
-		server.send(t, initializeFrame, initializedFrame, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"feature_store","arguments":{}}}`)
+		server.send(t, initializeFrame, initializedFrame, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"feature_stores","arguments":{}}}`)
 		server.read(t, 1)
 
 		select {
 		case conn := <-reached:
 			defer conn.Close()
 		case <-time.After(30 * time.Second):
-			t.Fatal("the feature_store call never reached the store")
+			t.Fatal("the feature_stores call never reached the store")
 		}
 
 		start := time.Now()
@@ -397,9 +397,9 @@ func TestServeMcpOverStdio(t *testing.T) {
 			session := ws.connect(t, protocol)
 
 			assert.Equal(t, session.InitializeResult().ProtocolVersion, protocol)
-			assert.Assert(t, listTools(t, session)["show_path_home"] != nil)
+			assert.Assert(t, listTools(t, session)["info_path_home"] != nil)
 
-			text, failed := callTool(t, session, "show_path_home", map[string]any{})
+			text, failed := callTool(t, session, "info_path_home", map[string]any{})
 			assert.Assert(t, strings.Contains(text, "/workspace"), text)
 			assert.Assert(t, !failed)
 		})
@@ -518,7 +518,7 @@ func TestServeMcpOverHTTP(t *testing.T) {
 	})
 
 	t.Run("ServesTheToolsWithTheToken", func(t *testing.T) {
-		text, failed := callTool(t, server.connect(t, "s3cr3t"), "show_env", map[string]any{"args": []string{"server.port"}})
+		text, failed := callTool(t, server.connect(t, "s3cr3t"), "config_show", map[string]any{"args": []string{"server.port"}})
 		assert.Assert(t, strings.Contains(text, "8080") && !failed, text)
 	})
 

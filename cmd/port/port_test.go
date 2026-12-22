@@ -144,13 +144,13 @@ func TestRenderListSaysWhenSharingIsOffOrTheTabIsUnknown(t *testing.T) {
 	assert.Assert(t, strings.Contains(text, "unknown"), text)
 }
 
-func TestClearReportsTheClosedPorts(t *testing.T) {
+func TestPruneReportsTheClosedPorts(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 
 	for body, want := range map[string]string{`{"closed":[3000,8000]}`: "3000, 8000", `{"closed":[]}`: "No unused ports"} {
 		testutil.StartIPC(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, body) }))
 
-		out, err := clitest.Run(Group, "", "clear")
+		out, err := clitest.Run(Group, "", "prune")
 
 		assert.NilError(t, err)
 		assert.Assert(t, strings.Contains(out, want), out)

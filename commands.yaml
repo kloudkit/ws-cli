@@ -28,6 +28,73 @@ commands:
           synopsis: Paste clipboard content
           description: Read the browser clipboard and write it to stdout, so you can redirect it to a file or pipe it onward. Pairs with the pbcopy/xclip/xsel shims for terminal clipboard access.
           usage: ws-cli clip paste
+    - name: ws-cli config
+      since: 0.8.0
+      synopsis: Read the settings of the workspace
+      description: Look up the settings of the workspace by their dotted key, such as `server.port` for `WS_SERVER_PORT`. Use `show` and `list` to read them yourself, and `get` and `check` in scripts.
+      example: |-
+        # List every setting with its value
+        ws-cli config list
+
+        # Show one setting with its source and description
+        ws-cli config show server.port
+
+        # Read a value in a script
+        port=$(ws-cli config get server.port)
+      commands:
+        - name: ws-cli config check
+          since: 0.8.0
+          synopsis: Check whether a setting is set
+          description: Exit 0 when the variable of a setting is set and 1 when it is not. Use it to guard a step in a script. With `--deprecated`, exit 1 with a warning when only the old variable is set, and 2 when both are.
+          usage: ws-cli config check <key> [flags]
+          example: |-
+            # Run a step only when a port is set
+            ws-cli config check server.port && echo "set"
+          options:
+            - name: deprecated
+              usage: Deprecated WS_* variable that also counts as set
+        - name: ws-cli config get
+          since: 0.8.0
+          synopsis: Print the value of a setting for scripts
+          description: 'Print the value of a setting without styling, including the value of a secret. Use `--as` to check its type: a bool prints nothing and exits 0 for true and 1 for false, and a list prints one item per line. An unknown key or an invalid value never exits 0.'
+          usage: ws-cli config get <key> [flags]
+          example: |-
+            # Read the port
+            ws-cli config get server.port
+
+            # Read a value only when someone set it
+            ws-cli config get server.port --if-set --or-skip
+
+            # Branch on a boolean
+            if ws-cli config get auth.sudo_disable --as bool; then echo "no sudo"; fi
+          options:
+            - name: as
+              usage: 'Read the value as a type: bool, int or list'
+            - name: delimiter
+              usage: 'Delimiter between list items (default: the one the setting declares)'
+            - name: deprecated
+              usage: Deprecated WS_* variable that also counts as set
+            - name: if-set
+              default: "false"
+              usage: Print the value only when its variable is set
+            - name: or-skip
+              default: "false"
+              usage: Exit 1 and log a skipped line when there is no value
+            - name: validate
+              usage: Regular expression that every list item must match in full
+        - name: ws-cli config list
+          since: 0.8.0
+          synopsis: List every setting with its value
+          description: List every setting of the workspace with its value and where the value comes from. Secrets and passwords in URLs are redacted. Variables that start with `WS_` but are not a setting are named at the end, without their values.
+          usage: ws-cli config list
+        - name: ws-cli config show
+          since: 0.8.0
+          synopsis: Show a setting with its source and description
+          description: Show the value of a setting, where the value comes from and what the setting does. Find the keys with `ws-cli config list`. The value of a secret is redacted.
+          usage: ws-cli config show <key>
+          mcp:
+            name: config_show
+            access: read
     - name: ws-cli editor
       since: 0.5.0
       synopsis: Inspect and drive the active editor session
@@ -176,20 +243,6 @@ commands:
         # Install one, skipping its VS Code extensions
         ws-cli feature install redis --skip-extensions
       commands:
-        - name: ws-cli feature info
-          since: 0.2.0
-          synopsis: Show detailed information about a feature
-          description: Show a feature's description and the options it accepts, each with its default.
-          usage: ws-cli feature info <name> [flags]
-          mcp:
-            name: feature_info
-            access: read
-          options:
-            - name: root
-              usage: Root directory of additional features
-            - name: store
-              default: "false"
-              usage: Also read the ws-feature-<name> packages in the feature stores
         - name: ws-cli feature install
           since: 0.2.0
           synopsis: Install additional pre-configured features
@@ -198,7 +251,7 @@ commands:
           options:
             - name: opt
               default: '[]'
-              usage: Optional variables to use during installation, from the ones feature info lists
+              usage: Optional variables to use during installation, from the ones ws-cli feature show lists
             - name: root
               usage: Root directory of additional features
             - name: skip-completion
@@ -234,32 +287,44 @@ commands:
           example: |-
             # Start a custom feature in your own features folder
             ws-cli feature new redis > ~/.ws/features.d/redis.yaml
-        - name: ws-cli feature store
-          since: 0.2.0
+        - name: ws-cli feature show
+          since: 0.8.0
+          synopsis: Show detailed information about a feature
+          description: Show a feature's description and the options it accepts, each with its default.
+          usage: ws-cli feature show <name> [flags]
+          mcp:
+            name: feature_show
+            access: read
+          options:
+            - name: root
+              usage: Root directory of additional features
+            - name: store
+              default: "false"
+              usage: Also read the ws-feature-<name> packages in the feature stores
+        - name: ws-cli feature stores
+          since: 0.8.0
           synopsis: Show the feature stores and whether each answers
           description: List the OCI channels in WS_FEATURES_STORES, in priority order, and whether each registry answers.
-          usage: ws-cli feature store
+          usage: ws-cli feature stores
           mcp:
-            name: feature_store
+            name: feature_stores
             access: read
             when:
                 - features.stores
     - name: ws-cli info
       since: 0.2.0
       synopsis: Display workspace information
-      description: 'Report facts about the running workspace: version, effective environment, installed extensions, live resource metrics, and uptime.'
+      description: 'Report facts about the running workspace: versions, addresses, paths, installed extensions, live resource usage and uptime.'
       example: |-
         # Show the installed versions
         ws-cli info version
 
         # Watch live resource usage
         ws-cli info metrics
+
+        # Reach a local port from the node of the workspace
+        ws_node_ip=$(ws-cli info ip node --raw); ssh -N -R "3001:${ws_node_ip}:3001" "${ws_node_ip}"
       commands:
-        - name: ws-cli info env
-          since: 0.2.0
-          synopsis: Display effective workspace environment variables
-          description: 'Print every WS_* variable in effect, sorted: the resolved environment the workspace booted with.'
-          usage: ws-cli info env
         - name: ws-cli info extensions
           since: 0.2.0
           synopsis: Display installed extensions
@@ -268,6 +333,35 @@ commands:
           mcp:
             name: info_extensions
             access: read
+        - name: ws-cli info ip
+          since: 0.8.0
+          synopsis: Show the IP addresses of the workspace
+          description: Show the IP address of the workspace container or of the node it runs on.
+          commands:
+            - name: ws-cli info ip internal
+              since: 0.8.0
+              synopsis: Show the IP address of the container
+              description: Show the IP address of the workspace container.
+              usage: ws-cli info ip internal [flags]
+              mcp:
+                name: info_ip_internal
+                access: read
+              options:
+                - name: raw
+                  default: "false"
+                  usage: Output raw value without styling
+            - name: ws-cli info ip node
+              since: 0.8.0
+              synopsis: Show the IP address of the node
+              description: Show the IP address of the machine that runs the workspace.
+              usage: ws-cli info ip node [flags]
+              mcp:
+                name: info_ip_node
+                access: read
+              options:
+                - name: raw
+                  default: "false"
+                  usage: Output raw value without styling
         - name: ws-cli info metrics
           since: 0.2.0
           synopsis: Display workspace metrics
@@ -282,6 +376,52 @@ commands:
             - name: gpu
               default: "false"
               usage: Include GPU metrics
+        - name: ws-cli info path
+          since: 0.8.0
+          synopsis: Show the paths of the workspace
+          description: Show the path of the workspace root, a log file or the VS Code settings file.
+          commands:
+            - name: ws-cli info path home
+              since: 0.8.0
+              synopsis: Show the path of the workspace root
+              description: Show the folder the editor opens, which `WS_SERVER_ROOT` sets.
+              usage: ws-cli info path home [flags]
+              mcp:
+                name: info_path_home
+                access: read
+              options:
+                - name: raw
+                  default: "false"
+                  usage: Output raw value without styling
+            - name: ws-cli info path log
+              since: 0.8.0
+              synopsis: Show the path of a log file
+              description: 'Show the path of the log file of a workspace process: main, metrics, mcp, docker or cloudflared.'
+              usage: ws-cli info path log <name> [flags]
+              mcp:
+                name: info_path_log
+                access: read
+              options:
+                - name: raw
+                  default: "false"
+                  usage: Output raw value without styling
+            - name: ws-cli info path vscode-settings
+              since: 0.8.0
+              synopsis: Show the path of the VS Code settings file
+              description: 'Show the path of the VS Code settings file: the one of the user, or the one of the workspace folder.'
+              usage: ws-cli info path vscode-settings [flags]
+              mcp:
+                name: info_path_vscode_settings
+                access: read
+                flags:
+                    - workspace
+              options:
+                - name: raw
+                  default: "false"
+                  usage: Output raw value without styling
+                - name: workspace
+                  default: "false"
+                  usage: Show the settings file of the workspace folder
         - name: ws-cli info uptime
           since: 0.2.0
           synopsis: Display the workspace uptime
@@ -439,13 +579,8 @@ commands:
         ws-cli port list
 
         # Close the unused ports in the editor's Ports tab
-        ws-cli port clear
+        ws-cli port prune
       commands:
-        - name: ws-cli port clear
-          since: 0.6.2
-          synopsis: Close the unused ports in the editor's Ports tab
-          description: Close the forwarded ports in the editor's Ports tab whose process has exited. A port with a live process stays.
-          usage: ws-cli port clear
         - name: ws-cli port list
           since: 0.6.2
           synopsis: List the listening ports and which are public
@@ -454,6 +589,11 @@ commands:
           mcp:
             name: port_list
             access: read
+        - name: ws-cli port prune
+          since: 0.8.0
+          synopsis: Close the unused ports in the editor's Ports tab
+          description: Close the forwarded ports in the editor's Ports tab whose process has exited. A port with a live process stays.
+          usage: ws-cli port prune
         - name: ws-cli port share
           since: 0.6.2
           synopsis: Make a forwarded port public until you stop
@@ -470,7 +610,7 @@ commands:
       description: 'Encrypt and decrypt values under a master key, and generate the keys themselves. Encrypted values are what the seed engine''s secrets: map stores and decrypts at boot.'
       example: |-
         # Generate a master key
-        ws-cli secrets generate master
+        ws-cli secrets new-key
 
         # Encrypt a value under it
         ws-cli secrets encrypt "s3cr3t" --master ~/.ws/master.key
@@ -513,60 +653,55 @@ commands:
             - name: raw
               default: "false"
               usage: Output raw value without styling
-        - name: ws-cli secrets generate
-          since: 0.2.0
-          synopsis: Generate master keys or login password hashes
-          description: 'Generate the credentials the workspace needs: a master key for secrets, or a login password hash for the server.'
-          commands:
-            - name: ws-cli secrets generate login
-              since: 0.2.0
-              synopsis: Generate a workspace password hash for authentication
-              description: Prompt for a password and print its hash for the workspace server login (WS_AUTH_PASSWORD). Store the hash, never the password.
-              usage: ws-cli secrets generate login [flags]
-              options:
-                - name: force
-                  shorthand: f
-                  default: "false"
-                  usage: Overwrite existing files
-                - name: mode
-                  usage: File permissions (e.g., 0o600, 384), only when --output is used
-                - name: output
-                  usage: Write output to file instead of stdout
-                - name: raw
-                  default: "false"
-                  usage: Output raw value without styling
-            - name: ws-cli secrets generate master
-              since: 0.2.0
-              synopsis: Generate a cryptographically secure master key
-              description: Generate a random master key, printed base64-encoded, for encrypt, decrypt, and the seed engine. --length sets the byte size (default 32).
-              usage: ws-cli secrets generate master [flags]
-              options:
-                - name: force
-                  shorthand: f
-                  default: "false"
-                  usage: Overwrite existing files
-                - name: length
-                  default: "32"
-                  usage: Key length in bytes
-                - name: mode
-                  usage: File permissions (e.g., 0o600, 384), only when --output is used
-                - name: output
-                  usage: Write output to file instead of stdout
-                - name: raw
-                  default: "false"
-                  usage: Output raw value without styling
+        - name: ws-cli secrets hash-password
+          since: 0.8.0
+          synopsis: Generate a workspace password hash for authentication
+          description: Prompt for a password and print its hash for the workspace server login (WS_AUTH_PASSWORD). Store the hash, never the password.
+          usage: ws-cli secrets hash-password [flags]
+          options:
+            - name: force
+              shorthand: f
+              default: "false"
+              usage: Overwrite existing files
+            - name: mode
+              usage: File permissions (e.g., 0o600, 384), only when --output is used
+            - name: output
+              usage: Write output to file instead of stdout
+            - name: raw
+              default: "false"
+              usage: Output raw value without styling
         - name: ws-cli secrets materialize
           since: 0.5.0
           synopsis: Project the configured master key to its conventional secret path
           description: Persist WS_SECRETS_MASTER_KEY to /run/secrets/workspace/secrets/master_key so the key outlives the editor's environment scrub. A no-op when the key is unset or the path already holds one.
           usage: ws-cli secrets materialize
+        - name: ws-cli secrets new-key
+          since: 0.8.0
+          synopsis: Generate a cryptographically secure master key
+          description: Generate a random master key, printed base64-encoded, for encrypt, decrypt, and the seed engine. --length sets the byte size (default 32).
+          usage: ws-cli secrets new-key [flags]
+          options:
+            - name: force
+              shorthand: f
+              default: "false"
+              usage: Overwrite existing files
+            - name: length
+              default: "32"
+              usage: Key length in bytes
+            - name: mode
+              usage: File permissions (e.g., 0o600, 384), only when --output is used
+            - name: output
+              usage: Write output to file instead of stdout
+            - name: raw
+              default: "false"
+              usage: Output raw value without styling
     - name: ws-cli seed
       since: 0.5.0
       synopsis: Project declarative content onto the filesystem
       description: Copy files and apply small edits from a seed source onto the filesystem at boot. Bare files mirror verbatim; a .seed.yaml manifest overlays behavior (copy, merge, append) and decrypts secrets under the master key. Point --source at a mounted volume to seed a container from durable storage.
       example: |-
         # Preview what apply would write
-        ws-cli seed ls --source /mnt/seed
+        ws-cli seed list --source /mnt/seed
 
         # Apply it, overwriting existing destinations
         ws-cli seed apply --source /mnt/seed --force
@@ -585,13 +720,13 @@ commands:
               usage: Master key or path to key file
             - name: source
               usage: Seed source directory
-        - name: ws-cli seed ls
-          since: 0.5.0
+        - name: ws-cli seed list
+          since: 0.8.0
           synopsis: List seed destinations and their behaviors
           description: 'List what apply would write, without touching the filesystem: each destination with its operation and whether it carries a secret or a template.'
-          usage: ws-cli seed ls [flags]
+          usage: ws-cli seed list [flags]
           mcp:
-            name: seed_ls
+            name: seed_list
             access: read
           options:
             - name: source
@@ -614,13 +749,13 @@ commands:
       description: 'Run a small local server: the current directory as a static site, the Prometheus metrics, or the workspace tools for AI agents over MCP.'
       example: |-
         # Serve the current directory
-        ws-cli serve current
+        ws-cli serve dir
 
         # Serve on a custom port
-        ws-cli serve current --port 38081
+        ws-cli serve dir --port 38081
 
         # Serve it and make it public on its proxy-domain host until Ctrl+C
-        ws-cli serve current --share
+        ws-cli serve dir --share
 
         # Serve the workspace tools to every AI agent over HTTP on 127.0.0.1
         ws-cli serve mcp
@@ -628,11 +763,11 @@ commands:
         # Serve them to one AI agent that starts the server over stdio
         ws-cli serve mcp --stdio
       commands:
-        - name: ws-cli serve current
-          since: 0.2.0
-          synopsis: Serve current directory as a static site
-          description: Serve the current directory over HTTP as a static site, a quick way to preview built files. With --share the site is also public on its proxy-domain host until you stop it.
-          usage: ws-cli serve current [flags]
+        - name: ws-cli serve dir
+          since: 0.8.0
+          synopsis: Serve a folder as a static site
+          description: Serve a folder over HTTP, the current one by default. Use it to preview built files. With `--share` the site is also public on its proxy-domain host until you stop it.
+          usage: ws-cli serve dir [path] [flags]
           options:
             - name: bind
               default: 0.0.0.0
@@ -679,118 +814,6 @@ commands:
               usage: Port to serve metrics on
             - name: token
               usage: 'Answer only requests that carry a token: the bare flag (auto) generates one and adds it to the printed URL, --token=<value> uses that value, --token=file:<path> reads it from a file; an inline value is readable by every container user in /proc/<pid>/cmdline, so use file: for a value you set'
-    - name: ws-cli show
-      since: 0.2.0
-      synopsis: Display information about the current workspace instance
-      description: 'Resolve and print facts about this workspace instance: settings, IP addresses, and paths. --raw drops the styling for use in scripts.'
-      example: |-
-        # Resolve a setting by its dotted key
-        ws-cli show env server.port
-
-        # Reverse-tunnel a local port to the workspace node
-        ws_node_ip=$(ws-cli show ip node --raw); ssh -N -R "3001:${ws_node_ip}:3001" "${ws_node_ip}"
-      commands:
-        - name: ws-cli show env
-          since: 0.2.0
-          synopsis: Display the resolved value of a workspace environment variable
-          description: Resolve a setting by its dotted key (server.port) and print it with its source and description. The value of a secret setting is shown redacted.
-          usage: ws-cli show env <KEY> [flags]
-          mcp:
-            name: show_env
-            access: read
-          options:
-            - name: as
-              usage: 'Validate the shape and emit as one of: bool, int, list (mutex with --value)'
-            - name: check
-              default: "false"
-              usage: Check whether the variable (or its --deprecated alias) is set, so a startup script can guard on it
-            - name: delimiter
-              usage: Override delimiter for --as=list (defaults to YAML delimiter or space)
-            - name: deprecated
-              usage: Deprecated alias paired with --check
-            - name: or-skip
-              default: "false"
-              usage: Exit 1 (not error) on the natural absence of the chosen projection
-            - name: validate
-              usage: Anchored regex each --as=list token must full-match; rejects fail-closed
-            - name: value
-              default: "false"
-              usage: Emit just the raw resolved value as a single line, for scripts
-        - name: ws-cli show ip
-          since: 0.2.0
-          synopsis: Display IP addresses
-          description: 'Print the workspace''s IP addresses: the internal container address or the node it runs on.'
-          commands:
-            - name: ws-cli show ip internal
-              since: 0.2.0
-              synopsis: Display the internal IP address
-              description: Print the workspace container's internal IP address.
-              usage: ws-cli show ip internal [flags]
-              mcp:
-                name: show_ip_internal
-                access: read
-              options:
-                - name: raw
-                  default: "false"
-                  usage: Output raw value without styling
-            - name: ws-cli show ip node
-              since: 0.2.0
-              synopsis: Display the node/host IP address
-              description: Print the IP address of the node hosting the workspace.
-              usage: ws-cli show ip node [flags]
-              mcp:
-                name: show_ip_node
-                access: read
-              options:
-                - name: raw
-                  default: "false"
-                  usage: Output raw value without styling
-        - name: ws-cli show path
-          since: 0.2.0
-          synopsis: Display various paths
-          description: 'Print well-known workspace paths: the home root, a daemon''s log file or the VS Code settings file.'
-          commands:
-            - name: ws-cli show path home
-              since: 0.2.0
-              synopsis: Display the workspace home path
-              description: Print the workspace home (server root) path.
-              usage: ws-cli show path home [flags]
-              mcp:
-                name: show_path_home
-                access: read
-              options:
-                - name: raw
-                  default: "false"
-                  usage: Output raw value without styling
-            - name: ws-cli show path log
-              since: 0.8.0
-              synopsis: Display the path of a workspace log file
-              description: 'Print the path of a workspace daemon''s log file under the logging directory: main, metrics, mcp, docker or cloudflared.'
-              usage: ws-cli show path log <NAME> [flags]
-              mcp:
-                name: show_path_log
-                access: read
-              options:
-                - name: raw
-                  default: "false"
-                  usage: Output raw value without styling
-            - name: ws-cli show path vscode-settings
-              since: 0.2.0
-              synopsis: Display the VS Code settings path
-              description: 'Print the path to the VS Code settings file: the user file by default, or the folder''s with --workspace.'
-              usage: ws-cli show path vscode-settings [flags]
-              mcp:
-                name: show_path_vscode_settings
-                access: read
-                flags:
-                    - workspace
-              options:
-                - name: raw
-                  default: "false"
-                  usage: Output raw value without styling
-                - name: workspace
-                  default: "false"
-                  usage: Get the workspace settings
     - name: ws-cli template
       since: 0.2.0
       synopsis: Manage static configuration files

@@ -30,10 +30,11 @@ func TestServeTakenPort(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"current"}, "address already in use"},
+		{[]string{"dir"}, "address already in use"},
 		{[]string{"metrics", "--collectors", "workspace"}, "address already in use"},
-		{[]string{"current", "--token", "abc"}, "accepts no arguments; pass a token as --token=<value>"},
-		{[]string{"current", "--token="}, "token must be"},
+		{[]string{"dir", "--token", "abc"}, "the folder to serve does not exist; pass a token as --token=<value>"},
+		{[]string{"dir", "serve.go"}, "not a folder"},
+		{[]string{"dir", "--token="}, "token must be"},
 		{[]string{"metrics", "--collectors", "workspace", "--token=file:"}, "requires a path"},
 		{[]string{"metrics", "--collectors", "bogus,workspace"}, "address already in use"},
 	} {
@@ -107,9 +108,9 @@ func TestServeAnnounces(t *testing.T) {
 		args   []string
 		bearer string
 	}{
-		{args: []string{"current"}},
+		{args: []string{"dir"}},
 		{args: []string{"metrics", "--collectors", "workspace"}},
-		{args: []string{"current", "--token"}},
+		{args: []string{"dir", "--token"}},
 		{args: []string{"metrics", "--collectors", "workspace", "--token=file:" + secret}, bearer: "s3cr3t"},
 	} {
 		out := &syncBuffer{}
@@ -163,7 +164,7 @@ func TestServeShareConfinesAndEnds(t *testing.T) {
 
 	out := &syncBuffer{}
 	finished := make(chan error, 1)
-	go func() { finished <- start(out, "current", "--share", "--token", "--bind", "127.0.0.1", "--port", "0") }()
+	go func() { finished <- start(out, "dir", "--share", "--token", "--bind", "127.0.0.1", "--port", "0") }()
 
 	assert.Assert(t, poll(func() bool { return strings.Contains(out.String(), "Press Ctrl+C") }), out.String())
 
@@ -185,7 +186,7 @@ func TestServeShareConfinesAndEnds(t *testing.T) {
 	case err := <-finished:
 		assert.NilError(t, err)
 	case <-time.After(3 * time.Second):
-		t.Fatal("serve current --share kept serving after the share ended")
+		t.Fatal("serve dir --share kept serving after the share ended")
 	}
 
 	assert.Assert(t, strings.Contains(testutil.StripAnsi(out.String()), "unshared by the editor"))
@@ -198,7 +199,7 @@ func TestServeShareRefused(t *testing.T) {
 	t.Chdir(t.TempDir())
 	testutil.ServeRefusal(t, http.StatusForbidden, "public ports are off; set WS_SERVER_PROXY_ALLOW_PUBLIC=true to allow them")
 
-	out, err := clitest.Run(Group, "", "current", "--share", "--bind", "127.0.0.1", "--port", "0")
+	out, err := clitest.Run(Group, "", "dir", "--share", "--bind", "127.0.0.1", "--port", "0")
 	assert.ErrorContains(t, err, "WS_SERVER_PROXY_ALLOW_PUBLIC")
 	assert.Assert(t, !strings.Contains(out, "Press Ctrl+C"))
 }

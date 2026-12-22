@@ -42,7 +42,7 @@ func featureDirs(ctx *cli.Context) []string {
 }
 
 func installFlags() cli.Flags {
-	flags := cli.Flags{rootFlag, cli.Map("opt", "Optional variables to use during installation, from the ones feature info lists")}
+	flags := cli.Flags{rootFlag, cli.Map("opt", "Optional variables to use during installation, from the ones ws-cli feature show lists")}
 	for _, section := range features.SkippableSections {
 		flags = append(flags, cli.Bool(section.Flag, section.Desc))
 	}
@@ -150,17 +150,18 @@ func printFeatures(out io.Writer, found []*features.Feature) {
 	styles.PrintList(out, items)
 	styles.PrintHints(out,
 		styles.Hint{Command: "ws-cli feature install <name>", Description: "Install a feature"},
-		styles.Hint{Command: "ws-cli feature info <name>", Description: "View feature details"},
+		styles.Hint{Command: "ws-cli feature show <name>", Description: "View feature details"},
 	)
 }
 
-var infoCmd = cli.Command{
-	Use:   "info <name>",
-	Since: "0.2.0",
-	Short: "Show detailed information about a feature",
-	Long:  "Show a feature's description and the options it accepts, each with its default.",
-	Flags: cli.Flags{rootFlag, storeFlag},
-	MCP:   cli.ReadTool(),
+var showCmd = cli.Command{
+	Use:        "show <name>",
+	Since:      "0.8.0",
+	SuggestFor: []string{"info"},
+	Short:      "Show detailed information about a feature",
+	Long:       "Show a feature's description and the options it accepts, each with its default.",
+	Flags:      cli.Flags{rootFlag, storeFlag},
+	MCP:        cli.ReadTool(),
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		var warnings []string
 
@@ -206,9 +207,9 @@ type store struct {
 	Error     string `json:"error,omitzero"`
 }
 
-var storeCmd = cli.Command{
-	Use:   "store",
-	Since: "0.2.0",
+var storesCmd = cli.Command{
+	Use:   "stores",
+	Since: "0.8.0",
 	Short: "Show the feature stores and whether each answers",
 	Long:  "List the OCI channels in WS_FEATURES_STORES, in priority order, and whether each registry answers.",
 	MCP:   cli.ReadTool().When("features.stores"),
@@ -263,5 +264,5 @@ var Group = cli.Group{
 		{Note: "List the features you can install", Line: "ws-cli feature list"},
 		{Note: "Install one, skipping its VS Code extensions", Line: "ws-cli feature install redis --skip-extensions"},
 	},
-	Commands: []cli.Node{installCmd, listCmd, infoCmd, storeCmd, newCmd},
+	Commands: []cli.Node{installCmd, listCmd, showCmd, storesCmd, newCmd},
 }

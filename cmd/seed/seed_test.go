@@ -49,17 +49,17 @@ func TestApply(t *testing.T) {
 
 func TestList(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "out.txt")
-	output, err := run(t, "ls", "--source", source(t, fmt.Sprintf("version: v1\nseeds:\n  %s:\n    secret: true\n", dest)))
+	output, err := run(t, "list", "--source", source(t, fmt.Sprintf("version: v1\nseeds:\n  %s:\n    secret: true\n", dest)))
 	assert.NilError(t, err)
 	assert.Assert(t, strings.Contains(output, dest) && strings.Contains(output, "secret"), output)
 
-	output, err = run(t, "ls", "--source", source(t, "", "etc/a.conf", "etc/b.conf"))
+	output, err = run(t, "list", "--source", source(t, "", "etc/a.conf", "etc/b.conf"))
 	assert.NilError(t, err)
 	assert.Assert(t, strings.Contains(output, "─ 2\n") && strings.Contains(output, "/etc/a.conf"), output)
 }
 
 func TestSourceEdges(t *testing.T) {
-	for _, verb := range []string{"ls", "apply"} {
+	for _, verb := range []string{"list", "apply"} {
 		t.Run(verb, func(t *testing.T) {
 			empty := source(t, "")
 			output, err := run(t, verb, "--source", empty)

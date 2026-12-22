@@ -2,10 +2,12 @@ package serve
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
@@ -32,12 +34,12 @@ func noArgs(_ *cobra.Command, args []string) error {
 	return nil
 }
 
-var currentCmd = cli.Command{
-	Use:   "current",
-	Since: "0.2.0",
-	Short: "Serve current directory as a static site",
-	Long:  "Serve the current directory over HTTP as a static site, a quick way to preview built files. With --share the site is also public on its proxy-domain host until you stop it.",
-	Args:  noArgs,
+var dirCmd = cli.Command{
+	Use:        "dir [path]",
+	Since:      "0.8.0",
+	Short:      "Serve a folder as a static site",
+	Long:       "Serve a folder over HTTP, the current one by default. Use it to preview built files. With `--share` the site is also public on its proxy-domain host until you stop it.",
+	SuggestFor: []string{"current"},
 	Flags: cli.Flags{
 		portFlag(38080, "Port to serve assets on"),
 		bindFlag,
@@ -45,9 +47,9 @@ var currentCmd = cli.Command{
 		tokenFlag,
 	},
 	Run: func(ctx *cli.Context) error {
-		root, err := os.Getwd()
+		root, err := folder(ctx)
 		if err != nil {
-			return fmt.Errorf("error getting current directory: %w", err)
+			return err
 		}
 
 		handler := http.FileServer(http.Dir(root))
@@ -79,6 +81,25 @@ var currentCmd = cli.Command{
 
 		return site.run(signals)
 	},
+}
+
+func folder(ctx *cli.Context) (string, error) {
+	root, err := filepath.Abs(ctx.Arg(0))
+	if err != nil {
+		return "", fmt.Errorf("cannot resolve the folder to serve: %w", err)
+	}
+
+	info, err := os.Stat(root)
+	switch {
+	case err == nil && info.IsDir():
+		return root, nil
+	case ctx.Changed("token"):
+		return "", cli.Usagef("the folder to serve does not exist; pass a token as --token=<value>")
+	case err != nil:
+		return "", fmt.Errorf("%s: %w", root, errors.Unwrap(err))
+	}
+
+	return "", fmt.Errorf("%s: not a folder", root)
 }
 
 var metricsCmd = cli.Command{
@@ -196,11 +217,11 @@ var Group = cli.Group{
 	Short: "Serve internal assets",
 	Long:  "Run a small local server: the current directory as a static site, the Prometheus metrics, or the workspace tools for AI agents over MCP.",
 	Examples: cli.Examples{
-		{Note: "Serve the current directory", Line: "ws-cli serve current"},
-		{Note: "Serve on a custom port", Line: "ws-cli serve current --port 38081"},
-		{Note: "Serve it and make it public on its proxy-domain host until Ctrl+C", Line: "ws-cli serve current --share"},
+		{Note: "Serve the current directory", Line: "ws-cli serve dir"},
+		{Note: "Serve on a custom port", Line: "ws-cli serve dir --port 38081"},
+		{Note: "Serve it and make it public on its proxy-domain host until Ctrl+C", Line: "ws-cli serve dir --share"},
 		{Note: "Serve the workspace tools to every AI agent over HTTP on 127.0.0.1", Line: "ws-cli serve mcp"},
 		{Note: "Serve them to one AI agent that starts the server over stdio", Line: "ws-cli serve mcp --stdio"},
 	},
-	Commands: []cli.Node{currentCmd, mcpCmd, metricsCmd},
+	Commands: []cli.Node{dirCmd, mcpCmd, metricsCmd},
 }

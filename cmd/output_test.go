@@ -128,21 +128,21 @@ func (w *workspace) command(args ...string) *exec.Cmd {
 
 var pipedCommands = [][]string{
 	{"info", "version"},
-	{"info", "env"},
+	{"config", "list"},
 	{"info", "metrics"},
 	{"info", "uptime"},
 	{"info", "extensions"},
-	{"show", "env", "server.port"},
-	{"show", "path", "home"},
-	{"show", "ip", "internal"},
+	{"config", "show", "server.port"},
+	{"info", "path", "home"},
+	{"info", "ip", "internal"},
 	{"template", "list"},
-	{"secrets", "generate", "master"},
+	{"secrets", "new-key"},
 	{"log", "info", "hello"},
 	{"logs"},
 }
 
 func commandsWithSeed(seed string) [][]string {
-	return append(pipedCommands, []string{"seed", "ls", "--source", seed})
+	return append(pipedCommands, []string{"seed", "list", "--source", seed})
 }
 
 func TestPipedOutputIsPlain(t *testing.T) {
@@ -194,8 +194,8 @@ func TestRawStaysPlainWhenForced(t *testing.T) {
 	ws := installWorkspace(t)
 	force := []string{"CLICOLOR_FORCE=1"}
 
-	assert.Equal(t, ws.run(t, force, "show", "path", "home", "--raw"), "/workspace\n")
-	assert.Equal(t, ws.run(t, force, "show", "env", "server.port", "--value"), "8080\n")
+	assert.Equal(t, ws.run(t, force, "info", "path", "home", "--raw"), "/workspace\n")
+	assert.Equal(t, ws.run(t, force, "config", "get", "server.port"), "8080\n")
 }
 
 func TestInvalidLogLevelPrintsOneError(t *testing.T) {
@@ -227,14 +227,14 @@ func TestOutputGolden(t *testing.T) {
 	ws := installWorkspace(t)
 
 	cases := map[string][]string{
-		"show-env":       {"show", "env", "server.port"},
-		"show-path-home": {"show", "path", "home"},
-		"template-list":  {"template", "list"},
-		"seed-ls":        {"seed", "ls", "--source", ws.seed},
-		"log-info":       {"log", "info", "hello", "--indent", "1"},
-		"logs-error":     {"logs", "--level", "error"},
-		"logs-tail":      {"logs", "--tail", "1"},
-		"seed-ls-empty":  {"seed", "ls", "--source", filepath.Join(ws.dir, "home")},
+		"config-show":     {"config", "show", "server.port"},
+		"info-path-home":  {"info", "path", "home"},
+		"template-list":   {"template", "list"},
+		"seed-list":       {"seed", "list", "--source", ws.seed},
+		"log-info":        {"log", "info", "hello", "--indent", "1"},
+		"logs-error":      {"logs", "--level", "error"},
+		"logs-tail":       {"logs", "--tail", "1"},
+		"seed-list-empty": {"seed", "list", "--source", filepath.Join(ws.dir, "home")},
 	}
 
 	for name, args := range cases {

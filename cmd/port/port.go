@@ -117,11 +117,12 @@ var listCmd = cli.Command{
 	},
 }
 
-var clearCmd = cli.Command{
-	Use:   "clear",
-	Since: "0.6.2",
-	Short: "Close the unused ports in the editor's Ports tab",
-	Long:  "Close the forwarded ports in the editor's Ports tab whose process has exited. A port with a live process stays.",
+var pruneCmd = cli.Command{
+	Use:        "prune",
+	Since:      "0.8.0",
+	SuggestFor: []string{"clear"},
+	Short:      "Close the unused ports in the editor's Ports tab",
+	Long:       "Close the forwarded ports in the editor's Ports tab whose process has exited. A port with a live process stays.",
 	Result: func(*cli.Context) (cli.Result, error) {
 		cleared, err := port.Clear()
 		if err != nil {
@@ -152,7 +153,7 @@ var Group = cli.Group{
 		{Note: "Share a dev server until Ctrl+C", Line: "ws-cli port share 8000"},
 		{Note: "End a share from any terminal", Line: "ws-cli port unshare 8000"},
 		{Note: "See what is listening and what is public", Line: "ws-cli port list"},
-		{Note: "Close the unused ports in the editor's Ports tab", Line: "ws-cli port clear"},
+		{Note: "Close the unused ports in the editor's Ports tab", Line: "ws-cli port prune"},
 	},
-	Commands: []cli.Node{shareCmd, unshareCmd, listCmd, clearCmd},
+	Commands: []cli.Node{shareCmd, unshareCmd, listCmd, pruneCmd},
 }

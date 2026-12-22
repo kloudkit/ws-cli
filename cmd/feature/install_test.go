@@ -48,11 +48,11 @@ func TestBuildVars(t *testing.T) {
 	}
 }
 
-func TestInfoListsOptionsWithDefaults(t *testing.T) {
+func TestShowListsOptionsWithDefaults(t *testing.T) {
 	root := t.TempDir()
 	assert.NilError(t, os.WriteFile(filepath.Join(root, "demo.yaml"), []byte(_optionsPlay), 0o644))
 
-	out, err := clitest.Run(Group, "", "info", "demo", "--root", root)
+	out, err := clitest.Run(Group, "", "show", "demo", "--root", root)
 	assert.NilError(t, err)
 	assert.Assert(t, strings.Contains(out, "  Options\n  packages         \"\"\n  version          10.0\n  skip_extensions  false\n"), out)
 	assert.Assert(t, !strings.Contains(out, "_internal"))
@@ -70,8 +70,8 @@ func TestStoreFallbacks(t *testing.T) {
 		"ListMergesLocalFirst": {"oci://s/team", search, []string{"list", "--store", "--root", "ROOT"}, "", []string{"redis", "(store)", "demo"}, []string{"9 from"}},
 		"ListWarnsOnSearch":    {"oci://s/team", "echo 'failed to query the channels' >&2; exit 1", []string{"list", "--store", "--root", "ROOT"}, "", []string{"failed to query the channels", "demo"}, nil},
 		"ListWithoutStores":    {"", "echo 'pixi ran' >&2; exit 1", []string{"list", "--store", "--root", "ROOT"}, "", []string{"no feature stores configured", "demo"}, []string{"pixi ran"}},
-		"InfoFromStore":        {"oci://s/team", search, []string{"info", "redis", "--store", "--root", "ROOT"}, "", []string{"1.0.0 from oci://s/team/"}, nil},
-		"InfoWithoutStores":    {"", "echo 'pixi ran' >&2; exit 1", []string{"info", "redis", "--store", "--root", "ROOT"}, "failed to get feature info", []string{"no feature stores configured"}, []string{"pixi ran"}},
+		"ShowFromStore":        {"oci://s/team", search, []string{"show", "redis", "--store", "--root", "ROOT"}, "", []string{"1.0.0 from oci://s/team/"}, nil},
+		"ShowWithoutStores":    {"", "echo 'pixi ran' >&2; exit 1", []string{"show", "redis", "--store", "--root", "ROOT"}, "failed to get feature info", []string{"no feature stores configured"}, []string{"pixi ran"}},
 		"InstallWithoutStores": {"", "exit 1", []string{"install", "redis"}, "feature 'redis' not found", nil, nil},
 		"InstallFromStores":    {"oci://s/team", "exit 1", []string{"install", "redis"}, "from the feature stores failed", nil, nil},
 		"InstallUnderRoot":     {"oci://s/team", "exit 1", []string{"install", "redis", "--root", "ROOT"}, "feature 'redis' not found", nil, nil},

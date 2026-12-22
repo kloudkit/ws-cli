@@ -48,13 +48,14 @@ type entry struct {
 	Template  bool   `json:"template"`
 }
 
-var lsCmd = cli.Command{
-	Use:   "ls",
-	Since: "0.5.0",
-	Short: "List seed destinations and their behaviors",
-	Long:  "List what apply would write, without touching the filesystem: each destination with its operation and whether it carries a secret or a template.",
-	Flags: cli.Flags{sourceFlag},
-	MCP:   cli.ReadTool(),
+var listCmd = cli.Command{
+	Use:        "list",
+	Since:      "0.8.0",
+	Short:      "List seed destinations and their behaviors",
+	Long:       "List what apply would write, without touching the filesystem: each destination with its operation and whether it carries a secret or a template.",
+	SuggestFor: []string{"ls"},
+	Flags:      cli.Flags{sourceFlag},
+	MCP:        cli.ReadTool(),
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		source, err := sourceOf(ctx)
 		if err != nil {
@@ -123,8 +124,8 @@ var Group = cli.Group{
 	Short: "Project declarative content onto the filesystem",
 	Long:  "Copy files and apply small edits from a seed source onto the filesystem at boot. Bare files mirror verbatim; a .seed.yaml manifest overlays behavior (copy, merge, append) and decrypts secrets under the master key. Point --source at a mounted volume to seed a container from durable storage.",
 	Examples: cli.Examples{
-		{Note: "Preview what apply would write", Line: "ws-cli seed ls --source /mnt/seed"},
+		{Note: "Preview what apply would write", Line: "ws-cli seed list --source /mnt/seed"},
 		{Note: "Apply it, overwriting existing destinations", Line: "ws-cli seed apply --source /mnt/seed --force"},
 	},
-	Commands: []cli.Node{applyCmd, lsCmd, rotateCmd},
+	Commands: []cli.Node{applyCmd, listCmd, rotateCmd},
 }
