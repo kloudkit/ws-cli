@@ -71,6 +71,7 @@ var installCmd = cli.Command{
 	Long:     "Run a feature's playbook to install it. A name with no local playbook installs from a ws-feature-<name> package in the feature stores. Pass variables with --opt KEY=VAL, and skip parts you do not want with --skip-extensions, --skip-completion, or --skip-repository.",
 	Flags:    installFlags(),
 	Complete: names,
+	Ask:      "Which feature do you want to install?",
 	Run: func(ctx *cli.Context) error {
 		name := ctx.Arg(0)
 

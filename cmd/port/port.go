@@ -51,6 +51,7 @@ var shareCmd = cli.Command{
 	Short:    "Make a forwarded port public until you stop",
 	Long:     "Make a port answer on its proxy-domain host without the workspace sign-in, and keep it public while this command runs. Prints the public URLs; Ctrl+C, or `ws-cli port unshare` from any terminal, makes the port private again. Needs WS_SERVER_PROXY_ALLOW_PUBLIC and WS_SERVER_PROXY_DOMAIN. The /proxy/<port>/ path always needs sign-in.",
 	Complete: listening,
+	Ask:      "Which port do you want to share?",
 	Run: func(ctx *cli.Context) error {
 		number, err := port.ParsePort(ctx.Arg(0))
 		if err != nil {
@@ -82,6 +83,7 @@ var unshareCmd = cli.Command{
 	Short:    "Make a public port private",
 	Long:     "End the share of a public port, whoever holds it: a `ws-cli port share` in another terminal exits, and a share set in the editor's Ports view goes back to private.",
 	Complete: shared,
+	Ask:      "Which port do you want to make private?",
 	Run: func(ctx *cli.Context) error {
 		number, err := port.ParsePort(ctx.Arg(0))
 		if err != nil {

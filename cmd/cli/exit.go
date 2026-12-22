@@ -4,11 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"sync/atomic"
+
+	"github.com/kloudkit/ws-cli/internals/prompt"
 )
 
 const (
 	codeFailure = 1
 	codeUsage   = 2
+	codeAborted = 130
 )
 
 type ExitError struct{ Code int }
@@ -35,15 +38,26 @@ func Failure(err error) error { return failure{err} }
 
 var recorded atomic.Int32
 
+func aborted(err error) error {
+	if errors.Is(err, prompt.ErrAborted) {
+		recorded.Store(codeAborted)
+		return nil
+	}
+
+	return err
+}
+
 func settle(err error) error {
+	if err = aborted(err); err == nil {
+		return nil
+	}
+
 	var (
 		exit  ExitError
 		usage usageError
 	)
 
 	switch {
-	case err == nil:
-		return nil
 	case errors.As(err, &exit):
 		recorded.Store(int32(exit.Code))
 		return nil

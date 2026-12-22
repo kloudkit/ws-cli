@@ -1,12 +1,10 @@
 package editor
 
 import (
-	"bufio"
 	"cmp"
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,20 +14,15 @@ import (
 	"github.com/kloudkit/ws-cli/internals/config"
 	editoripc "github.com/kloudkit/ws-cli/internals/editor"
 	wsio "github.com/kloudkit/ws-cli/internals/io"
+	"github.com/kloudkit/ws-cli/internals/prompt"
 	"github.com/kloudkit/ws-cli/internals/styles"
 	"github.com/kloudkit/ws-cli/internals/tempfile"
-	"golang.org/x/term"
 )
 
 var (
 	errDownloadsDisabled = errors.New("file downloads are disabled in this workspace (WS_EDITOR_FILE_DOWNLOADS_DISABLE)")
 	errNotDownloaded     = errors.New("the download was cancelled or timed out in the editor")
 )
-
-var isTerminal = func(r io.Reader) bool {
-	file, ok := r.(*os.File)
-	return ok && term.IsTerminal(int(file.Fd()))
-}
 
 var ReapArgs = []string{"editor", "reap-download"}
 
@@ -89,19 +82,26 @@ var reapCmd = cli.Command{
 }
 
 func downloadFolder(ctx *cli.Context, folder string) (cli.Result, error) {
-	name, ask := filepath.Base(folder), !ctx.Bool("zip")
+	name := filepath.Base(folder)
 	zipName := cmp.Or(ctx.String("name"), name)
 	if !strings.EqualFold(filepath.Ext(zipName), ".zip") {
 		zipName += ".zip"
 	}
 
-	if ask && !isTerminal(ctx.In()) {
-		styles.PrintWarning(ctx.Err(), fmt.Sprintf("%s is a folder; pass --zip to zip it and download the zip", folder))
-		return cli.Result{}, cli.Exit(1)
-	}
+	if !ctx.Bool("zip") {
+		if !ctx.MayAsk() {
+			styles.PrintWarning(ctx.Err(), fmt.Sprintf("%s is a folder; pass --zip to zip it and download the zip", folder))
+			return cli.Result{}, cli.Exit(1)
+		}
 
-	if ask && !confirm(ctx, fmt.Sprintf("Zip %s into %s and download it? [y/N] ", name, zipName)) {
-		return cli.Result{}, cli.Exit(1)
+		agreed, err := prompt.Confirm(fmt.Sprintf("Zip %s into %s and download it?", name, zipName))
+		if err != nil {
+			return cli.Result{}, err
+		}
+
+		if !agreed {
+			return cli.Result{}, cli.Exit(1)
+		}
 	}
 
 	file, err := tempfile.Download.Create(zipName)
@@ -155,12 +155,4 @@ func sendDownload(ctx *cli.Context, window, path string) (cli.Result, error) {
 	return cli.Result{Data: answer, Text: func(out io.Writer) {
 		styles.PrintSuccess(out, "Download started", styles.Pair{Key: "Path", Value: path})
 	}}, err
-}
-
-func confirm(ctx *cli.Context, question string) bool {
-	fmt.Fprint(ctx.Err(), question)
-
-	answer, _ := bufio.NewReader(ctx.In()).ReadString('\n')
-
-	return slices.Contains([]string{"y", "yes"}, strings.ToLower(strings.TrimSpace(answer)))
 }

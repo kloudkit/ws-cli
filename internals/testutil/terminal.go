@@ -17,12 +17,12 @@ import (
 )
 
 type Terminal struct {
-	*os.File
-	started time.Time
-	process *exec.Cmd
-	mu      sync.Mutex
-	screen  bytes.Buffer
-	drained chan struct{}
+	controller *os.File
+	started    time.Time
+	process    *exec.Cmd
+	mu         sync.Mutex
+	screen     bytes.Buffer
+	drained    chan struct{}
 }
 
 func StartInTerminal(t *testing.T, command *exec.Cmd) *Terminal {
@@ -45,7 +45,7 @@ func StartInTerminal(t *testing.T, command *exec.Cmd) *Terminal {
 	command.Stdin, command.Stdout, command.Stderr = tty, tty, tty
 	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
 
-	terminal := &Terminal{File: controller, started: time.Now(), process: command, drained: make(chan struct{})}
+	terminal := &Terminal{controller: controller, started: time.Now(), process: command, drained: make(chan struct{})}
 	assert.NilError(t, command.Start())
 	t.Cleanup(func() { _ = command.Process.Kill() })
 
@@ -64,7 +64,7 @@ func (t *Terminal) Write(p []byte) (int, error) {
 	return t.screen.Write(p)
 }
 
-func (t *Terminal) Type(keys string) { _, _ = t.File.WriteString(keys) }
+func (t *Terminal) Type(keys string) { _, _ = t.controller.WriteString(keys) }
 
 func (t *Terminal) Screen() string {
 	t.mu.Lock()
@@ -82,10 +82,13 @@ func (t *Terminal) Await(test *testing.T, text string) {
 		}
 	}
 
-	test.Fatalf("the terminal never showed %q:\n%s", text, StripAnsi(t.Screen()))
+	test.Fatalf("the terminal never showed %q:\n%s\n%q", text, StripAnsi(t.Screen()), t.Screen())
 }
 
 func (t *Terminal) Wait() (code int, took time.Duration) {
+	watchdog := time.AfterFunc(20*time.Second, func() { _ = t.process.Process.Kill() })
+	defer watchdog.Stop()
+
 	_ = t.process.Wait()
 	took = time.Since(t.started)
 	<-t.drained

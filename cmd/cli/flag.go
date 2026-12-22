@@ -79,9 +79,7 @@ func (fs Flags) validate(cmd *cobra.Command) error {
 	return nil
 }
 
-func (fs Flags) register(cmd *cobra.Command) {
-	set := cmd.Flags()
-
+func (fs Flags) register(cmd *cobra.Command, set *pflag.FlagSet) {
 	for _, f := range fs {
 		switch value := f.value.(type) {
 		case bool:

@@ -28,6 +28,7 @@ var group = cli.Group{
 	Short:   "⚡ CLI companion to charge the workspace batteries",
 	Long:    "The workspace command-line companion. Groups helpers for inspecting the running workspace, managing settings and secrets, driving the editor, and serving local assets. The startup scripts call most of them, and you can run any of them in the terminal.",
 	Aliases: []string{"ws"},
+	Flags:   cli.Flags{cli.NoInput()},
 	Before: func(ctx *cli.Context) error {
 		styles.WrapOutput(ctx.Command)
 

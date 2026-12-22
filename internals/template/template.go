@@ -68,7 +68,7 @@ func ApplyTemplate(name, targetPath string, force bool) error {
 	destPath := path.AppendSegments(targetPath, config.OutputName)
 
 	if !io.CanOverride(destPath, force) {
-		return fmt.Errorf("file already exists: %s (use --force to overwrite)", destPath)
+		return fmt.Errorf("file %w, use --force to overwrite", io.ExistsError(destPath))
 	}
 
 	return io.CopyFile(sourcePath, destPath)

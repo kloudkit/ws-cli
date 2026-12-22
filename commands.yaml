@@ -3,6 +3,10 @@ synopsis: ⚡ CLI companion to charge the workspace batteries
 description: The workspace command-line companion. Groups helpers for inspecting the running workspace, managing settings and secrets, driving the editor, and serving local assets. The startup scripts call most of them, and you can run any of them in the terminal.
 aliases:
     - ws
+options:
+    - name: no-input
+      default: "false"
+      usage: Never ask a question, fail instead
 commands:
     - name: ws-cli clip
       since: 0.2.0
@@ -351,7 +355,7 @@ commands:
         ws-cli info version
 
         # Watch live resource usage
-        ws-cli info metrics
+        ws-cli info metrics --watch
 
         # Reach a local port from the node of the workspace
         ws_node_ip=$(ws-cli info ip node --raw); ssh -N -R "3001:${ws_node_ip}:3001" "${ws_node_ip}"
@@ -427,6 +431,10 @@ commands:
             - name: json
               default: "false"
               usage: Print the result as JSON
+            - name: watch
+              shorthand: w
+              default: "false"
+              usage: Refresh the numbers until you stop
         - name: ws-cli info path
           since: 0.8.0
           synopsis: Show the paths of the workspace

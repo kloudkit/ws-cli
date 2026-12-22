@@ -82,16 +82,33 @@ var metricsCmd = cli.Command{
 	Since: "0.2.0",
 	Short: "Display workspace metrics",
 	Long:  "Show live resource usage: CPU, memory, disk, and file descriptors, plus GPU with --gpu.",
-	Flags: cli.Flags{cli.Bool("gpu", "Include GPU metrics").ForAgents()},
-	MCP:   cli.ReadTool(),
+	Flags: cli.Flags{
+		cli.Bool("gpu", "Include GPU metrics").ForAgents(),
+		cli.Bool("watch", "Refresh the numbers until you stop").Letter("w"),
+	},
+	Exclusive: [][]string{{"json", "watch"}},
+	MCP:       cli.ReadTool(),
 	Result: func(ctx *cli.Context) (cli.Result, error) {
-		summary, err := metrics.GetWorkspaceSummary(ctx.Bool("gpu"))
+		if ctx.Bool("watch") {
+			return cli.Result{}, watchMetrics(ctx.Bool("gpu"))
+		}
+
+		summary, err := readMetrics(ctx.Bool("gpu"))
 		if err != nil {
-			return cli.Result{}, fmt.Errorf("cannot read the workspace metrics: %w", err)
+			return cli.Result{}, err
 		}
 
 		return cli.Result{Data: summary, Text: metricsTable(summary).Print}, nil
 	},
+}
+
+func readMetrics(gpu bool) (*metrics.WorkspaceSummary, error) {
+	summary, err := metrics.GetWorkspaceSummary(gpu)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read the workspace metrics: %w", err)
+	}
+
+	return summary, nil
 }
 
 func metricsTable(m *metrics.WorkspaceSummary) *styles.Table {
@@ -178,7 +195,7 @@ var Group = cli.Group{
 	SuggestFor: []string{"show"},
 	Examples: cli.Examples{
 		{Note: "Show the installed versions", Line: "ws-cli info version"},
-		{Note: "Watch live resource usage", Line: "ws-cli info metrics"},
+		{Note: "Watch live resource usage", Line: "ws-cli info metrics --watch"},
 		{Note: "Reach a local port from the node of the workspace", Line: `ws_node_ip=$(ws-cli info ip node --raw); ssh -N -R "3001:${ws_node_ip}:3001" "${ws_node_ip}"`},
 	},
 	Commands: []cli.Node{extensionsCmd, ipGroup, metricsCmd, pathGroup, uptimeCmd, versionCmd},

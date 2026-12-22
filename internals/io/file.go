@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"golang.org/x/term"
 )
 
 const DefaultFileMode fs.FileMode = 0o600
@@ -19,6 +17,10 @@ func FileExists(path string) bool {
 	_, err := os.Stat(path)
 	return !os.IsNotExist(err)
 }
+
+type ExistsError string
+
+func (path ExistsError) Error() string { return string(path) + " exists" }
 
 func CanOverride(path string, force bool) bool {
 	return force || !FileExists(path)
@@ -74,7 +76,7 @@ func CopyFile(source, dest string) error {
 
 func WriteSecureFile(filePath string, content []byte, modeStr string, force bool) error {
 	if !CanOverride(filePath, force) {
-		return fmt.Errorf("file %s exists, use --force to overwrite", filePath)
+		return fmt.Errorf("file %w, use --force to overwrite", ExistsError(filePath))
 	}
 
 	fileMode, err := ParseFileMode(modeStr)
@@ -135,19 +137,7 @@ func ReadInput(arg string, reader io.Reader) (string, error) {
 	return string(data), nil
 }
 
-func ReadPasswordFromReader(reader io.Reader) (string, error) {
-	if file, ok := reader.(*os.File); ok && term.IsTerminal(int(file.Fd())) {
-		fmt.Fprint(os.Stderr, "Enter password: ")
-		password, err := term.ReadPassword(int(file.Fd()))
-		fmt.Fprintln(os.Stderr)
-
-		if err != nil {
-			return "", fmt.Errorf("failed to read password: %w", err)
-		}
-
-		return string(password), nil
-	}
-
+func ReadPassword(reader io.Reader) (string, error) {
 	password, err := ReadInput("-", reader)
 	if err == nil && strings.TrimSpace(password) == "" {
 		err = errors.New("empty password provided")

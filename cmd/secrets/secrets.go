@@ -5,13 +5,16 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
 	internalIO "github.com/kloudkit/ws-cli/internals/io"
+	"github.com/kloudkit/ws-cli/internals/prompt"
 	internalSecrets "github.com/kloudkit/ws-cli/internals/secrets"
 	"github.com/kloudkit/ws-cli/internals/styles"
+	"github.com/kloudkit/ws-cli/internals/terminal"
 )
 
 var outputFlags = cli.Flags{
@@ -31,7 +34,11 @@ func deliver(ctx *cli.Context, value, end, done string, text func(io.Writer)) (c
 		return cli.Result{Raw: value + end, Data: product{Value: value}, Text: text}, nil
 	}
 
-	if err := internalIO.WriteSecureFile(file, []byte(value+"\n"), ctx.String("mode"), ctx.Bool("force")); err != nil {
+	write := func(force bool) error {
+		return internalIO.WriteSecureFile(file, []byte(value+"\n"), ctx.String("mode"), force)
+	}
+
+	if err := ctx.Overwrite(write); err != nil {
 		return cli.Result{}, err
 	}
 
@@ -127,6 +134,17 @@ var newKeyCmd = cli.Command{
 	},
 }
 
+func readPassword(ctx *cli.Context) (string, error) {
+	switch {
+	case ctx.MayAsk():
+		return prompt.NewPassword()
+	case ctx.In() == os.Stdin && terminal.Is(os.Stdin):
+		return "", cli.Usagef("pipe the password on stdin")
+	}
+
+	return internalIO.ReadPassword(ctx.In())
+}
+
 var hashPasswordCmd = cli.Command{
 	Use:        "hash-password",
 	Since:      "0.8.0",
@@ -136,7 +154,7 @@ var hashPasswordCmd = cli.Command{
 	Flags:      outputFlags,
 	Raw:        true,
 	Result: func(ctx *cli.Context) (cli.Result, error) {
-		password, err := internalIO.ReadPasswordFromReader(ctx.In())
+		password, err := readPassword(ctx)
 		if err != nil {
 			return cli.Result{}, err
 		}

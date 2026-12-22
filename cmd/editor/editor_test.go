@@ -18,6 +18,7 @@ import (
 	"github.com/kloudkit/ws-cli/cmd/clitest"
 	"github.com/kloudkit/ws-cli/internals/config"
 	editoripc "github.com/kloudkit/ws-cli/internals/editor"
+	"github.com/kloudkit/ws-cli/internals/prompt"
 	"github.com/kloudkit/ws-cli/internals/tempfile"
 	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
@@ -202,12 +203,21 @@ func leftFolders(t *testing.T, tmp string) []string {
 	return left
 }
 
-func pretendTerminal(t *testing.T) {
+func pretendTerminal(t *testing.T, agree bool, err error) *string {
 	t.Helper()
 
-	original := isTerminal
-	isTerminal = func(io.Reader) bool { return true }
-	t.Cleanup(func() { isTerminal = original })
+	asked := new(string)
+
+	allowed, confirm := prompt.Allowed, prompt.Confirm
+	t.Cleanup(func() { prompt.Allowed, prompt.Confirm = allowed, confirm })
+
+	prompt.Allowed = func() bool { return true }
+	prompt.Confirm = func(question string) (bool, error) {
+		*asked = question
+		return agree, err
+	}
+
+	return asked
 }
 
 func buildFolder(t *testing.T) string {
@@ -306,25 +316,27 @@ func TestDownloadRemovesTheZipWhenTheWaitRunsOut(t *testing.T) {
 }
 
 func TestDownloadAsksBeforeZippingInATerminal(t *testing.T) {
-	for answer, wantSent := range map[string]bool{"y\n": true, "YES\n": true, "n\n": false, "\n": false} {
-		t.Run(strings.TrimSpace(answer), func(t *testing.T) {
+	for name, c := range map[string]struct {
+		agree bool
+		err   error
+		code  int
+	}{"yes": {true, nil, 0}, "no": {false, nil, 1}, "aborted": {false, prompt.ErrAborted, 130}} {
+		t.Run(name, func(t *testing.T) {
 			tmp := downloadWorkspace(t, "")
 			editor := editorAnswering(t, `{"downloaded":true}`)
 			reaped := handedOff(t)
-			pretendTerminal(t)
-			folder := buildFolder(t)
+			asked := pretendTerminal(t, c.agree, c.err)
 
-			_, stderr, code, err := runEditor(t, answer, "download", folder)
+			_, _, code, err := runEditor(t, "", "download", buildFolder(t))
 
 			assert.NilError(t, err)
-			assert.Assert(t, strings.HasPrefix(stderr, "Zip build into build.zip and download it? [y/N] "), stderr)
+			assert.Equal(t, code, c.code)
+			assert.Equal(t, *asked, "Zip build into build.zip and download it?")
 
-			if wantSent {
-				assert.Equal(t, code, 0)
+			if c.agree {
 				assert.DeepEqual(t, editor.paths, leftZips(t, tmp))
 				assert.DeepEqual(t, *reaped, editor.paths)
 			} else {
-				assert.Equal(t, code, 1)
 				assert.Equal(t, len(editor.paths), 0)
 				assert.Equal(t, len(leftFolders(t, tmp)), 0)
 			}

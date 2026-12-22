@@ -10,7 +10,7 @@ import (
 
 const forceColorEnv = "WS__INTERNAL_FORCE_COLOR"
 
-func colorEnv() []string {
+func ColorEnv() []string {
 	environ := os.Environ()
 
 	if os.Getenv(forceColorEnv) != "" && os.Getenv("NO_COLOR") == "" {
@@ -21,7 +21,7 @@ func colorEnv() []string {
 }
 
 func NewWriter(w io.Writer) io.Writer {
-	return colorprofile.NewWriter(w, colorEnv())
+	return colorprofile.NewWriter(w, ColorEnv())
 }
 
 func WrapOutput(cmd *cobra.Command) {

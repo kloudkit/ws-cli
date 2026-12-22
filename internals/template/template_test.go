@@ -42,7 +42,7 @@ func TestApplyTemplate(t *testing.T) {
 	assert.Equal(t, string(content), "line-length = 88")
 
 	assert.NilError(t, os.WriteFile(dest, []byte("existing content"), 0o644))
-	assert.ErrorContains(t, ApplyTemplate("ruff", target, false), "file already exists")
+	assert.ErrorContains(t, ApplyTemplate("ruff", target, false), "use --force to overwrite")
 
 	assert.NilError(t, ApplyTemplate("ruff", target, true))
 	content, err = os.ReadFile(dest)

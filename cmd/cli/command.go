@@ -30,6 +30,7 @@ type Command struct {
 	Hidden     bool
 	Raw        bool
 	Complete   func(*Context) []string
+	Ask        string
 	Run        func(*Context) error
 	Result     func(*Context) (Result, error)
 }
@@ -69,6 +70,11 @@ func (c Command) Build() *cobra.Command {
 		run = func(ctx *Context) error { return present(ctx, c.Result) }
 	}
 
+	validate := cmd.Args
+	if c.Ask != "" {
+		cmd.Args = orAsk(validate)
+	}
+
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		config.SetDeprecationWriter(cmd.ErrOrStderr())
 
@@ -76,10 +82,18 @@ func (c Command) Build() *cobra.Command {
 			return err
 		}
 
-		return settle(run(&Context{Command: cmd, Args: args}))
+		ctx := &Context{Command: cmd, Args: args}
+
+		if c.Ask != "" {
+			if err := ctx.askArgument(c.Ask, c.Complete, validate); err != nil {
+				return aborted(err)
+			}
+		}
+
+		return settle(run(ctx))
 	}
 
-	flags.register(cmd)
+	flags.register(cmd, cmd.Flags())
 
 	for _, names := range exclusive {
 		cmd.MarkFlagsMutuallyExclusive(names...)
@@ -100,6 +114,7 @@ type Group struct {
 	Aliases    []string
 	SuggestFor []string
 	Examples   Examples
+	Flags      Flags
 	Before     func(*Context) error
 	Commands   []Node
 }
@@ -121,6 +136,8 @@ func (g Group) Build() *cobra.Command {
 	}
 
 	cmd.SetFlagErrorFunc(flagError)
+
+	g.Flags.register(cmd, cmd.PersistentFlags())
 
 	if g.Before != nil {
 		cmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {

@@ -77,6 +77,7 @@ var showCmd = cli.Command{
 	Long:     "Show the value of a setting, where the value comes from and what the setting does. Find the keys with `ws-cli config list`. The value of a secret is redacted.",
 	MCP:      cli.ReadTool(),
 	Complete: keys,
+	Ask:      "Which setting do you want to see?",
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		s, err := find(ctx)
 		if err != nil {

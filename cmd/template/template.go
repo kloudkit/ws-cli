@@ -30,10 +30,11 @@ var applyCmd = cli.Command{
 	},
 	MCP:      cli.WriteTool(),
 	Complete: names,
+	Ask:      "Which template do you want to apply?",
 	Run: func(ctx *cli.Context) error {
 		name, targetPath := ctx.Arg(0), ctx.String("path")
 
-		if err := template.ApplyTemplate(name, targetPath, ctx.Bool("force")); err != nil {
+		if err := ctx.Overwrite(func(force bool) error { return template.ApplyTemplate(name, targetPath, force) }); err != nil {
 			return err
 		}
 
@@ -106,6 +107,7 @@ var showCmd = cli.Command{
 	Flags:    cli.Flags{cli.Bool("local", "Show the local version of the template (if applied)").ForAgents()},
 	MCP:      cli.ReadTool(),
 	Complete: names,
+	Ask:      "Which template do you want to see?",
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		name, local := ctx.Arg(0), ctx.Bool("local")
 

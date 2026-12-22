@@ -147,11 +147,11 @@ func TestReadInputAndPassword(t *testing.T) {
 	assert.NilError(t, err)
 	assert.Equal(t, got, "piped")
 
-	got, err = ReadPasswordFromReader(strings.NewReader("hunter2\n"))
+	got, err = ReadPassword(strings.NewReader("hunter2\n"))
 	assert.NilError(t, err)
 	assert.Equal(t, got, "hunter2\n")
 
-	_, err = ReadPasswordFromReader(strings.NewReader("  \n"))
+	_, err = ReadPassword(strings.NewReader("  \n"))
 	assert.ErrorContains(t, err, "empty password provided")
 
 	pipe := filepath.Join(t.TempDir(), "pw")
@@ -160,7 +160,7 @@ func TestReadInputAndPassword(t *testing.T) {
 	assert.NilError(t, err)
 	defer file.Close()
 
-	got, err = ReadPasswordFromReader(file)
+	got, err = ReadPassword(file)
 	assert.NilError(t, err)
 	assert.Equal(t, got, "from-file")
 }

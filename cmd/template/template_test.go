@@ -71,5 +71,5 @@ func TestTemplateShowAndApply(t *testing.T) {
 	assertHas(t, out, "Local Template ruff", "line-length = 88")
 
 	_, err = run(t, "apply", "ruff", "--path", project)
-	assert.ErrorContains(t, err, "file already exists")
+	assert.ErrorContains(t, err, ".ruff.toml exists, use --force to overwrite")
 }
