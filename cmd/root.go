@@ -53,7 +53,7 @@ func RootCmd() *cobra.Command {
 	root.SilenceErrors = true
 	root.SetHelpCommandGroupID(scripting)
 	root.SetCompletionCommandGroupID(scripting)
-	root.Flags().Bool("version", false, "Show the version of ws-cli")
+	root.Flags().BoolP("version", "v", false, "Show the version of ws-cli")
 
 	return root
 }

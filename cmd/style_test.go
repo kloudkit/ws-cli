@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+	"gotest.tools/v3/assert"
 )
 
 var (
@@ -19,6 +20,7 @@ var (
 	weakVerbs   = []string{"Display", "Retrieve", "Manage", "Interact"}
 	filler      = regexp.MustCompile(`(?i)—|–| - |;|\be\.g\.|\bi\.e\.|\b(we|our|us|please|simply|just|failed to)\b`)
 	twoMeanings = []string{"name"}
+	shorthands  = map[string]string{"help": "h", "follow": "f", "force": "f", "version": "v"}
 )
 
 const sentenceWords = 25
@@ -113,15 +115,13 @@ func TestMessagesFollowTheStyle(t *testing.T) {
 	}
 }
 
-func TestOnlyHelpHasAShorthand(t *testing.T) {
+func TestOnlyTheAgreedFlagsHaveAShorthand(t *testing.T) {
 	eachCommand(func(c *cobra.Command) {
 		c.InitDefaultHelpFlag()
 		c.InitDefaultVersionFlag()
 
 		c.Flags().VisitAll(func(f *pflag.Flag) {
-			if f.Shorthand != "" && f.Name != "help" {
-				t.Errorf("%s --%s has the shorthand -%s", c.CommandPath(), f.Name, f.Shorthand)
-			}
+			assert.Equal(t, f.Shorthand, shorthands[f.Name], "%s --%s", c.CommandPath(), f.Name)
 		})
 	})
 }

@@ -8,6 +8,7 @@ options:
       default: "false"
       usage: Never ask a question, fail instead
     - name: version
+      shorthand: v
       default: "false"
       usage: Show the version of ws-cli
 commands:
@@ -775,6 +776,7 @@ commands:
             - target
       options:
         - name: follow
+          shorthand: f
           default: "false"
           usage: Keep printing new lines until you stop
         - name: level
@@ -896,6 +898,7 @@ commands:
           usage: ws-cli secrets decrypt <value> [flags]
           options:
             - name: force
+              shorthand: f
               default: "false"
               usage: Overwrite existing files
             - name: json
@@ -961,6 +964,7 @@ commands:
             ```
           options:
             - name: force
+              shorthand: f
               default: "false"
               usage: Overwrite existing files
             - name: json
@@ -982,6 +986,7 @@ commands:
           usage: ws-cli secrets hash-password [flags]
           options:
             - name: force
+              shorthand: f
               default: "false"
               usage: Overwrite existing files
             - name: json
@@ -1006,6 +1011,7 @@ commands:
           usage: ws-cli secrets new-key [flags]
           options:
             - name: force
+              shorthand: f
               default: "false"
               usage: Overwrite existing files
             - name: json
@@ -1107,6 +1113,7 @@ commands:
             ```
           options:
             - name: force
+              shorthand: f
               default: "false"
               usage: Overwrite existing files
             - name: master
@@ -1266,6 +1273,7 @@ commands:
                 - path
           options:
             - name: force
+              shorthand: f
               default: "false"
               usage: Overwrite existing files
             - name: path

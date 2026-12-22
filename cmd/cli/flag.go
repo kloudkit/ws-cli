@@ -12,6 +12,7 @@ import (
 
 type Flag struct {
 	name, usage string
+	letter      string
 	value       any
 	bare        string
 	forAgents   bool
@@ -41,6 +42,11 @@ func Map(name, usage string) Flag {
 
 func (f Flag) Bare(value string) Flag {
 	f.bare = value
+	return f
+}
+
+func (f Flag) Letter(letter string) Flag {
+	f.letter = letter
 	return f
 }
 
@@ -78,7 +84,7 @@ func (fs Flags) register(cmd *cobra.Command, set *pflag.FlagSet) {
 	for _, f := range fs {
 		switch value := f.value.(type) {
 		case bool:
-			set.Bool(f.name, value, f.usage)
+			set.BoolP(f.name, f.letter, value, f.usage)
 		case string:
 			set.String(f.name, value, f.usage)
 		case int:

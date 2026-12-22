@@ -15,7 +15,7 @@ var Command = cli.Command{
 		{Note: "Read the metrics log", Line: "ws-cli logs --target metrics"},
 	},
 	Flags: cli.Flags{
-		cli.Bool("follow", "Keep printing new lines until you stop"),
+		cli.Bool("follow", "Keep printing new lines until you stop").Letter("f"),
 		cli.Int("tail", 0, "Show only this many lines from the end (0 for all)").ForAgents(),
 		cli.String("level", "", "Show only the lines of this level").OneOf("debug", "info", "warn", "error").ForAgents(),
 		cli.String("target", "main", "Log to read").OneOf(logger.Names()...).ForAgents(),
