@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"os/signal"
 	"strings"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/kloudkit/ws-cli/internals/mcp"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 type Run func(cmd *cobra.Command, args []string) error
@@ -22,15 +25,69 @@ const (
 )
 
 func New(use, since, short, long string, run Run) *cobra.Command {
-	return &cobra.Command{Use: use, Annotations: map[string]string{"since": since}, Short: short, Long: long, RunE: run}
+	return &cobra.Command{Use: use, Annotations: map[string]string{"since": since}, Short: short, Long: long, RunE: func(cmd *cobra.Command, args []string) error {
+		return Failed(run(cmd, args))
+	}}
 }
 
 func Group(use, since, short, long, example string, children ...*cobra.Command) *cobra.Command {
-	cmd := New(use, since, short, long, nil)
+	cmd := New(use, since, short, long, func(*cobra.Command, []string) error { return nil })
 	cmd.Example = example
+	cmd.Args = groupArgs
+	cmd.SuggestionsMinimumDistance = 2
 	cmd.AddCommand(children...)
 
 	return cmd
+}
+
+func groupArgs(cmd *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return pflag.ErrHelp
+	}
+
+	return unknownCommand(cmd, args[0])
+}
+
+func unknownCommand(cmd *cobra.Command, name string) error {
+	message := fmt.Sprintf("unknown command %q for %q", name, cmd.CommandPath())
+	if suggestions := cmd.SuggestionsFor(name); len(suggestions) > 0 {
+		message += "\n\nDid you mean this?\n\t" + strings.Join(suggestions, "\n\t")
+	}
+
+	return errors.New(message)
+}
+
+func FlagError(cmd *cobra.Command, err error) error {
+	if args := cmd.Flags().Args(); cmd.HasSubCommands() && len(args) > 0 {
+		return unknownCommand(cmd, args[0])
+	}
+
+	return err
+}
+
+type failure struct{ error }
+
+func (f failure) Unwrap() error { return f.error }
+
+func Failed(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return failure{err}
+}
+
+func ExitCode(err error) int {
+	var failed failure
+
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &failed):
+		return 1
+	}
+
+	return 2
 }
 
 func MCP(cmd *cobra.Command, access mcp.Access, opts ...MCPOption) *cobra.Command {

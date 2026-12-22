@@ -89,11 +89,37 @@ func WriteSecureFile(filePath string, content []byte, modeStr string, force bool
 		return fmt.Errorf("failed to create parent directory: %w", err)
 	}
 
-	if err := os.WriteFile(filePath, content, fileMode); err != nil {
+	file, err := os.OpenFile(filePath, os.O_WRONLY|os.O_CREATE, fileMode)
+	if err != nil {
+		return fmt.Errorf("failed to open file: %w", err)
+	}
+
+	if err := errors.Join(overwrite(file, content, fileMode), file.Close()); err != nil {
 		return fmt.Errorf("failed to write to file: %w", err)
 	}
 
-	return os.Chmod(filePath, fileMode)
+	return nil
+}
+
+func overwrite(file *os.File, content []byte, mode fs.FileMode) error {
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+
+	if info.Mode().IsRegular() {
+		if err := file.Chmod(mode); err != nil {
+			return err
+		}
+
+		if err := file.Truncate(0); err != nil {
+			return err
+		}
+	}
+
+	_, err = file.Write(content)
+
+	return err
 }
 
 func ReadInput(arg string, reader io.Reader) (string, error) {

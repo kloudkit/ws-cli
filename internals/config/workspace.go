@@ -9,12 +9,10 @@ import (
 	"time"
 )
 
-const (
-	DefaultEnvReferencePath = "/etc/workspace/env.json"
-	DefaultStatePath        = "/var/lib/workspace/state"
-)
+const DefaultEnvReferencePath = "/etc/workspace/env.json"
 
 var (
+	DefaultStatePath       = "/var/lib/workspace/state"
 	DefaultManifestPath    = "/var/lib/workspace/manifest.json"
 	DefaultProductJSONPath = "/usr/lib/workspace/vscode/product.json"
 )

@@ -66,6 +66,29 @@ func TestWriteSecureFile(t *testing.T) {
 	}
 }
 
+func TestWriteSecureFileKeepsLinksAndDevices(t *testing.T) {
+	dir := t.TempDir()
+	target, link := filepath.Join(dir, "target"), filepath.Join(dir, "link")
+	assert.NilError(t, os.WriteFile(target, []byte("a longer original"), 0o644))
+	assert.NilError(t, os.Symlink(target, link))
+
+	assert.NilError(t, WriteSecureFile(link, []byte("new"), "", true))
+
+	data, err := os.ReadFile(target)
+	assert.NilError(t, err)
+	assert.Equal(t, string(data), "new")
+
+	info, err := os.Lstat(link)
+	assert.NilError(t, err)
+	assert.Assert(t, info.Mode()&os.ModeSymlink != 0)
+
+	info, err = os.Stat(target)
+	assert.NilError(t, err)
+	assert.Equal(t, info.Mode().Perm(), DefaultFileMode)
+
+	assert.NilError(t, WriteSecureFile("/dev/null", []byte("gone"), "", true))
+}
+
 func TestCopyFile(t *testing.T) {
 	dir := t.TempDir()
 	source, dest := filepath.Join(dir, "source.txt"), filepath.Join(dir, "dest.txt")

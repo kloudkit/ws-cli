@@ -516,7 +516,7 @@ func init() {
 		styles.WrapOutput(cmd)
 
 		if env.IsSSHSession() {
-			return errNoEditorOverSSH
+			return cli.Failed(errNoEditorOverSSH)
 		}
 
 		return config.Bootstrap()

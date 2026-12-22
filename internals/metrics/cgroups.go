@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const cgroupRoot = "/sys/fs/cgroup"
+var CgroupRoot = "/sys/fs/cgroup"
 
 type CPUStats struct {
 	UsageSeconds     float64
@@ -60,7 +60,7 @@ type PressureStats struct {
 
 func GetCPUStats() (*CPUStats, error) {
 	if cgroupsV2() {
-		kv, err := parseKVStats(cgroupRoot + "/cpu.stat")
+		kv, err := parseKVStats(CgroupRoot + "/cpu.stat")
 		if err != nil {
 			return nil, fmt.Errorf("failed to read cpu.stat: %w", err)
 		}
@@ -76,7 +76,7 @@ func GetCPUStats() (*CPUStats, error) {
 	}
 
 	var err error
-	for _, dir := range []string{cgroupRoot + "/cpu", cgroupRoot + "/cpuacct"} {
+	for _, dir := range []string{CgroupRoot + "/cpu", CgroupRoot + "/cpuacct"} {
 		var usage uint64
 		if usage, err = readUint64FromFile(dir + "/cpuacct.usage"); err == nil {
 			kv, _ := parseKVStats(dir + "/cpuacct.stat")
@@ -113,37 +113,37 @@ func GetCPUUsagePercent() (float64, *CPUStats, error) {
 
 func GetMemoryStats() (*MemoryStats, error) {
 	if !cgroupsV2() {
-		usage, err := readUint64FromFile(cgroupRoot + "/memory/memory.usage_in_bytes")
+		usage, err := readUint64FromFile(CgroupRoot + "/memory/memory.usage_in_bytes")
 		if err != nil {
 			return nil, fmt.Errorf("failed to read memory.usage_in_bytes: %w", err)
 		}
 
 		stats := &MemoryStats{UsageBytes: usage, RSSBytes: rssFromStatus()}
-		if limit := readUint(cgroupRoot + "/memory/memory.limit_in_bytes"); limit < 1<<62 {
+		if limit := readUint(CgroupRoot + "/memory/memory.limit_in_bytes"); limit < 1<<62 {
 			stats.LimitBytes = limit
 		}
 
 		return stats, nil
 	}
 
-	usage, err := readUint64FromFile(cgroupRoot + "/memory.current")
+	usage, err := readUint64FromFile(CgroupRoot + "/memory.current")
 	if err != nil {
 		return nil, fmt.Errorf("failed to read memory.current: %w", err)
 	}
 
-	kv, _ := parseKVStats(cgroupRoot + "/memory.stat")
-	events, _ := parseKVStats(cgroupRoot + "/memory.events")
+	kv, _ := parseKVStats(CgroupRoot + "/memory.stat")
+	events, _ := parseKVStats(CgroupRoot + "/memory.events")
 
 	stats := &MemoryStats{
 		UsageBytes:     usage,
-		LimitBytes:     readUint(cgroupRoot + "/memory.max"),
+		LimitBytes:     readUint(CgroupRoot + "/memory.max"),
 		RSSBytes:       kv["anon"],
 		AnonBytes:      kv["anon"],
 		CacheBytes:     kv["file"],
 		KernelBytes:    kv["kernel"],
 		SlabBytes:      kv["slab"],
-		SwapBytes:      readUint(cgroupRoot + "/memory.swap.current"),
-		SwapLimitBytes: readUint(cgroupRoot + "/memory.swap.max"),
+		SwapBytes:      readUint(CgroupRoot + "/memory.swap.current"),
+		SwapLimitBytes: readUint(CgroupRoot + "/memory.swap.max"),
 		OOMEvents:      events["oom"],
 		OOMKillEvents:  events["oom_kill"],
 		MaxEvents:      events["max"],
@@ -161,9 +161,9 @@ func rssFromStatus() uint64 {
 }
 
 func GetPIDStats() (*PIDStats, error) {
-	dir := cgroupRoot + "/pids"
+	dir := CgroupRoot + "/pids"
 	if cgroupsV2() {
-		dir = cgroupRoot
+		dir = CgroupRoot
 	}
 
 	current, err := readUint64FromFile(dir + "/pids.current")
@@ -178,8 +178,8 @@ func GetIOStats() (*IOStats, error) {
 	stats := &IOStats{}
 
 	if !cgroupsV2() {
-		parseBlkIO(cgroupRoot+"/blkio/blkio.throttle.io_service_bytes", &stats.ReadBytesTotal, &stats.WriteBytesTotal)
-		parseBlkIO(cgroupRoot+"/blkio/blkio.throttle.io_serviced", &stats.ReadOpsTotal, &stats.WriteOpsTotal)
+		parseBlkIO(CgroupRoot+"/blkio/blkio.throttle.io_service_bytes", &stats.ReadBytesTotal, &stats.WriteBytesTotal)
+		parseBlkIO(CgroupRoot+"/blkio/blkio.throttle.io_serviced", &stats.ReadOpsTotal, &stats.WriteOpsTotal)
 
 		return stats, nil
 	}
@@ -191,7 +191,7 @@ func GetIOStats() (*IOStats, error) {
 		"wios":   &stats.WriteOpsTotal,
 	}
 
-	err := scanFields(cgroupRoot+"/io.stat", 0, func(fields []string) {
+	err := scanFields(CgroupRoot+"/io.stat", 0, func(fields []string) {
 		for _, field := range fields[1:] {
 			key, value, _ := strings.Cut(field, "=")
 			if counter, ok := counters[key]; ok {
@@ -221,15 +221,15 @@ func parseBlkIO(path string, read, write *uint64) {
 func GetPressureStats() (*PressureStats, error) {
 	stats := &PressureStats{}
 
-	stats.CPUWaitingSeconds, stats.CPUStalledSeconds = parsePressure(cgroupRoot + "/cpu.pressure")
-	stats.MemoryWaitingSeconds, stats.MemoryStalledSeconds = parsePressure(cgroupRoot + "/memory.pressure")
-	stats.IOWaitingSeconds, stats.IOStalledSeconds = parsePressure(cgroupRoot + "/io.pressure")
+	stats.CPUWaitingSeconds, stats.CPUStalledSeconds = parsePressure(CgroupRoot + "/cpu.pressure")
+	stats.MemoryWaitingSeconds, stats.MemoryStalledSeconds = parsePressure(CgroupRoot + "/memory.pressure")
+	stats.IOWaitingSeconds, stats.IOStalledSeconds = parsePressure(CgroupRoot + "/io.pressure")
 
 	return stats, nil
 }
 
 func IsPressureAvailable() bool {
-	_, err := os.Stat(cgroupRoot + "/cpu.pressure")
+	_, err := os.Stat(CgroupRoot + "/cpu.pressure")
 	return err == nil
 }
 
@@ -254,7 +254,7 @@ func parsePressure(path string) (some, full float64) {
 }
 
 var cgroupsV2 = sync.OnceValue(func() bool {
-	_, err := os.Stat(cgroupRoot + "/cgroup.controllers")
+	_, err := os.Stat(CgroupRoot + "/cgroup.controllers")
 	return err == nil
 })
 

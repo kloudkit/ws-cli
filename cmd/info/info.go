@@ -56,10 +56,15 @@ var envCmd = cli.New("env", "0.2.0", "Display effective workspace environment va
 		out := cmd.OutOrStdout()
 		all := env.GetAll()
 
+		reference, err := config.LoadEnvReference()
+		if err != nil {
+			return err
+		}
+
 		var rows [][]string
 		for _, key := range slices.Sorted(maps.Keys(all)) {
 			if strings.HasPrefix(key, "WS_") {
-				rows = append(rows, []string{key, all[key]})
+				rows = append(rows, []string{key, reference.Display(key, all[key])})
 			}
 		}
 
@@ -106,8 +111,7 @@ var metricsCmd = cli.MCP(cli.New("metrics", "0.2.0", "Display workspace metrics"
 
 		m, err := metrics.GetWorkspaceSummary(includeGPU)
 		if err != nil {
-			styles.PrintWarning(out, "Could not read workspace metrics")
-			return nil
+			return fmt.Errorf("cannot read the workspace metrics: %w", err)
 		}
 
 		memory := styles.FormatBytes(m.MemoryUsed) + " " + styles.Aside("no limit")
@@ -148,8 +152,7 @@ var uptimeCmd = cli.MCP(cli.New("uptime", "0.2.0", "Display the workspace uptime
 
 		started, err := config.GetInitializedTime()
 		if err != nil {
-			styles.PrintWarning(out, "Could not read workspace startup time")
-			return nil
+			return fmt.Errorf("cannot read the workspace start time: %w", err)
 		}
 
 		running := time.Since(started)

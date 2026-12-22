@@ -67,7 +67,7 @@ func walk(c *cobra.Command) (Command, error) {
 		return Command{}, fmt.Errorf("%s: %w", c.CommandPath(), err)
 	}
 
-	if c.Runnable() {
+	if !c.HasSubCommands() && c.Runnable() {
 		command.Usage = c.UseLine()
 	}
 

@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"charm.land/fang/v2"
+	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/cmd/clip"
 	"github.com/kloudkit/ws-cli/cmd/editor"
 	"github.com/kloudkit/ws-cli/cmd/feature"
@@ -49,12 +50,13 @@ func Execute() {
 		fang.WithoutManpage(),
 	}
 
-	if err := fang.Execute(ctx, rootCmd, fangOptions...); err != nil {
-		os.Exit(1)
+	if code := cli.ExitCode(fang.Execute(ctx, rootCmd, fangOptions...)); code != 0 {
+		os.Exit(code)
 	}
 }
 
 func init() {
+	rootCmd.SetFlagErrorFunc(cli.FlagError)
 	rootCmd.AddCommand(
 		clip.ClipCmd,
 		editor.EditorCmd,

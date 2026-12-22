@@ -1,34 +1,36 @@
 package config
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/kloudkit/ws-cli/internals/env"
-	"go.yaml.in/yaml/v4"
 )
 
 type Property struct {
-	Type            string  `yaml:"type"`
-	Default         *string `yaml:"-"`
-	Delimiter       string  `yaml:"delimiter"`
-	Pattern         string  `yaml:"pattern"`
-	Description     string  `yaml:"description"`
-	LongDescription string  `yaml:"longDescription"`
-	Secret          bool    `yaml:"secret"`
-	FromFile        bool    `yaml:"fromFile"`
-	Group           string  `yaml:"-"`
-	Name            string  `yaml:"-"`
+	Type            string  `json:"type"`
+	Default         *string `json:"-"`
+	Delimiter       string  `json:"delimiter"`
+	Pattern         string  `json:"pattern"`
+	Description     string  `json:"description"`
+	LongDescription string  `json:"longDescription"`
+	Secret          bool    `json:"secret"`
+	FromFile        bool    `json:"fromFile"`
+	Group           string  `json:"-"`
+	Name            string  `json:"-"`
 }
 
 type Deprecation struct {
-	Use     string `yaml:"use"`
-	Message string `yaml:"message"`
-	Removed string `yaml:"removed"`
+	Use     string `json:"use"`
+	Message string `json:"message"`
+	Removed string `json:"removed"`
 }
 
 type EnvReference struct {
@@ -41,8 +43,16 @@ func RuntimeKey(group, prop string) string {
 	return "WS_" + strings.ToUpper(group) + "_" + strings.ToUpper(prop)
 }
 
+var references sync.Map
+
 func LoadEnvReference() (*EnvReference, error) {
 	path := env.String("WS__INTERNAL_ENV_REFERENCE", DefaultEnvReferencePath)
+	load, _ := references.LoadOrStore(path, sync.OnceValues(func() (*EnvReference, error) { return readEnvReference(path) }))
+
+	return load.(func() (*EnvReference, error))()
+}
+
+func readEnvReference(path string) (*EnvReference, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read [%s]: %w", path, err)
@@ -54,13 +64,15 @@ func parseEnvReference(data []byte) (*EnvReference, error) {
 	var raw struct {
 		Envs map[string]struct {
 			Properties map[string]struct {
-				Property `yaml:",inline"`
-				Default  any `yaml:"default"`
-			} `yaml:"properties"`
-		} `yaml:"envs"`
-		Deprecated map[string]Deprecation `yaml:"deprecated"`
+				Property
+				Default any `json:"default"`
+			} `json:"properties"`
+		} `json:"envs"`
+		Deprecated map[string]Deprecation `json:"deprecated"`
 	}
-	if err := yaml.Unmarshal(data, &raw); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	if err := decoder.Decode(&raw); err != nil {
 		return nil, fmt.Errorf("cannot parse env reference: %w", err)
 	}
 

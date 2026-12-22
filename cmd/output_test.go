@@ -10,11 +10,21 @@ import (
 	"github.com/kloudkit/ws-cli/cmd"
 	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/docs"
+	"github.com/kloudkit/ws-cli/internals/metrics"
 	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
 
 const helperArgsEnv = "CLI_TEST_HELPER_ARGS"
+
+func useHelperPaths() {
+	config.DefaultManifestPath = os.Getenv("CLI_TEST_HELPER_MANIFEST")
+	config.DefaultStatePath = os.Getenv("CLI_TEST_HELPER_STATE")
+
+	if root := os.Getenv("CLI_TEST_HELPER_CGROUPS"); root != "" {
+		metrics.CgroupRoot = root
+	}
+}
 
 func TestHelperProcess(t *testing.T) {
 	args := os.Getenv(helperArgsEnv)
@@ -22,7 +32,7 @@ func TestHelperProcess(t *testing.T) {
 		return
 	}
 
-	config.DefaultManifestPath = os.Getenv("CLI_TEST_HELPER_MANIFEST")
+	useHelperPaths()
 
 	os.Args = append([]string{"ws-cli"}, strings.Split(args, "\x1f")...)
 	cmd.RootCmd().SetArgs(os.Args[1:])
@@ -43,7 +53,7 @@ func TestMain(m *testing.M) {
 	}
 
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-test.") {
-		config.DefaultManifestPath = os.Getenv("CLI_TEST_HELPER_MANIFEST")
+		useHelperPaths()
 		cmd.Execute()
 		os.Exit(0)
 	}
@@ -64,6 +74,10 @@ func installWorkspace(t *testing.T) *workspace {
 
 	manifest := filepath.Join(dir, "manifest.json")
 	assert.NilError(t, os.WriteFile(manifest, []byte(`{"version":"0.5.2"}`), 0o644))
+
+	state := filepath.Join(dir, "state")
+	assert.NilError(t, os.MkdirAll(state, 0o755))
+	assert.NilError(t, os.WriteFile(filepath.Join(state, "initialized"), []byte("2026-10-11T10:00:00Z\n"), 0o644))
 
 	logs := filepath.Join(dir, "logs")
 	assert.NilError(t, os.MkdirAll(logs, 0o755))
@@ -87,6 +101,7 @@ func installWorkspace(t *testing.T) *workspace {
 			"PATH=" + os.Getenv("PATH"),
 			"HOME=" + home,
 			"CLI_TEST_HELPER_MANIFEST=" + manifest,
+			"CLI_TEST_HELPER_STATE=" + state,
 			"WS__INTERNAL_ENV_REFERENCE=" + testutil.EnvFixture,
 			"WS_LOGGING_DIR=" + logs,
 		},
