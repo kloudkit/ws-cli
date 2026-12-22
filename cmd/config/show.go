@@ -137,8 +137,6 @@ func undeclared(reference *config.EnvReference) []string {
 	}
 	slices.Sort(names)
 
-	slices.Sort(names)
-
 	return names
 }
 

@@ -56,7 +56,7 @@ type peer struct {
 
 var (
 	editorPeer = peer{"the workspace editor", errNoEditor}
-	serverPeer = peer{"the workspace server", errNoServer}
+	serverPeer = peer{"the workspace server", errors.New("cannot reach the workspace server's session socket; is the editor running?")}
 )
 
 func (p peer) requestError(err error, wait time.Duration) error {
@@ -191,10 +191,6 @@ func send(window, kind string, request any, wait time.Duration) ([]byte, error) 
 
 	return data, nil
 }
-
-var errNoServer = errors.New(
-	"cannot reach the workspace server's session socket; is the editor running?",
-)
 
 func sessionRequest(wait time.Duration, method, path string, body any) (*http.Response, error) {
 	var reader io.Reader
