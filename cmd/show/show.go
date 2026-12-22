@@ -283,7 +283,7 @@ func makeValueCmd(use, short, long, title, label string, getter func() (string, 
 }
 
 var pathLogCmd = cli.MCP(cli.New("log <NAME>", "0.8.0", "Display the path of a workspace log file",
-	"Print the path of a workspace daemon's log file under the logging directory: main, metrics, docker or cloudflared.",
+	"Print the path of a workspace daemon's log file under the logging directory: main, metrics, mcp, docker or cloudflared.",
 	func(cmd *cobra.Command, args []string) error {
 		logPath, err := logger.Path(args[0])
 		if err != nil {

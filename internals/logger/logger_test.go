@@ -282,5 +282,5 @@ func TestReaderTargets(t *testing.T) {
 	assert.ErrorContains(t, err, "log file not found")
 
 	_, err = NewReader(0, "", "bogus")
-	assert.Error(t, err, `unknown log "bogus" (valid: main, metrics, docker, cloudflared)`)
+	assert.Error(t, err, `unknown log "bogus" (valid: main, metrics, mcp, docker, cloudflared)`)
 }
