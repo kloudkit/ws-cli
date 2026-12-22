@@ -99,6 +99,18 @@ func installWorkspace(t *testing.T) *workspace {
 		assert.NilError(t, os.WriteFile(filepath.Join(features, name+".yaml"), []byte(playbook), 0o644))
 	}
 
+	cgroups := filepath.Join(dir, "cgroups")
+	assert.NilError(t, os.MkdirAll(cgroups, 0o755))
+	for name, content := range map[string]string{
+		"cgroup.controllers": "cpu memory\n",
+		"cpu.stat":           "usage_usec 1000000\nuser_usec 600000\nsystem_usec 400000\n",
+		"memory.current":     "1073741824\n",
+		"memory.max":         "4294967296\n",
+		"memory.stat":        "anon 536870912\nfile 268435456\n",
+	} {
+		assert.NilError(t, os.WriteFile(filepath.Join(cgroups, name), []byte(content), 0o644))
+	}
+
 	home := filepath.Join(dir, "home")
 	assert.NilError(t, os.MkdirAll(home, 0o755))
 
@@ -110,6 +122,7 @@ func installWorkspace(t *testing.T) *workspace {
 			"HOME=" + home,
 			"CLI_TEST_HELPER_MANIFEST=" + manifest,
 			"CLI_TEST_HELPER_STATE=" + state,
+			"CLI_TEST_HELPER_CGROUPS=" + cgroups,
 			"WS__INTERNAL_ENV_REFERENCE=" + testutil.EnvFixture,
 			"WS_LOGGING_DIR=" + logs,
 			"WS_FEATURES_DIR=" + features,
