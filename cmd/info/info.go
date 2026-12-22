@@ -98,7 +98,7 @@ var metricsCmd = cli.Command{
 			return cli.Result{}, err
 		}
 
-		return cli.Result{Data: summary, Text: metricsTable(summary).Print}, nil
+		return cli.Result{Data: summary, Text: metricsTable(summary, history{}).Print}, nil
 	},
 }
 
@@ -111,15 +111,17 @@ func readMetrics(gpu bool) (*metrics.WorkspaceSummary, error) {
 	return summary, nil
 }
 
-func metricsTable(m *metrics.WorkspaceSummary) *styles.Table {
+type history struct{ cpu, memory string }
+
+func metricsTable(m *metrics.WorkspaceSummary, past history) *styles.Table {
 	memory := styles.FormatBytes(m.MemoryUsed) + " " + styles.Aside("no limit")
 	if m.MemoryTotal > 0 {
 		memory = usage(m.MemoryUsed, m.MemoryTotal)
 	}
 
 	table := styles.NewTable().Title("Metrics").Rows(
-		[]string{"CPU", fmt.Sprintf("%.1f%% %s", m.CPUUsage, styles.Muted.Render("· "+styles.FormatCPUTime(m.CPUSeconds)+" CPU time"))},
-		[]string{"Memory", memory},
+		[]string{"CPU", fmt.Sprintf("%s %.1f%% %s", styles.Bar(m.CPUUsage/100), m.CPUUsage, styles.Muted.Render("· "+styles.FormatCPUTime(m.CPUSeconds)+" CPU time")) + past.cpu},
+		[]string{"Memory", memory + past.memory},
 		[]string{"Memory RSS", styles.FormatBytes(m.MemoryRSS)},
 		[]string{"Disk", usage(m.DiskUsed, m.DiskTotal)},
 		[]string{"File Descriptors", styles.FormatCount(m.FDOpen) + " open " + styles.Muted.Render("· limit "+styles.FormatCount(m.FDLimit)+" per process")},
@@ -133,7 +135,7 @@ func metricsTable(m *metrics.WorkspaceSummary) *styles.Table {
 	}
 
 	return table.Rows(
-		[]string{"GPU Utilization", fmt.Sprintf("%.0f%%", m.GPU.UtilizationRatio*100)},
+		[]string{"GPU Utilization", fmt.Sprintf("%s %.0f%%", styles.Bar(m.GPU.UtilizationRatio), m.GPU.UtilizationRatio*100)},
 		[]string{"GPU Memory", usage(m.GPU.MemoryUsedBytes, m.GPU.MemoryTotalBytes)},
 		[]string{"GPU Temperature", fmt.Sprintf("%.0f°C", m.GPU.TemperatureCelsius)},
 		[]string{"GPU Power", fmt.Sprintf("%.1f W", m.GPU.PowerWatts)},
@@ -141,7 +143,15 @@ func metricsTable(m *metrics.WorkspaceSummary) *styles.Table {
 }
 
 func usage(used, total uint64) string {
-	return fmt.Sprintf("%s / %s %s", styles.FormatBytes(used), styles.FormatBytes(total), styles.Aside(styles.FormatPercent(used, total)))
+	return fmt.Sprintf("%s %s / %s %s", styles.Bar(share(used, total)), styles.FormatBytes(used), styles.FormatBytes(total), styles.Aside(styles.FormatPercent(used, total)))
+}
+
+func share(used, total uint64) float64 {
+	if total == 0 {
+		return 0
+	}
+
+	return float64(used) / float64(total)
 }
 
 type uptime struct {
@@ -179,12 +189,12 @@ var uptimeCmd = cli.Command{
 func status(running time.Duration) string {
 	switch {
 	case running.Hours() >= 36:
-		return styles.Warning.Render("Long running")
+		return styles.Dot(styles.Warning, "Long running")
 	case running.Hours() >= 1:
-		return styles.Info.Render("Active")
+		return styles.Dot(styles.Info, "Active")
 	}
 
-	return styles.Success.Render("Recently started")
+	return styles.Dot(styles.Success, "Recently started")
 }
 
 var Group = cli.Group{

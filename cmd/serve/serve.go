@@ -70,7 +70,7 @@ var dirCmd = cli.Command{
 
 		announce := func() {
 			styles.PrintTitle(ctx.Out(), "Static Server")
-			styles.PrintKeyValues(ctx.Out(), styles.Pair{Key: "URL", Value: site.url()}, styles.Pair{Key: "Root", Value: root})
+			styles.PrintKeyValues(ctx.Out(), styles.Pair{Key: "URL", Value: styles.Link(site.url())}, styles.Pair{Key: "Root", Value: root})
 		}
 
 		if ctx.Bool("share") {
@@ -137,7 +137,7 @@ var metricsCmd = cli.Command{
 		defer stop()
 
 		styles.PrintTitle(ctx.Out(), "Metrics Server")
-		styles.PrintKeyValues(ctx.Out(), styles.Pair{Key: "URL", Value: exporter.url()})
+		styles.PrintKeyValues(ctx.Out(), styles.Pair{Key: "URL", Value: styles.Link(exporter.url())})
 		fmt.Fprintln(ctx.Out())
 		styles.PrintSubHeader(ctx.Out(), "Collectors")
 		styles.PrintBullets(ctx.Out(), built.Expanded)

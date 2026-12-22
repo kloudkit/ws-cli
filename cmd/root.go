@@ -23,6 +23,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const scripting = "Scripting"
+
 var group = cli.Group{
 	Use:     "ws-cli",
 	Short:   "⚡ CLI companion to charge the workspace batteries",
@@ -34,19 +36,12 @@ var group = cli.Group{
 
 		return config.Bootstrap()
 	},
-	Commands: []cli.Node{
-		clip.Group,
-		configcmd.Group,
-		editor.Group,
-		feature.Group,
-		port.Group,
-		serve.Group,
-		template.Group,
-		info.Group,
-		log.Group,
-		logs.Command,
-		secrets.Group,
-		seed.Group,
+	Sections: []cli.Section{
+		{Title: "Inspect", Commands: []cli.Node{info.Group, logs.Command}},
+		{Title: "Configure", Commands: []cli.Node{configcmd.Group, feature.Group, secrets.Group, seed.Group, template.Group}},
+		{Title: "Editor", Commands: []cli.Node{clip.Group, editor.Group}},
+		{Title: "Share", Commands: []cli.Node{port.Group, serve.Group}},
+		{Title: scripting, Commands: []cli.Node{log.Group}},
 	},
 }
 
@@ -54,6 +49,8 @@ func RootCmd() *cobra.Command {
 	root := group.Build()
 	root.Version = info.Version()
 	root.SilenceErrors = true
+	root.SetHelpCommandGroupID(scripting)
+	root.SetCompletionCommandGroupID(scripting)
 	root.Flags().Bool("version", false, "Show the version of ws-cli")
 
 	return root

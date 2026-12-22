@@ -33,6 +33,7 @@ type Command struct {
 	Raw        bool
 	Complete   func(*Context) []string
 	Ask        string
+	Busy       string
 	Run        func(*Context) error
 	Result     func(*Context) (Result, error)
 }
@@ -69,7 +70,7 @@ func (c Command) Build() *cobra.Command {
 
 	run := c.Run
 	if c.Result != nil {
-		run = func(ctx *Context) error { return present(ctx, c.Result) }
+		run = func(ctx *Context) error { return present(ctx, c.Busy, c.Result) }
 	}
 
 	validate := cmd.Args
@@ -120,6 +121,12 @@ type Group struct {
 	Flags      Flags
 	Before     func(*Context) error
 	Commands   []Node
+	Sections   []Section
+}
+
+type Section struct {
+	Title    string
+	Commands []Node
 }
 
 func init() { cobra.EnableTraverseRunHooks = true }
@@ -150,6 +157,16 @@ func (g Group) Build() *cobra.Command {
 
 	for _, child := range g.Commands {
 		cmd.AddCommand(child.Build())
+	}
+
+	for _, section := range g.Sections {
+		cmd.AddGroup(&cobra.Group{ID: section.Title, Title: section.Title})
+
+		for _, node := range section.Commands {
+			child := node.Build()
+			child.GroupID = section.Title
+			cmd.AddCommand(child)
+		}
 	}
 
 	return cmd

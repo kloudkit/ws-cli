@@ -54,6 +54,13 @@ func (t *Table) RenderWidth(maxWidth int) string {
 		for j := range widths {
 			if j < len(row) {
 				wrapped[i][j] = wrapCell(row[j], widths[j])
+				if isURL(row[j]) {
+					lines := strings.Split(wrapped[i][j], "\n")
+					for k := range lines {
+						lines[k] = linkTo(row[j], lines[k])
+					}
+					wrapped[i][j] = strings.Join(lines, "\n")
+				}
 			}
 		}
 	}

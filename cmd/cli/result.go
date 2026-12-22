@@ -18,8 +18,15 @@ func Empty(data any, message string) Result {
 	return Result{Data: data, Text: func(out io.Writer) { styles.PrintEmpty(out, message) }}
 }
 
-func present(ctx *Context, produce func(*Context) (Result, error)) error {
+func present(ctx *Context, busy string, produce func(*Context) (Result, error)) error {
+	stop := func() {}
+	if busy != "" {
+		stop = styles.Spin(busy)
+	}
+
 	result, err := produce(ctx)
+	stop()
+
 	notes := ctx.Out()
 
 	switch {

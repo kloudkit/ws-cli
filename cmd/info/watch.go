@@ -24,6 +24,8 @@ type sample struct {
 type watcher struct {
 	gpu    bool
 	latest sample
+	cpu    []float64
+	memory []float64
 }
 
 func watchMetrics(gpu bool) error {
@@ -58,6 +60,9 @@ func (w watcher) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			return w, tea.Quit
 		}
 
+		w.cpu = append(w.cpu, message.summary.CPUUsage/100)
+		w.memory = append(w.memory, share(message.summary.MemoryUsed, message.summary.MemoryTotal))
+
 		return w, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return w.read() })
 	case tea.KeyPressMsg:
 		switch message.String() {
@@ -69,13 +74,22 @@ func (w watcher) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	return w, nil
 }
 
+func (w watcher) past() history {
+	past := history{cpu: "\n" + styles.Spark(w.cpu)}
+	if w.latest.summary.MemoryTotal > 0 {
+		past.memory = "\n" + styles.Spark(w.memory)
+	}
+
+	return past
+}
+
 func (w watcher) View() tea.View {
 	if w.latest.summary == nil {
 		return tea.NewView("")
 	}
 
 	var screen bytes.Buffer
-	metricsTable(w.latest.summary).Print(&screen)
+	metricsTable(w.latest.summary, w.past()).Print(&screen)
 	styles.PrintMuted(&screen, "Press q to stop")
 
 	return tea.NewView(screen.String())

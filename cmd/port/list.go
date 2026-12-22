@@ -8,12 +8,15 @@ import (
 	"strconv"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/internals/port"
 	"github.com/kloudkit/ws-cli/internals/styles"
 )
 
 const unknown = "unknown"
+
+var visibilityStyles = map[string]lipgloss.Style{"public": styles.Success, "private": styles.Muted, unknown: styles.Warning}
 
 type survey struct {
 	listeners []port.Listener
@@ -34,7 +37,7 @@ type entry struct {
 }
 
 func (e entry) cells() []string {
-	visibility := e.Visibility
+	visibility := styles.Dot(visibilityStyles[e.Visibility], e.Visibility)
 	if e.SharedBy != "" {
 		visibility += " (" + e.SharedBy + ")"
 	}

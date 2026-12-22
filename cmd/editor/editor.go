@@ -24,7 +24,7 @@ var errNoEditorOverSSH = errors.New(
 
 func query[T any](use, short, long string, fetch func(*cli.Context) (T, error), render func(T) cli.Result) cli.Command {
 	return cli.Command{
-		Use: use, Since: "0.5.0", Short: short, Long: long, MCP: cli.ReadTool(),
+		Use: use, Since: "0.5.0", Short: short, Long: long, MCP: cli.ReadTool(), Busy: "Asking the editor",
 		Result: func(ctx *cli.Context) (cli.Result, error) {
 			value, err := fetch(ctx)
 			if err != nil {

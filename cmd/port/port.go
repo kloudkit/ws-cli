@@ -20,7 +20,7 @@ func PrintShared(out io.Writer, shared port.Event) {
 
 	pairs := []styles.Pair{{Key: "Port", Value: strconv.Itoa(shared.Port)}, {Key: "Access", Value: shared.Access}}
 	for _, url := range shared.URLs {
-		pairs = append(pairs, styles.Pair{Key: "URL", Value: url})
+		pairs = append(pairs, styles.Pair{Key: "URL", Value: styles.Link(url)})
 	}
 
 	styles.PrintKeyValues(out, pairs...)
@@ -111,6 +111,7 @@ var listCmd = cli.Command{
 	Short: "List the listening ports and which are public",
 	Long:  "List the TCP ports listening in the workspace, other than the editor's own, whether each one is public or private, its public URLs, and its state in the editor's Ports tab.",
 	MCP:   cli.ReadTool(),
+	Busy:  "Reading the ports",
 	Result: func(*cli.Context) (cli.Result, error) {
 		listeners, err := port.Listeners()
 		if err != nil {

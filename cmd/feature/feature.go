@@ -133,6 +133,7 @@ var listCmd = cli.Command{
 	Aliases: []string{"ls"},
 	Flags:   cli.Flags{rootFlag, storeFlag},
 	MCP:     cli.ReadTool(),
+	Busy:    "Reading the features",
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		found, err := features.ListFeatures(featureDirs(ctx))
 		if err != nil {
@@ -184,6 +185,7 @@ var showCmd = cli.Command{
 	Flags:      cli.Flags{rootFlag, storeFlag},
 	MCP:        cli.ReadTool(),
 	Complete:   names,
+	Busy:       "Reading the feature",
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		var warnings []string
 
@@ -235,6 +237,7 @@ var storesCmd = cli.Command{
 	Short: "Show the feature stores and whether each answers",
 	Long:  "List the OCI channels in WS_FEATURES_STORES, in priority order, and whether each registry answers.",
 	MCP:   cli.ReadTool().When("features.stores"),
+	Busy:  "Asking the feature stores",
 	Result: func(*cli.Context) (cli.Result, error) {
 		channels, err := features.Stores()
 		if err != nil {
@@ -248,11 +251,11 @@ var storesCmd = cli.Command{
 		stores, items := make([]store, len(channels)), make([]styles.DescriptionItem, len(channels))
 		for i, channel := range channels {
 			stores[i] = store{URL: channel, Reachable: true}
-			items[i] = styles.DescriptionItem{Name: channel, Description: "answers"}
+			items[i] = styles.DescriptionItem{Name: channel, Description: styles.Dot(styles.Success, "answers")}
 
 			if err := features.Probe(channel); err != nil {
 				stores[i] = store{URL: channel, Error: err.Error()}
-				items[i].Description = "unreachable " + styles.Aside(err.Error())
+				items[i].Description = styles.Dot(styles.Error, "unreachable "+styles.Aside(err.Error()))
 			}
 		}
 
