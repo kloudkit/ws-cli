@@ -25,11 +25,7 @@ const scaffoldTemplate = `---
         msg: Hello world! 👋
 `
 
-var rootFlag = func() cli.Flag {
-	root, _ := config.Load().String("features.dir")
-
-	return cli.String("root", root, "Read the features from this folder only")
-}()
+var rootFlag = cli.Setting("root", "features.dir", "Read the features from this folder only")
 
 var storeFlag = cli.Bool("store", "Also read the feature stores")
 
@@ -160,19 +156,19 @@ var listCmd = cli.Command{
 }
 
 func printFeatures(out io.Writer, found []*features.Feature) {
-	items := make([]styles.DescriptionItem, len(found))
+	items := make([]styles.Pair, len(found))
 	for i, f := range found {
-		items[i] = styles.DescriptionItem{Name: f.Name, Description: f.Description}
+		items[i] = styles.Pair{Key: f.Name, Value: f.Description}
 		if f.Source != features.SourceSystem {
-			items[i].Description += " " + styles.Aside(string(f.Source))
+			items[i].Value += " " + styles.Aside(string(f.Source))
 		}
 	}
 
 	styles.PrintTitle(out, "Features Available", len(items))
 	styles.PrintList(out, items)
 	styles.PrintHints(out,
-		styles.Hint{Command: "ws-cli feature install <name>", Description: "Install a feature"},
-		styles.Hint{Command: "ws-cli feature show <name>", Description: "Show a feature and its options"},
+		styles.Pair{Key: "ws-cli feature install <name>", Value: "Install a feature"},
+		styles.Pair{Key: "ws-cli feature show <name>", Value: "Show a feature and its options"},
 	)
 }
 
@@ -249,15 +245,15 @@ var storesCmd = cli.Command{
 			return cli.Result{Data: []store{}, Warnings: []string{features.ErrNoStores.Error()}}, nil
 		}
 
-		stores, items := make([]store, len(channels)), make([]styles.DescriptionItem, len(channels))
+		stores, items := make([]store, len(channels)), make([]styles.Pair, len(channels))
 		for i, channel := range channels {
 			shown := config.MaskCredentials(channel)
 			stores[i] = store{URL: shown, Reachable: true}
-			items[i] = styles.DescriptionItem{Name: shown, Description: styles.Dot(styles.Success, "answers")}
+			items[i] = styles.Pair{Key: shown, Value: styles.Dot(styles.Success, "answers")}
 
 			if err := features.Probe(channel); err != nil {
 				stores[i] = store{URL: shown, Error: err.Error()}
-				items[i].Description = styles.Dot(styles.Error, "unreachable "+styles.Aside(err.Error()))
+				items[i].Value = styles.Dot(styles.Error, "unreachable "+styles.Aside(err.Error()))
 			}
 		}
 

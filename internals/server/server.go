@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -94,10 +95,7 @@ func servable(site fs.FS, dir, urlPath string) bool {
 		return false
 	}
 
-	name := strings.TrimPrefix(path.Clean("/"+urlPath), "/")
-	if name == "" {
-		name = "."
-	}
+	name := cmp.Or(strings.TrimPrefix(path.Clean("/"+urlPath), "/"), ".")
 
 	info, err := fs.Stat(site, name)
 	if err != nil {
@@ -121,15 +119,7 @@ func servable(site fs.FS, dir, urlPath string) bool {
 	return err == nil && !dotted(filepath.ToSlash(relative))
 }
 
-func dotted(slashPath string) bool {
-	for _, segment := range strings.Split(slashPath, "/") {
-		if strings.HasPrefix(segment, ".") {
-			return true
-		}
-	}
-
-	return false
-}
+func dotted(slashPath string) bool { return strings.Contains("/"+slashPath, "/.") }
 
 func PrintStop(w io.Writer) {
 	fmt.Fprintln(w)

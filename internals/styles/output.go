@@ -22,16 +22,6 @@ type Pair struct {
 	Value string
 }
 
-type DescriptionItem struct {
-	Name        string
-	Description string
-}
-
-type Hint struct {
-	Command     string
-	Description string
-}
-
 func Check(value bool) string {
 	if value {
 		return "✓"
@@ -48,10 +38,10 @@ func pad(text string, width int) string {
 	return text + strings.Repeat(" ", width-ansi.StringWidth(text))
 }
 
-func widest[T any](items []T, key func(T) string) int {
+func widest(pairs []Pair) int {
 	width := 0
-	for _, item := range items {
-		width = max(width, ansi.StringWidth(key(item)))
+	for _, pair := range pairs {
+		width = max(width, ansi.StringWidth(pair.Key))
 	}
 
 	return width
@@ -179,7 +169,7 @@ func highlight(text, filename string) []string {
 }
 
 func PrintKeyValues(w io.Writer, pairs ...Pair) {
-	width := widest(pairs, func(p Pair) string { return p.Key })
+	width := widest(pairs)
 	continuation := indent + strings.Repeat(" ", width+2)
 
 	for _, pair := range pairs {
@@ -196,12 +186,12 @@ func PrintKeyValues(w io.Writer, pairs ...Pair) {
 	}
 }
 
-func PrintList(w io.Writer, items []DescriptionItem) {
-	width := widest(items, func(i DescriptionItem) string { return i.Name })
+func PrintList(w io.Writer, items []Pair) {
+	width := widest(items)
 	bullet, dash := Muted.Render("•"), Muted.Render("—")
 
 	for _, item := range items {
-		fmt.Fprintf(w, "%s%s %s %s %s\n", indent, bullet, Key.Render(pad(item.Name, width)), dash, Value.Render(item.Description))
+		fmt.Fprintf(w, "%s%s %s %s %s\n", indent, bullet, Key.Render(pad(item.Key, width)), dash, Value.Render(item.Value))
 	}
 }
 
@@ -211,12 +201,12 @@ func PrintBullets(w io.Writer, names []string) {
 	}
 }
 
-func PrintHints(w io.Writer, hints ...Hint) {
-	width := widest(hints, func(h Hint) string { return h.Command })
+func PrintHints(w io.Writer, hints ...Pair) {
+	width := widest(hints)
 
 	fmt.Fprintf(w, "\n%s%s\n", indent, Muted.Render("Quick actions"))
 
 	for _, hint := range hints {
-		fmt.Fprintf(w, "%s%s%s  %s\n", indent, indent, Key.Render(pad(hint.Command, width)), Muted.Render(hint.Description))
+		fmt.Fprintf(w, "%s%s%s  %s\n", indent, indent, Key.Render(pad(hint.Key, width)), Muted.Render(hint.Value))
 	}
 }

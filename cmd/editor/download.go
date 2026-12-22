@@ -113,17 +113,9 @@ func downloadFolder(ctx *cli.Context, folder string) (cli.Result, error) {
 	release := tempfile.Download.Trap(zipped)
 	defer release()
 
-	err = wsio.ZipFolder(file, folder, zipped, func(path string) {
+	err = cmp.Or(wsio.ZipFolder(file, folder, zipped, func(path string) {
 		styles.PrintWarning(ctx.Err(), fmt.Sprintf("Skipped %s: not a regular file, folder or link", path))
-	})
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-
-	if err == nil {
-		err = tempfile.Download.Touch(zipped)
-	}
-
+	}), file.Close(), tempfile.Download.Touch(zipped))
 	if err != nil {
 		_ = tempfile.Download.Remove(zipped)
 		return cli.Result{}, fmt.Errorf("cannot zip %s: %w", folder, err)

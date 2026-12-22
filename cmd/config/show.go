@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/internals/config"
-	"github.com/kloudkit/ws-cli/internals/env"
 	"github.com/kloudkit/ws-cli/internals/styles"
 )
 
@@ -127,7 +127,8 @@ var listCmd = cli.Command{
 
 func undeclared(reference *config.EnvReference) []string {
 	names := []string{}
-	for _, name := range slices.Sorted(maps.Keys(env.GetAll())) {
+	for _, variable := range os.Environ() {
+		name, _, _ := strings.Cut(variable, "=")
 		_, known := reference.Properties[name]
 		_, old := reference.Deprecations[name]
 
@@ -135,6 +136,8 @@ func undeclared(reference *config.EnvReference) []string {
 			names = append(names, name)
 		}
 	}
+
+	slices.Sort(names)
 
 	return names
 }

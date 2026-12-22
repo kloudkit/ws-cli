@@ -86,12 +86,7 @@ func (t *Table) RenderWidth(maxWidth int) string {
 		tbl.Headers(t.headers...)
 	}
 
-	lines := strings.Split(tbl.Render(), "\n")
-	for i, line := range lines {
-		lines[i] = indent + line
-	}
-
-	return strings.Join(lines, "\n")
+	return indent + strings.ReplaceAll(tbl.Render(), "\n", "\n"+indent)
 }
 
 func (t *Table) columnWidths(available int) []int {

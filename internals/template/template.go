@@ -60,12 +60,10 @@ func ApplyTemplate(name, targetPath string, force bool) error {
 		return fmt.Errorf("template source file not found: %s", sourcePath)
 	}
 
-	targetPath, err = filepath.Abs(targetPath)
+	destPath, err := filepath.Abs(filepath.Join(targetPath, config.OutputName))
 	if err != nil {
 		return fmt.Errorf("invalid target path: %w", err)
 	}
-
-	destPath := path.AppendSegments(targetPath, config.OutputName)
 
 	if !io.CanOverride(destPath, force) {
 		return fmt.Errorf("file %w, use --force to overwrite", io.ExistsError(destPath))

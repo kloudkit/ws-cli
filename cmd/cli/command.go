@@ -175,12 +175,9 @@ func (g Group) Build() *cobra.Command {
 func AddCompletion(root *cobra.Command, short string) {
 	root.InitDefaultCompletionCmd()
 
-	for _, child := range root.Commands() {
-		if child.Name() == "completion" {
-			child.Short, child.Args = short, groupArgs
-			child.RunE = func(*cobra.Command, []string) error { return nil }
-		}
-	}
+	completion, _, _ := root.Find([]string{"completion"})
+	completion.Short, completion.Args = short, groupArgs
+	completion.RunE = func(*cobra.Command, []string) error { return nil }
 }
 
 func CheckHelpTopics(root *cobra.Command) {

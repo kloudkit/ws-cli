@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/kloudkit/ws-cli/internals/path"
@@ -68,6 +69,14 @@ func (s Settings) Int(key string) (int, error) {
 	return int(parsed), err
 }
 
+func (s Settings) IntOr(key string, fallback int) int {
+	if value, err := s.Int(key); err == nil {
+		return value
+	}
+
+	return fallback
+}
+
 func (s Settings) Bool(key string) (bool, error) {
 	value, err := s.String(key)
 	if err != nil {
@@ -94,9 +103,5 @@ func (s Settings) List(key, delimiter string) ([]string, error) {
 		}
 	}
 
-	if delimiter == "" {
-		delimiter = property.Delimiter
-	}
-
-	return ParseList(value, delimiter), nil
+	return ParseList(value, cmp.Or(delimiter, property.Delimiter)), nil
 }

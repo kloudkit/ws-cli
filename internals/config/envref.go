@@ -84,14 +84,12 @@ func parseEnvReference(data []byte) (*EnvReference, error) {
 
 	for groupKey, group := range raw.Envs {
 		for propKey, prop := range group.Properties {
-			var def *string
+			property := prop.Property
+			property.Group, property.Name = groupKey, propKey
 			if prop.Default != nil {
-				s := fmt.Sprint(prop.Default)
-				def = &s
+				property.Default = new(fmt.Sprint(prop.Default))
 			}
 
-			property := prop.Property
-			property.Default, property.Group, property.Name = def, groupKey, propKey
 			ref.Properties[RuntimeKey(groupKey, propKey)] = property
 		}
 	}

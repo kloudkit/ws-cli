@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -130,22 +131,10 @@ func (k Kind) Reap(path string, limit time.Duration) error {
 }
 
 func (k Kind) ownsFolder(folder string) bool {
-	if filepath.Dir(folder) != tempDir() {
-		return false
-	}
+	var stat syscall.Stat_t
 
-	if matched, _ := filepath.Match(k.Prefix+"*", filepath.Base(folder)); !matched {
-		return false
-	}
-
-	info, err := os.Lstat(folder)
-	if err != nil || !info.IsDir() {
-		return false
-	}
-
-	stat, ok := info.Sys().(*syscall.Stat_t)
-
-	return ok && int(stat.Uid) == currentUID()
+	return filepath.Dir(folder) == tempDir() && strings.HasPrefix(filepath.Base(folder), k.Prefix) &&
+		syscall.Lstat(folder, &stat) == nil && stat.Mode&syscall.S_IFMT == syscall.S_IFDIR && int(stat.Uid) == currentUID()
 }
 
 func (k Kind) refusal(action, path string) error {
@@ -178,14 +167,9 @@ func Detach(args ...string) error {
 }
 
 func wasRead(path string) bool {
-	info, err := os.Lstat(path)
-	if err != nil {
-		return false
-	}
+	var stat syscall.Stat_t
 
-	stat, ok := info.Sys().(*syscall.Stat_t)
-
-	return ok && time.Unix(stat.Atim.Unix()).After(time.Unix(stat.Mtim.Unix()))
+	return syscall.Lstat(path, &stat) == nil && time.Unix(stat.Atim.Unix()).After(time.Unix(stat.Mtim.Unix()))
 }
 
 func isOpen(path string) bool {

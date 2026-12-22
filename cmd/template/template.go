@@ -46,7 +46,7 @@ var applyCmd = cli.Command{
 			styles.Pair{Key: "Source", Value: sourcePath(config)},
 			styles.Pair{Key: "Target", Value: target},
 		)
-		styles.PrintHints(ctx.Out(), styles.Hint{Command: "ws-cli template show --local " + name, Description: "Show the copy in the current folder"})
+		styles.PrintHints(ctx.Out(), styles.Pair{Key: "ws-cli template show --local " + name, Value: "Show the copy in the current folder"})
 
 		return nil
 	},
@@ -68,16 +68,16 @@ var listCmd = cli.Command{
 	Result: func(*cli.Context) (cli.Result, error) {
 		names := template.GetTemplateNames()
 
-		entries, items := make([]entry, len(names)), make([]styles.DescriptionItem, len(names))
+		entries, items := make([]entry, len(names)), make([]styles.Pair, len(names))
 		for i, name := range names {
 			config := template.SupportedTemplates[name]
 			_, err := os.Stat(config.OutputName)
 
 			entries[i] = entry{Name: name, Source: path.ResolveConfigPath(config.SourcePath), Applied: err == nil}
-			items[i] = styles.DescriptionItem{Name: name, Description: sourcePath(config)}
+			items[i] = styles.Pair{Key: name, Value: sourcePath(config)}
 
 			if entries[i].Applied {
-				items[i].Description += " " + styles.Aside("applied")
+				items[i].Value += " " + styles.Aside("applied")
 			}
 		}
 
@@ -85,9 +85,9 @@ var listCmd = cli.Command{
 			styles.PrintTitle(out, "Templates Available", len(items))
 			styles.PrintList(out, items)
 			styles.PrintHints(out,
-				styles.Hint{Command: "ws-cli template apply <name>", Description: "Apply a template"},
-				styles.Hint{Command: "ws-cli template show <name>", Description: "Show the contents of a template"},
-				styles.Hint{Command: "ws-cli template show --local <name>", Description: "Show the copy in the current folder"},
+				styles.Pair{Key: "ws-cli template apply <name>", Value: "Apply a template"},
+				styles.Pair{Key: "ws-cli template show <name>", Value: "Show the contents of a template"},
+				styles.Pair{Key: "ws-cli template show --local <name>", Value: "Show the copy in the current folder"},
 			)
 		}}, nil
 	},

@@ -3,35 +3,22 @@ package net
 import (
 	"errors"
 	"net"
-	"os"
-	"strconv"
-	"strings"
 
 	"github.com/kloudkit/ws-cli/internals/procfs"
 )
 
 func GetNodeIP() (string, error) {
-	data, err := os.ReadFile(procfs.Path("net", "route"))
-	if err != nil {
-		return "", err
-	}
-
-	return defaultGateway(string(data))
-}
-
-func defaultGateway(routes string) (string, error) {
-	for line := range strings.Lines(routes) {
-		if fields := strings.Fields(line); len(fields) >= 3 && fields[1] == "00000000" {
-			gw, err := strconv.ParseUint(fields[2], 16, 32)
-			if err != nil {
-				return "", err
-			}
-
-			return net.IPv4(byte(gw), byte(gw>>8), byte(gw>>16), byte(gw>>24)).String(), nil
+	gateway := ""
+	err := procfs.Scan(procfs.Path("net", "route"), 1, func(fields []string) {
+		if gateway == "" && len(fields) >= 3 && fields[1] == "00000000" {
+			gateway, _ = procfs.Host(fields[2])
 		}
+	})
+	if err == nil && gateway == "" {
+		err = errors.New("default gateway not found")
 	}
 
-	return "", errors.New("default gateway not found")
+	return gateway, err
 }
 
 func GetInternalIP() (string, error) {

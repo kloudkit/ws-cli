@@ -60,13 +60,11 @@ var (
 )
 
 func (p peer) requestError(err error, wait time.Duration) error {
-	var opErr *nativeNet.OpError
-	if errors.As(err, &opErr) && opErr.Op == "dial" {
+	if opErr, ok := errors.AsType[*nativeNet.OpError](err); ok && opErr.Op == "dial" {
 		return p.unreachable
 	}
 
-	var netErr nativeNet.Error
-	if errors.As(err, &netErr) && netErr.Timeout() {
+	if netErr, ok := errors.AsType[nativeNet.Error](err); ok && netErr.Timeout() {
 		return fmt.Errorf("%s did not answer within %s", p.name, wait)
 	}
 

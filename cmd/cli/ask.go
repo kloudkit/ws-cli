@@ -17,8 +17,8 @@ func (c *Context) MayAsk() bool { return !c.Bool(noInput) && prompt.Allowed() }
 func (c *Context) Overwrite(write func(force bool) error) error {
 	err := write(c.Bool("force"))
 
-	var exists io.ExistsError
-	if !errors.As(err, &exists) || !c.MayAsk() {
+	exists, found := errors.AsType[io.ExistsError](err)
+	if !found || !c.MayAsk() {
 		return err
 	}
 

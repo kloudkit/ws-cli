@@ -3,6 +3,7 @@ package logger
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"fmt"
 	"io"
 	"os"
@@ -91,11 +92,7 @@ func Path(name string) (string, error) {
 }
 
 func NewReader(tailLines int, levelFilter, target string) (*Reader, error) {
-	if target == "" {
-		target = "main"
-	}
-
-	logPath, err := Path(target)
+	logPath, err := Path(cmp.Or(target, "main"))
 	if err != nil {
 		return nil, err
 	}

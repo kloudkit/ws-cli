@@ -33,14 +33,14 @@ func TestPrinters(t *testing.T) {
 		},
 		"List": {
 			func(b *bytes.Buffer) {
-				PrintList(b, []DescriptionItem{{"gh", "Install gh CLI"}, {"terraform", "Install Terraform"}})
+				PrintList(b, []Pair{{"gh", "Install gh CLI"}, {"terraform", "Install Terraform"}})
 			},
 			"  • gh        — Install gh CLI\n  • terraform — Install Terraform\n",
 		},
 		"Bullets": {func(b *bytes.Buffer) { PrintBullets(b, []string{"a", "b"}) }, "  • a\n  • b\n"},
 		"Hints": {
 			func(b *bytes.Buffer) {
-				PrintHints(b, Hint{"ws feature install <name>", "Install a feature"}, Hint{"ws feature info <name>", "View feature details"})
+				PrintHints(b, Pair{"ws feature install <name>", "Install a feature"}, Pair{"ws feature info <name>", "View feature details"})
 			},
 			"\n  Quick actions\n    ws feature install <name>  Install a feature\n    ws feature info <name>     View feature details\n",
 		},
@@ -85,8 +85,8 @@ func TestPrintMarkdownKeepsTrailingReset(t *testing.T) {
 func TestNoTrailingSpaces(t *testing.T) {
 	got := plain(func(b *bytes.Buffer) {
 		PrintTitle(b, "Seed Entries", 1)
-		PrintList(b, []DescriptionItem{{"/etc/a.conf", "copy"}})
-		PrintHints(b, Hint{"ws seed ls", "List"})
+		PrintList(b, []Pair{{"/etc/a.conf", "copy"}})
+		PrintHints(b, Pair{"ws seed ls", "List"})
 	})
 
 	for _, line := range strings.Split(got, "\n") {

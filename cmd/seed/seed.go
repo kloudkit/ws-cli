@@ -7,16 +7,11 @@ import (
 	"strings"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
-	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/seed"
 	"github.com/kloudkit/ws-cli/internals/styles"
 )
 
-var sourceFlag = func() cli.Flag {
-	source, _ := config.Load().String("seed.source")
-
-	return cli.String("source", source, "Folder that holds the seed")
-}()
+var sourceFlag = cli.Setting("source", "seed.source", "Folder that holds the seed")
 
 func sourceOf(ctx *cli.Context) (string, error) {
 	return seed.ResolveSource(ctx.String("source"), ctx.Changed("source"))
@@ -76,10 +71,10 @@ var listCmd = cli.Command{
 			return cli.Empty([]entry{}, fmt.Sprintf("No seed entries in [%s]", source)), nil
 		}
 
-		entries, items := make([]entry, len(plan.Ops)), make([]styles.DescriptionItem, len(plan.Ops))
+		entries, items := make([]entry, len(plan.Ops)), make([]styles.Pair, len(plan.Ops))
 		for i, op := range plan.Ops {
 			entries[i] = entry{Dest: op.Dest, Operation: string(op.Op), Secret: op.Secret, Template: op.Template}
-			items[i] = styles.DescriptionItem{Name: op.Dest, Description: entries[i].describe()}
+			items[i] = styles.Pair{Key: op.Dest, Value: entries[i].describe()}
 		}
 
 		return cli.Result{Data: entries, Text: func(out io.Writer) {

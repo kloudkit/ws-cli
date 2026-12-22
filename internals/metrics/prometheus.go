@@ -256,29 +256,13 @@ func BuildRegistry(collectors []string) (*RegistryResult, error) {
 	return result, nil
 }
 
-func DefaultPort() int {
-	port, err := config.Load().Int("metrics.port")
-	if err != nil {
-		return 9100
-	}
-	return port
-}
-
 func DefaultCollectors() []string {
 	envCollectors, _ := config.Load().String("metrics.collectors")
 	return strings.Fields(envCollectors)
 }
 
 func isCollectorEnabled(name string, collectors []string) bool {
-	if len(collectors) == 0 || slices.Contains(collectors, "*") {
-		return true
-	}
-
-	for _, c := range collectors {
-		if c == name || strings.HasPrefix(name, c+".") || strings.HasPrefix(c, name+".") {
-			return true
-		}
-	}
-
-	return false
+	return len(collectors) == 0 || slices.ContainsFunc(collectors, func(c string) bool {
+		return c == "*" || c == name || strings.HasPrefix(name, c+".") || strings.HasPrefix(c, name+".")
+	})
 }

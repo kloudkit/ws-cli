@@ -6,11 +6,6 @@ import (
 	"gotest.tools/v3/assert"
 )
 
-func TestAppendSegments(t *testing.T) {
-	assert.Equal(t, AppendSegments("/", "path"), "/path")
-	assert.Equal(t, AppendSegments("/home/", "/sub", "path/"), "/home/sub/path")
-}
-
 func TestHome(t *testing.T) {
 	t.Setenv("HOME", "")
 	assert.Equal(t, GetHomeDirectory(), "/home/kloud")

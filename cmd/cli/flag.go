@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -23,6 +25,12 @@ type Flag struct {
 func Bool(name, usage string) Flag { return Flag{name: name, usage: usage, value: false} }
 
 func String(name, value, usage string) Flag { return Flag{name: name, usage: usage, value: value} }
+
+func Setting(name, key, usage string) Flag {
+	value, _ := config.Load().String(key)
+
+	return String(name, value, usage)
+}
 
 func Int(name string, value int, usage string) Flag {
 	return Flag{name: name, usage: usage, value: value}
@@ -99,18 +107,11 @@ func (fs Flags) register(cmd *cobra.Command, set *pflag.FlagSet) {
 			panic(fmt.Sprintf("flag --%s has the unsupported type %T", f.name, value))
 		}
 
-		set.Lookup(f.name).NoOptDefVal = noValue(set.Lookup(f.name), f.bare)
+		flag := set.Lookup(f.name)
+		flag.NoOptDefVal = cmp.Or(f.bare, flag.NoOptDefVal)
 
 		if f.complete != nil {
 			_ = cmd.RegisterFlagCompletionFunc(f.name, suggest(f.complete))
 		}
 	}
-}
-
-func noValue(flag *pflag.Flag, bare string) string {
-	if bare != "" {
-		return bare
-	}
-
-	return flag.NoOptDefVal
 }

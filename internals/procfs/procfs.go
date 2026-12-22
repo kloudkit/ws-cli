@@ -93,24 +93,22 @@ func Sockets(table string) ([]Socket, error) {
 }
 
 func (s Socket) Address() (host string, port int, ok bool) {
-	hostHex, portHex, found := strings.Cut(s.Local, ":")
-	if !found {
-		return "", 0, false
-	}
-
+	hostHex, portHex, _ := strings.Cut(s.Local, ":")
 	number, err := strconv.ParseUint(portHex, 16, 16)
-	if err != nil {
-		return "", 0, false
-	}
+	host, ok = Host(hostHex)
 
-	bytes, err := hex.DecodeString(hostHex)
+	return host, int(number), ok && err == nil
+}
+
+func Host(text string) (string, bool) {
+	bytes, err := hex.DecodeString(text)
 	if err != nil || (len(bytes) != net.IPv4len && len(bytes) != net.IPv6len) {
-		return "", 0, false
+		return "", false
 	}
 
 	for word := 0; word < len(bytes); word += 4 {
 		slices.Reverse(bytes[word : word+4])
 	}
 
-	return net.IP(bytes).String(), int(number), true
+	return net.IP(bytes).String(), true
 }

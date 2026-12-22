@@ -3,26 +3,13 @@ package path
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/kloudkit/ws-cli/internals/env"
 )
 
-var slashRunRe = regexp.MustCompile(`/+`)
-
-func AppendSegments(root string, segments ...string) string {
-	if len(segments) != 0 {
-		root += "/" + strings.Join(segments, "/")
-	}
-
-	root = slashRunRe.ReplaceAllString(root, "/")
-
-	return strings.TrimSuffix(root, "/")
-}
-
 func GetHomeDirectory(segments ...string) string {
-	return AppendSegments(env.Home(), segments...)
+	return filepath.Join(append([]string{env.Home()}, segments...)...)
 }
 
 func ResolveConfigPath(configPath string) string {

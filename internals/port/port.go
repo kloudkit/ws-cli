@@ -19,10 +19,7 @@ import (
 
 var (
 	EditorDir  = "/usr/lib/workspace"
-	EditorPort = func() int {
-		port, _ := config.Load().Int("server.port")
-		return port
-	}
+	EditorPort = func() int { return config.Load().IntOr("server.port", 0) }
 )
 
 type Listener struct {
@@ -122,23 +119,13 @@ func Listeners() ([]Listener, error) {
 	listeners := make([]Listener, 0, len(byPort))
 	for port, addresses := range byPort {
 		slices.Sort(addresses)
-		editor := port == editorPort || allEditor(inodes[port], editorSockets)
+		editor := port == editorPort || !slices.ContainsFunc(inodes[port], func(inode string) bool { return !editorSockets[inode] })
 		listeners = append(listeners, Listener{Port: port, Addresses: addresses, Editor: editor})
 	}
 
 	slices.SortFunc(listeners, func(a, b Listener) int { return a.Port - b.Port })
 
 	return listeners, nil
-}
-
-func allEditor(inodes []string, editorSockets map[string]bool) bool {
-	for _, inode := range inodes {
-		if !editorSockets[inode] {
-			return false
-		}
-	}
-
-	return true
 }
 
 func editorSockets() map[string]bool {

@@ -60,16 +60,12 @@ func settle(err error) error {
 		return nil
 	}
 
-	var (
-		exit  ExitError
-		usage usageError
-	)
-
-	switch {
-	case errors.As(err, &exit):
+	if exit, ok := errors.AsType[ExitError](err); ok {
 		recorded.Store(int32(exit.Code))
 		return nil
-	case errors.As(err, &usage):
+	}
+
+	if _, ok := errors.AsType[usageError](err); ok {
 		return err
 	}
 
@@ -87,17 +83,15 @@ func Execute(run func() error) error {
 }
 
 func ExitCode(err error) int {
-	var (
-		exit   ExitError
-		failed failure
-	)
-
-	switch {
-	case err == nil:
+	if err == nil {
 		return 0
-	case errors.As(err, &exit):
+	}
+
+	if exit, ok := errors.AsType[ExitError](err); ok {
 		return exit.Code
-	case errors.As(err, &failed):
+	}
+
+	if _, ok := errors.AsType[failure](err); ok {
 		return codeFailure
 	}
 

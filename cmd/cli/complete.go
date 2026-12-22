@@ -10,15 +10,13 @@ var filePlaceholder = regexp.MustCompile(`[<\[](path|file|dest|zip)\b`)
 
 func completeArgs(c Command) cobra.CompletionFunc {
 	if c.Complete != nil {
-		complete := suggest(c.Complete)
-
-		return func(cmd *cobra.Command, args []string, typed string) ([]cobra.Completion, cobra.ShellCompDirective) {
-			if len(args) > 0 {
-				return nil, cobra.ShellCompDirectiveNoFileComp
+		return suggest(func(ctx *Context) []string {
+			if len(ctx.Args) > 0 {
+				return nil
 			}
 
-			return complete(cmd, args, typed)
-		}
+			return c.Complete(ctx)
+		})
 	}
 
 	if filePlaceholder.MatchString(c.Use) {

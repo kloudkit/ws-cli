@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
+	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/mcp"
 	"github.com/kloudkit/ws-cli/internals/metrics"
 	"github.com/kloudkit/ws-cli/internals/server"
@@ -112,7 +113,7 @@ var metricsCmd = cli.Command{
 	Long:  "Serve workspace, container and GPU metrics in the format Prometheus reads. Choose the metrics with `--collectors`." + tokenHelp,
 	Args:  noArgs,
 	Flags: cli.Flags{
-		portFlag(metrics.DefaultPort()),
+		portFlag(config.Load().IntOr("metrics.port", 9100)),
 		bindFlag,
 		cli.Strings("collectors", metrics.DefaultCollectors(), "Metrics to serve, separated by commas, such as workspace,container.cpu,gpu"),
 		tokenFlag,
@@ -160,7 +161,7 @@ var mcpCmd = cli.Command{
 	Guide: mcpGuide,
 	Args:  noArgs,
 	Flags: cli.Flags{
-		portFlag(mcp.DefaultPort()),
+		portFlag(config.Load().IntOr("ai.mcp_port", 7180)),
 		cli.Bool("stdio", "Serve one agent on stdin and stdout"),
 		tokenFlag,
 	},
