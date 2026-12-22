@@ -16,7 +16,7 @@ const (
 var frames = []rune("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
 
 func Spin(message string) (stop func()) {
-	if !terminal.Draws(os.Stderr) {
+	if message == "" || !terminal.Draws(os.Stderr) {
 		return func() {}
 	}
 

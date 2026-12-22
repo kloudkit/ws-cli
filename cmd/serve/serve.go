@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
-	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/mcp"
 	"github.com/kloudkit/ws-cli/internals/metrics"
 	"github.com/kloudkit/ws-cli/internals/server"
@@ -113,9 +112,9 @@ var metricsCmd = cli.Command{
 	Long:  "Serve workspace, container and GPU metrics in the format Prometheus reads. Choose the metrics with `--collectors`." + tokenHelp,
 	Args:  noArgs,
 	Flags: cli.Flags{
-		portFlag(config.Load().IntOr("metrics.port", 9100)),
+		portFlag(9100).Setting("metrics.port"),
 		bindFlag,
-		cli.Strings("collectors", metrics.DefaultCollectors(), "Metrics to serve, separated by commas, such as workspace,container.cpu,gpu"),
+		cli.Strings("collectors", nil, "Metrics to serve, separated by commas, such as workspace,container.cpu,gpu").Setting("metrics.collectors"),
 		tokenFlag,
 	},
 	Run: func(ctx *cli.Context) error {
@@ -124,9 +123,6 @@ var metricsCmd = cli.Command{
 			return err
 		}
 
-		for _, name := range built.Invalid {
-			styles.PrintWarning(ctx.Out(), fmt.Sprintf("Skipping the unknown collector [%s]", name))
-		}
 		for _, warning := range built.Warnings {
 			styles.PrintWarning(ctx.Out(), warning)
 		}
@@ -161,7 +157,7 @@ var mcpCmd = cli.Command{
 	Guide: mcpGuide,
 	Args:  noArgs,
 	Flags: cli.Flags{
-		portFlag(config.Load().IntOr("ai.mcp_port", 7180)),
+		portFlag(7180).Setting("ai.mcp_port"),
 		cli.Bool("stdio", "Serve one agent on stdin and stdout"),
 		tokenFlag,
 	},

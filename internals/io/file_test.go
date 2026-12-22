@@ -21,7 +21,6 @@ func TestWriteSecureFile(t *testing.T) {
 		{name: "New", path: "a.txt", mode: "0o600", perm: 0o600},
 		{name: "ExistsNoForce", path: "b.txt", mode: "0o600", existing: true, err: "exists, use --force to overwrite"},
 		{name: "ExistsForce", path: "c.txt", mode: "0o600", perm: 0o600, existing: true, force: true},
-		{name: "InvalidMode", path: "d.txt", mode: "999", err: "invalid file mode"},
 		{name: "DefaultMode", path: "e.txt", perm: DefaultFileMode},
 		{name: "Dir600", path: "d600/sub/f.txt", mode: "0o600", perm: 0o600, dir: "d600", dirPerm: 0o700},
 		{name: "Dir644", path: "d644/sub/f.txt", mode: "0o644", perm: 0o644, dir: "d644", dirPerm: 0o744},
@@ -38,7 +37,10 @@ func TestWriteSecureFile(t *testing.T) {
 				assert.NilError(t, os.WriteFile(path, []byte("original"), 0o644))
 			}
 
-			err := WriteSecureFile(path, []byte("content"), c.mode, c.force)
+			mode, err := ParseFileMode(c.mode)
+			assert.NilError(t, err)
+
+			err = WriteSecureFile(path, []byte("content"), mode, c.force)
 
 			data, _ := os.ReadFile(path)
 			if c.err != "" {
@@ -72,7 +74,7 @@ func TestWriteSecureFileKeepsLinksAndDevices(t *testing.T) {
 	assert.NilError(t, os.WriteFile(target, []byte("a longer original"), 0o644))
 	assert.NilError(t, os.Symlink(target, link))
 
-	assert.NilError(t, WriteSecureFile(link, []byte("new"), "", true))
+	assert.NilError(t, WriteSecureFile(link, []byte("new"), DefaultFileMode, true))
 
 	data, err := os.ReadFile(target)
 	assert.NilError(t, err)
@@ -86,7 +88,7 @@ func TestWriteSecureFileKeepsLinksAndDevices(t *testing.T) {
 	assert.NilError(t, err)
 	assert.Equal(t, info.Mode().Perm(), DefaultFileMode)
 
-	assert.NilError(t, WriteSecureFile("/dev/null", []byte("gone"), "", true))
+	assert.NilError(t, WriteSecureFile("/dev/null", []byte("gone"), DefaultFileMode, true))
 }
 
 func TestCopyFile(t *testing.T) {

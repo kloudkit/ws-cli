@@ -78,10 +78,7 @@ func walk(c *cobra.Command, outputs fs.FS) Command {
 	}
 
 	if spec, exposed := mcp.SpecOf(c); exposed {
-		command.MCP = &MCP{Name: mcp.ToolName(c), Access: string(spec.Access), Flags: spec.Flags}
-		for _, term := range spec.When {
-			command.MCP.When = append(command.MCP.When, term.String())
-		}
+		command.MCP = &MCP{Name: mcp.ToolName(c), Access: string(spec.Access), When: spec.When, Flags: spec.Flags}
 	}
 
 	c.NonInheritedFlags().VisitAll(func(f *pflag.Flag) {

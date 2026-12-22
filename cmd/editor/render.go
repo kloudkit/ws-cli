@@ -6,16 +6,17 @@ import (
 	"slices"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	"github.com/kloudkit/ws-cli/cmd/cli"
 	editoripc "github.com/kloudkit/ws-cli/internals/editor"
 	"github.com/kloudkit/ws-cli/internals/styles"
 )
 
-var severityStyles = map[string]func(...string) string{
-	"Error":       styles.Error.Render,
-	"Warning":     styles.Warning.Render,
-	"Information": styles.Info.Render,
-	"Hint":        styles.Muted.Render,
+var severityStyles = map[string]lipgloss.Style{
+	"Error":       styles.Error,
+	"Warning":     styles.Warning,
+	"Information": styles.Info,
+	"Hint":        styles.Muted,
 }
 
 func location(p editoripc.Position) string {
@@ -27,19 +28,17 @@ func renderTabs(tabs []editoripc.Tab) cli.Result {
 		return cli.Empty(tabs, "No open editors")
 	}
 
-	rows := make([][]string, len(tabs))
-	for i, tab := range tabs {
+	table := styles.NewTable("Path", "Language", "Active", "Dirty").Title("Open Editors", len(tabs))
+	for _, tab := range tabs {
 		language := styles.Muted.Render("-")
 		if tab.LanguageID != nil {
 			language = *tab.LanguageID
 		}
 
-		rows[i] = []string{tab.Path, language, styles.Success.Render(styles.Check(tab.Active)), styles.Warning.Render(styles.Check(tab.Dirty))}
+		table.Rows([]string{tab.Path, language, styles.Success.Render(styles.Check(tab.Active)), styles.Warning.Render(styles.Check(tab.Dirty))})
 	}
 
-	return cli.Result{Text: func(out io.Writer) {
-		styles.NewTable("Path", "Language", "Active", "Dirty").Title("Open Editors", len(tabs)).Rows(rows...).Print(out)
-	}}
+	return cli.Result{Text: table.Print}
 }
 
 func renderSelection(selection *editoripc.Selection) cli.Result {
@@ -81,21 +80,12 @@ func renderDiagnostics(files []editoripc.DiagnosticFile) cli.Result {
 			}
 
 			styles.PrintSubHeader(out, file.URI)
-			styles.NewTable("Severity", "Location", "Source", "Message").Rows(diagnosticRows(file.Items)...).Print(out)
+			table := styles.NewTable("Severity", "Location", "Source", "Message")
+			for _, item := range file.Items {
+				severity := severityStyles[item.Severity.Label].Render(item.Severity.Label)
+				table.Rows([]string{severity, location(item.Range.Start), item.Source, item.Message})
+			}
+			table.Print(out)
 		}
 	}}
-}
-
-func diagnosticRows(items []editoripc.Diagnostic) [][]string {
-	rows := make([][]string, len(items))
-	for i, item := range items {
-		severity := item.Severity.Label
-		if render, ok := severityStyles[severity]; ok {
-			severity = render(severity)
-		}
-
-		rows[i] = []string{severity, location(item.Range.Start), item.Source, item.Message}
-	}
-
-	return rows
 }

@@ -122,7 +122,7 @@ func TestHoldAnnouncesTheURLsAndReleasesWhenStopped(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	var announced port.Event
-	by, err := port.Hold(ctx, 8000, func(shared port.Event) {
+	by, _, err := port.Hold(ctx, 8000, func(shared port.Event) {
 		announced = shared
 		cancel()
 	})
@@ -152,7 +152,7 @@ func TestHoldPassesARefusalThrough(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			testutil.ServeRefusal(t, http.StatusForbidden, refusal)
 
-			_, err := port.Hold(context.Background(), 8000, func(port.Event) { t.Fatal("announced a refused share") })
+			_, _, err := port.Hold(context.Background(), 8000, func(port.Event) { t.Fatal("announced a refused share") })
 
 			assert.Error(t, err, refusal)
 		})
@@ -162,7 +162,7 @@ func TestHoldPassesARefusalThrough(t *testing.T) {
 func TestAnOldServerNeedsANewerImage(t *testing.T) {
 	testutil.ServeRefusal(t, http.StatusNotFound, "not found")
 
-	_, holdErr := port.Hold(context.Background(), 8000, func(port.Event) {})
+	_, _, holdErr := port.Hold(context.Background(), 8000, func(port.Event) {})
 	_, listErr := port.List()
 	unshareErr := port.Unshare(8000)
 
@@ -266,7 +266,7 @@ func TestHoldEndOfStream(t *testing.T) {
 			streamingServer(t, tc.lines, tc.abort)
 
 			announced := false
-			by, err := port.Hold(context.Background(), 8000, func(port.Event) { announced = true })
+			by, _, err := port.Hold(context.Background(), 8000, func(port.Event) { announced = true })
 
 			if tc.err != "" {
 				assert.ErrorContains(t, err, tc.err)

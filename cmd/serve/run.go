@@ -64,16 +64,13 @@ func (s *service) share(ctx context.Context, announce func()) error {
 		stopHolding()
 	}()
 
-	shared := false
-	by, err := port.Hold(holding, number, func(event port.Event) {
-		shared = true
+	by, shared, err := port.Hold(holding, number, func(event port.Event) {
 		announce()
 		fmt.Fprintln(s.out)
 		for i := range event.URLs {
 			event.URLs[i] += s.suffix
 		}
 		portcmd.PrintShared(s.out, event)
-		server.PrintStop(s.out)
 	})
 
 	stopServing()

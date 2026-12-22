@@ -31,15 +31,15 @@ const _optionsPlay = `---
 
 func TestBuildVars(t *testing.T) {
 	cases := [][]string{nil, {"--skip-extensions", "--skip-completion", "--skip-repository"}}
-	wants := []map[string]any{{}, {"skip_extensions": "true", "skip_completion": "true", "skip_repository": "true"}}
+	wants := []map[string]string{{}, {"skip_extensions": "true", "skip_completion": "true", "skip_repository": "true"}}
 
 	for _, section := range features.SkippableSections {
 		cases = append(cases, []string{"--" + section.Flag})
-		wants = append(wants, map[string]any{section.Key: "true"})
+		wants = append(wants, map[string]string{section.Key: "true"})
 	}
 
 	cases = append(cases, []string{"--skip-extensions", "--opt", "version=14"}, []string{"--opt", "skip_extensions=false", "--skip-extensions"})
-	wants = append(wants, map[string]any{"skip_extensions": "true", "version": "14"}, map[string]any{"skip_extensions": "true"})
+	wants = append(wants, map[string]string{"skip_extensions": "true", "version": "14"}, map[string]string{"skip_extensions": "true"})
 
 	for i, args := range cases {
 		cmd := installCmd.Build()

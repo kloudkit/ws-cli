@@ -145,20 +145,16 @@ func decode[T any](body []byte, err error, what string) (T, error) {
 }
 
 func envelope(kind string, request any) ([]byte, error) {
-	fields := map[string]any{}
-
 	data, err := json.Marshal(request)
-	if err == nil && request != nil {
-		err = json.Unmarshal(data, &fields)
-	}
-
 	if err != nil {
 		return nil, err
 	}
 
-	fields["type"] = kind
+	if request == nil || string(data) == "{}" {
+		return fmt.Appendf(nil, `{"type":%q}`, kind), nil
+	}
 
-	return json.Marshal(fields)
+	return fmt.Appendf(nil, `{"type":%q,%s`, kind, data[1:]), nil
 }
 
 func send(window, kind string, request any, wait time.Duration) ([]byte, error) {

@@ -16,7 +16,7 @@ import (
 func runConfig(t *testing.T, args ...string) (stdout, stderr string, exit int) {
 	t.Helper()
 	config.ResetWarnedAliases()
-	t.Cleanup(func() { config.SetDeprecationWriter(os.Stderr) })
+	t.Cleanup(func() { config.DeprecationWriter = os.Stderr })
 
 	stdout, stderr, err := clitest.Split(Group, "", args...)
 	if exit = cli.ExitCode(err); err != nil && !errors.As(err, new(cli.ExitError)) {

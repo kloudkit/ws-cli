@@ -116,11 +116,7 @@ func PrintCode(w io.Writer, text, filename string, first int) {
 
 	for i, row := range rows {
 		number := Muted.Render(fmt.Sprintf("%*d", width, first+i))
-		if row == "" {
-			fmt.Fprintf(w, "%s%s %s\n", indent, number, Border.Render("│"))
-		} else {
-			fmt.Fprintf(w, "%s%s %s %s\n", indent, number, Border.Render("│"), row)
-		}
+		fmt.Fprintln(w, strings.TrimRight(indent+number+" "+Border.Render("│")+" "+row, " "))
 	}
 }
 
@@ -130,29 +126,18 @@ func highlight(text, filename string) []string {
 		raw[i] = strings.TrimRight(row, " \t")
 	}
 
-	var tokens []chroma.Token
+	source := strings.Join(raw, "\n")
+	tokens := []chroma.Token{{Type: chroma.Text, Value: source}}
 	if lexer := lexers.Match(filename); lexer != nil {
-		if it, err := chroma.Coalesce(lexer).Tokenise(strings.Join(raw, "\n")); err == nil {
+		if it, err := chroma.Coalesce(lexer).Tokenise(source); err == nil {
 			tokens = slices.Collect(it)
 		}
 	}
 
-	if len(tokens) == 0 {
-		for i, row := range raw {
-			if row != "" {
-				raw[i] = Value.Render(row)
-			}
-		}
-
-		return raw
-	}
-
 	theme, rows := chromastyles.Get("catppuccin-frappe"), []string{""}
 	for _, token := range tokens {
-		style := Value
-		if entry := theme.Get(token.Type); entry.Colour.IsSet() {
-			style = lipgloss.NewStyle().Foreground(lipgloss.Color(entry.Colour.String())).Italic(entry.Italic == chroma.Yes).Bold(entry.Bold == chroma.Yes)
-		}
+		entry := theme.Get(token.Type)
+		style := lipgloss.NewStyle().Foreground(lipgloss.Color(entry.Colour.String())).Italic(entry.Italic == chroma.Yes).Bold(entry.Bold == chroma.Yes)
 
 		for i, part := range strings.Split(token.Value, "\n") {
 			if i > 0 {

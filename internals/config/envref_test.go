@@ -128,7 +128,7 @@ func TestPropertyValidate(t *testing.T) {
 		domains = `[a-zA-Z0-9.:/_~?#=&%+-]+`
 	)
 	str := func(pattern, delim string) Property {
-		return Property{Type: "string", Pattern: pattern, Delimiter: delim, Group: "x", Name: "y"}
+		return Property{Type: "string", Pattern: pattern, Delimiter: delim, Key: "x.y"}
 	}
 	cases := []struct {
 		name  string
@@ -218,7 +218,7 @@ func TestParseBool(t *testing.T) {
 }
 
 func TestParseInt(t *testing.T) {
-	for in, want := range map[string]int64{"0": 0, "-1": -1, "42": 42, "007": 7, "9223372036854775807": 9223372036854775807} {
+	for in, want := range map[string]int{"0": 0, "-1": -1, "42": 42, "007": 7, "9223372036854775807": 9223372036854775807} {
 		got, err := ParseInt(in)
 		assert.NilError(t, err, in)
 		assert.Equal(t, want, got, in)

@@ -35,15 +35,14 @@ func deliver(ctx *cli.Context, value, end, done string, text func(io.Writer)) (c
 		return cli.Result{Raw: value + end, Data: product{Value: value}, Text: text}, nil
 	}
 
-	if _, err := internalIO.ParseFileMode(ctx.String("mode")); err != nil {
+	mode, err := internalIO.ParseFileMode(ctx.String("mode"))
+	if err != nil {
 		return cli.Result{}, cli.Usage(err)
 	}
 
-	write := func(force bool) error {
-		return internalIO.WriteSecureFile(file, []byte(value+"\n"), ctx.String("mode"), force)
-	}
-
-	if err := ctx.Overwrite(write); err != nil {
+	if err := ctx.Overwrite(func(force bool) error {
+		return internalIO.WriteSecureFile(file, []byte(value+"\n"), mode, force)
+	}); err != nil {
 		return cli.Result{}, err
 	}
 
@@ -168,12 +167,7 @@ var hashPasswordCmd = cli.Command{
 			return cli.Result{}, err
 		}
 
-		hash, err := internalSecrets.HashPasswordForWorkspace(password)
-		if err != nil {
-			return cli.Result{}, err
-		}
-
-		return deliverKey(ctx, hash, "Password hash written", "Workspace Password Hash", "Set WS_AUTH_PASSWORD to this hash.")
+		return deliverKey(ctx, internalSecrets.HashPasswordForWorkspace(password), "Password hash written", "Workspace Password Hash", "Set WS_AUTH_PASSWORD to this hash.")
 	},
 }
 

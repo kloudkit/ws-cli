@@ -4,7 +4,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/spf13/cobra"
 )
 
@@ -17,7 +16,7 @@ const (
 
 type Spec struct {
 	Access Access
-	When   []config.Condition
+	When   []string
 	Flags  []string
 }
 
@@ -26,12 +25,10 @@ var exposed sync.Map
 func Expose(cmd *cobra.Command, spec Spec) { exposed.Store(cmd, spec) }
 
 func SpecOf(cmd *cobra.Command) (Spec, bool) {
-	spec, found := exposed.Load(cmd)
-	if !found {
-		return Spec{}, false
-	}
+	value, _ := exposed.Load(cmd)
+	spec, found := value.(Spec)
 
-	return spec.(Spec), true
+	return spec, found
 }
 
 func ToolName(cmd *cobra.Command) string {
@@ -43,9 +40,5 @@ func toolName(path []string) string {
 }
 
 func commandPath(cmd *cobra.Command) []string {
-	if !cmd.HasParent() {
-		return nil
-	}
-
-	return append(commandPath(cmd.Parent()), cmd.Name())
+	return strings.Fields(cmd.CommandPath())[1:]
 }

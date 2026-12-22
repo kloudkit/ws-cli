@@ -64,7 +64,7 @@ func keys(*cli.Context) []string {
 
 	var found []string
 	for _, property := range reference.Properties {
-		found = append(found, property.Group+"."+property.Name+"\t"+property.Description)
+		found = append(found, property.Key+"\t"+property.Description)
 	}
 
 	slices.Sort(found)

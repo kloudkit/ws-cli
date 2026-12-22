@@ -1,7 +1,6 @@
 package features
 
 import (
-	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -12,19 +11,11 @@ import (
 var ansiblePlaybook = "/usr/local/bin/ansible-playbook"
 
 func isolatedEnviron() []string {
-	environ := make([]string, 0, len(os.Environ()))
-
-	for _, entry := range os.Environ() {
+	return slices.DeleteFunc(os.Environ(), func(entry string) bool {
 		key, _, _ := strings.Cut(entry, "=")
 
-		if (strings.HasPrefix(key, "ANSIBLE_") && key != "ANSIBLE_VERBOSITY") || slices.Contains([]string{"PYTHONPATH", "PYTHONHOME"}, key) {
-			continue
-		}
-
-		environ = append(environ, entry)
-	}
-
-	return environ
+		return (strings.HasPrefix(key, "ANSIBLE_") && key != "ANSIBLE_VERBOSITY") || key == "PYTHONPATH" || key == "PYTHONHOME"
+	})
 }
 
 func playbookCommand(args []string) *exec.Cmd {
@@ -42,13 +33,13 @@ func playbookCommand(args []string) *exec.Cmd {
 	return cmd
 }
 
-func RunPlaybook(featurePath string, vars map[string]any) error {
+func RunPlaybook(featurePath string, vars map[string]string) error {
 	args := []string{featurePath}
 
 	if len(vars) > 0 {
 		extraVars := make([]string, 0, len(vars))
 		for _, key := range slices.Sorted(maps.Keys(vars)) {
-			extraVars = append(extraVars, fmt.Sprintf("%s=%v", key, vars[key]))
+			extraVars = append(extraVars, key+"="+vars[key])
 		}
 		args = append(args, "--extra-vars", strings.Join(extraVars, " "))
 	}

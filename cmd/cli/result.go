@@ -19,11 +19,7 @@ func Empty(data any, message string) Result {
 }
 
 func present(ctx *Context, busy string, produce func(*Context) (Result, error)) error {
-	stop := func() {}
-	if busy != "" {
-		stop = styles.Spin(busy)
-	}
-
+	stop := styles.Spin(busy)
 	result, err := produce(ctx)
 	stop()
 

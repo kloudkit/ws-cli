@@ -30,35 +30,14 @@ func (c *Context) Arg(i int) string {
 
 func (c *Context) Changed(name string) bool { return c.Flags().Changed(name) }
 
-func (c *Context) Bool(name string) bool {
-	v, _ := c.Flags().GetBool(name)
-	return v
-}
+func (c *Context) Bool(name string) bool              { return value(c.Flags().GetBool(name)) }
+func (c *Context) String(name string) string          { return value(c.Flags().GetString(name)) }
+func (c *Context) Int(name string) int                { return value(c.Flags().GetInt(name)) }
+func (c *Context) Duration(name string) time.Duration { return value(c.Flags().GetDuration(name)) }
+func (c *Context) Strings(name string) []string       { return value(c.Flags().GetStringSlice(name)) }
+func (c *Context) Map(name string) map[string]string  { return value(c.Flags().GetStringToString(name)) }
 
-func (c *Context) String(name string) string {
-	v, _ := c.Flags().GetString(name)
-	return v
-}
-
-func (c *Context) Int(name string) int {
-	v, _ := c.Flags().GetInt(name)
-	return v
-}
-
-func (c *Context) Duration(name string) time.Duration {
-	v, _ := c.Flags().GetDuration(name)
-	return v
-}
-
-func (c *Context) Strings(name string) []string {
-	v, _ := c.Flags().GetStringSlice(name)
-	return v
-}
-
-func (c *Context) Map(name string) map[string]string {
-	v, _ := c.Flags().GetStringToString(name)
-	return v
-}
+func value[T any](v T, _ error) T { return v }
 
 func SignalContext() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)

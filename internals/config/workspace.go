@@ -71,12 +71,3 @@ func GetInitializedTime() (time.Time, error) {
 
 	return parsed, nil
 }
-
-func GetUptime() (time.Duration, error) {
-	initialized, err := GetInitializedTime()
-	if err != nil {
-		return 0, err
-	}
-
-	return time.Since(initialized), nil
-}

@@ -34,22 +34,13 @@ type Feature struct {
 	Source      FeatureSource `json:"source"`
 }
 
-type SkippableSection struct {
-	Flag, Key, Desc, TasksFrom string
-}
-
-var SkippableSections = []SkippableSection{
+var SkippableSections = []struct{ Flag, Key, Desc, TasksFrom string }{
 	{"skip-extensions", "skip_extensions", "Skip the VS Code extensions", "vscode_extensions"},
 	{"skip-completion", "skip_completion", "Skip the shell completion", "cli_completion"},
 	{"skip-repository", "skip_repository", "Skip the APT repository of the vendor", "apt_repository"},
 }
 
 var roleIncludes = []string{"include_role", "import_role", "ansible.builtin.include_role", "ansible.builtin.import_role"}
-
-type ListResult struct {
-	Features []*Feature
-	Warnings []string
-}
 
 var jinjaExpr = regexp.MustCompile(`\s*\{\{.*?\}\}`)
 
@@ -183,7 +174,7 @@ func flowStyle(node *yaml.Node) *yaml.Node {
 	return &out
 }
 
-func resolveOwner(dirs []string, name string) (string, FeatureSource, error) {
+func ResolveFeaturePath(dirs []string, name string) (string, FeatureSource, error) {
 	owner, ownerIdx, present := "", -1, 0
 
 	for idx, dir := range dirs {
@@ -206,13 +197,8 @@ func resolveOwner(dirs []string, name string) (string, FeatureSource, error) {
 	}
 }
 
-func ResolveFeaturePath(dirs []string, name string) (string, error) {
-	owner, _, err := resolveOwner(dirs, name)
-	return owner, err
-}
-
 func InfoFeature(dirs []string, name string) (*Feature, error) {
-	owner, source, err := resolveOwner(dirs, name)
+	owner, source, err := ResolveFeaturePath(dirs, name)
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +213,7 @@ func InfoFeature(dirs []string, name string) (*Feature, error) {
 	return feature, nil
 }
 
-func ListFeatures(dirs []string) (*ListResult, error) {
+func ListFeatures(dirs []string) (found []*Feature, warnings []string, err error) {
 	names := map[string]bool{}
 
 	for _, dir := range dirs {
@@ -236,7 +222,7 @@ func ListFeatures(dirs []string) (*ListResult, error) {
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("cannot read features directory %s: %w", dir, err)
+			return nil, nil, fmt.Errorf("cannot read features directory %s: %w", dir, err)
 		}
 
 		for _, entry := range entries {
@@ -246,16 +232,15 @@ func ListFeatures(dirs []string) (*ListResult, error) {
 		}
 	}
 
-	result := &ListResult{}
 	for _, name := range slices.Sorted(maps.Keys(names)) {
 		feature, err := InfoFeature(dirs, name)
 		if err != nil {
-			result.Warnings = append(result.Warnings, fmt.Sprintf("skipped %s.yaml: %v", name, err))
+			warnings = append(warnings, fmt.Sprintf("skipped %s.yaml: %v", name, err))
 			continue
 		}
 
-		result.Features = append(result.Features, feature)
+		found = append(found, feature)
 	}
 
-	return result, nil
+	return found, warnings, nil
 }

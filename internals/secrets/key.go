@@ -13,8 +13,8 @@ import (
 )
 
 func MaterializeMasterKey() (string, error) {
-	value := os.Getenv(config.RuntimeKey("secrets", "master_key"))
-	path := config.SecretConventionPath("secrets", "master_key")
+	value := os.Getenv(config.Variable("secrets.master_key"))
+	path := config.SecretConventionPath("secrets.master_key")
 
 	if value == "" || io.FileExists(path) {
 		return "", nil
@@ -54,14 +54,19 @@ func MaterializeMasterKey() (string, error) {
 func ResolveMasterKey(flagValue string) ([]byte, error) {
 	if flagValue != "" {
 		if io.FileExists(flagValue) {
-			return readKeyFile(flagValue)
+			data, err := os.ReadFile(flagValue)
+			if err != nil {
+				return nil, fmt.Errorf("cannot read master key file: %w", err)
+			}
+
+			flagValue = string(data)
 		}
 
-		return parseKey(flagValue)
+		return parseKey(flagValue), nil
 	}
 
 	if val, _ := config.Load().String("secrets.master_key"); val != "" {
-		return parseKey(val)
+		return parseKey(val), nil
 	}
 
 	return nil, fmt.Errorf(
@@ -71,22 +76,12 @@ func ResolveMasterKey(flagValue string) ([]byte, error) {
 	)
 }
 
-func readKeyFile(filePath string) ([]byte, error) {
-	data, err := os.ReadFile(filePath)
-
-	if err != nil {
-		return nil, fmt.Errorf("cannot read master key file: %w", err)
-	}
-
-	return parseKey(string(data))
-}
-
-func parseKey(keyStr string) ([]byte, error) {
+func parseKey(keyStr string) []byte {
 	keyStr = strings.TrimSpace(keyStr)
 
 	if decoded, err := base64.StdEncoding.DecodeString(keyStr); err == nil && len(decoded) >= 16 {
-		return decoded, nil
+		return decoded
 	}
 
-	return []byte(keyStr), nil
+	return []byte(keyStr)
 }

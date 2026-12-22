@@ -2,7 +2,6 @@ package info
 
 import (
 	"fmt"
-	"io"
 	"runtime/debug"
 	"slices"
 	"time"
@@ -175,13 +174,11 @@ var uptimeCmd = cli.Command{
 
 		return cli.Result{
 			Data: uptime{StartedAt: started, Seconds: int(running.Seconds())},
-			Text: func(out io.Writer) {
-				styles.NewTable().Title("Uptime").Rows(
-					[]string{"Started at", started.Format("2006-01-02 15:04:05 MST")},
-					[]string{"Running for", styles.FormatDuration(running)},
-					[]string{"Status", status(running)},
-				).Print(out)
-			},
+			Text: styles.NewTable().Title("Uptime").Rows(
+				[]string{"Started at", started.Format("2006-01-02 15:04:05 MST")},
+				[]string{"Running for", styles.FormatDuration(running)},
+				[]string{"Status", status(running)},
+			).Print,
 		}, nil
 	},
 }

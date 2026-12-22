@@ -16,12 +16,7 @@ var ErrAborted = errors.New("cancelled")
 
 const visibleChoices = 12
 
-var (
-	Allowed     = func() bool { return terminal.Is(os.Stdin) && terminal.Draws(os.Stderr) }
-	Choose      = choose
-	Confirm     = confirm
-	NewPassword = newPassword
-)
+var Allowed = func() bool { return terminal.Is(os.Stdin) && terminal.Draws(os.Stderr) }
 
 func ask(fields ...huh.Field) error {
 	groups := make([]*huh.Group, len(fields))
@@ -42,7 +37,7 @@ func ask(fields ...huh.Field) error {
 	return err
 }
 
-func choose(title string, choices []string) (string, error) {
+func Choose(title string, choices []string) (string, error) {
 	width := 0
 	for _, choice := range choices {
 		value, _, _ := strings.Cut(choice, "\t")
@@ -71,7 +66,7 @@ func choose(title string, choices []string) (string, error) {
 	return picked, ask(field)
 }
 
-func confirm(question string) (bool, error) {
+var Confirm = func(question string) (bool, error) {
 	var agreed bool
 
 	err := ask(huh.NewConfirm().Title(question).Affirmative("Yes").Negative("No").Value(&agreed))
@@ -79,7 +74,7 @@ func confirm(question string) (bool, error) {
 	return agreed && err == nil, err
 }
 
-func newPassword() (string, error) {
+func NewPassword() (string, error) {
 	var password, repeated string
 
 	required := func(value string) error {

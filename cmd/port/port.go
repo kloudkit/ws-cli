@@ -29,6 +29,8 @@ func PrintShared(out io.Writer, shared port.Event) {
 		fmt.Fprintln(out)
 		styles.PrintWarning(out, openNotice)
 	}
+
+	server.PrintStop(out)
 }
 
 func PrintEnded(out io.Writer, port int, by string, shared bool) {
@@ -66,12 +68,7 @@ var shareCmd = cli.Command{
 		signals, stop := cli.SignalContext()
 		defer stop()
 
-		shared := false
-		by, err := port.Hold(signals, number, func(event port.Event) {
-			shared = true
-			PrintShared(ctx.Out(), event)
-			server.PrintStop(ctx.Out())
-		})
+		by, shared, err := port.Hold(signals, number, func(event port.Event) { PrintShared(ctx.Out(), event) })
 		if err != nil {
 			return err
 		}

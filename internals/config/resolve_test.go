@@ -20,8 +20,9 @@ func _installFixture(t *testing.T) {
 func _captureWarnings(t *testing.T) *bytes.Buffer {
 	t.Helper()
 	buf := &bytes.Buffer{}
-	original := SetDeprecationWriter(buf)
-	t.Cleanup(func() { SetDeprecationWriter(original) })
+	original := DeprecationWriter
+	DeprecationWriter = buf
+	t.Cleanup(func() { DeprecationWriter = original })
 	ResetWarnedAliases()
 	return buf
 }
@@ -145,7 +146,7 @@ func TestSettingsList(t *testing.T) {
 				if err == nil {
 					assert.DeepEqual(t, c.items, items)
 				}
-				return "", 0, err
+				return "", "", err
 			})
 		})
 	}
@@ -182,13 +183,6 @@ func TestSettingsProperty(t *testing.T) {
 	}
 }
 
-func TestResolveSourceLabel(t *testing.T) {
-	assert.DeepEqual(t,
-		[]string{"process", "alias", "declared", "file", "mount", ""},
-		[]string{SourceEnv.Label(), SourceDeprecatedAlias.Label(), SourceDefault.Label(), SourceEnvFile.Label(), SourceSecretFileDefault.Label(), ResolveSource(99).Label()},
-	)
-}
-
 func TestSecretConventionPath(t *testing.T) {
 	_installFixture(t)
 	t.Setenv("WS__INTERNAL_SECRETS_ROOT", defaultSecretConventionRoot)
@@ -197,7 +191,7 @@ func TestSecretConventionPath(t *testing.T) {
 	for _, key := range []string{"WS_AUTH_PASSWORD", "WS_AUTH_GITHUB_TOKEN", "WS_SECRETS_MASTER_KEY", "WS_SERVER_SSL_CERT", "WS_SERVER_SSL_KEY"} {
 		prop := ref.Properties[key]
 		want := "/run/secrets/workspace/" + strings.ToLower(strings.Replace(strings.TrimPrefix(key, "WS_"), "_", "/", 1))
-		assert.Equal(t, want, SecretConventionPath(prop.Group, prop.Name), key)
+		assert.Equal(t, want, SecretConventionPath(prop.Key), key)
 	}
 }
 

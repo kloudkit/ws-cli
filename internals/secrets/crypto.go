@@ -105,12 +105,12 @@ func deriveKeyAndGCM(masterKey, salt []byte) (cipher.AEAD, error) {
 	return cipher.NewGCM(block)
 }
 
-func HashPasswordForWorkspace(password string) (string, error) {
+func HashPasswordForWorkspace(password string) string {
 	salt := newSalt()
 
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, argonMemory, argonTime, argonThreads,
 		base64.RawStdEncoding.EncodeToString(salt),
 		base64.RawStdEncoding.EncodeToString(argonKey([]byte(password), salt)),
-	), nil
+	)
 }

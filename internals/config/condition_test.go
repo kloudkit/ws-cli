@@ -7,23 +7,10 @@ import (
 	"gotest.tools/v3/assert"
 )
 
-func TestParseCondition(t *testing.T) {
-	for term, want := range map[string]Condition{
-		"features.stores":      {Group: "features", Prop: "stores"},
-		"!features.stores":     {Group: "features", Prop: "stores", Negated: true},
-		"ai.mcp_allow_write":   {Group: "ai", Prop: "mcp_allow_write"},
-		"!group2.prop_3_value": {Group: "group2", Prop: "prop_3_value", Negated: true},
-	} {
-		condition, err := ParseCondition(term)
-		assert.NilError(t, err, term)
-		assert.Equal(t, condition, want)
-		assert.Equal(t, condition.String(), term)
-	}
-
+func TestHoldsRejectsAMalformedTerm(t *testing.T) {
 	for _, term := range []string{"", "features", "features.", ".stores", "Features.stores", "features.stores.x", "!", "!!features.stores", "features stores", " features.stores", "WS_FEATURES_STORES"} {
-		_, err := ParseCondition(term)
+		_, err := Holds([]string{term})
 		assert.ErrorContains(t, err, "malformed term", "%q", term)
-		assert.ErrorContains(t, err, "[!]<group>.<prop>", "%q", term)
 	}
 }
 
@@ -63,15 +50,7 @@ func TestHolds(t *testing.T) {
 				t.Setenv(key, value)
 			}
 
-			var conditions []Condition
-			for _, term := range tc.terms {
-				condition, err := ParseCondition(term)
-				assert.NilError(t, err)
-
-				conditions = append(conditions, condition)
-			}
-
-			holds, err := Holds(conditions)
+			holds, err := Holds(tc.terms)
 			assert.NilError(t, err)
 			assert.Equal(t, holds, tc.want)
 		})
@@ -80,7 +59,7 @@ func TestHolds(t *testing.T) {
 	t.Run("UnreadableReference", func(t *testing.T) {
 		t.Setenv("WS__INTERNAL_ENV_REFERENCE", filepath.Join(t.TempDir(), "missing.json"))
 
-		_, err := Holds([]Condition{{Group: "features", Prop: "stores"}})
+		_, err := Holds([]string{"features.stores"})
 		assert.ErrorContains(t, err, "cannot read")
 	})
 }

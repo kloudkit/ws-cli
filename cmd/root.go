@@ -86,7 +86,7 @@ func Execute() {
 		return fang.Execute(context.Background(), root,
 			fang.WithColorSchemeFunc(styles.FrappeColorScheme),
 			fang.WithErrorHandler(printError),
-			fang.WithVersion(info.Version()),
+			fang.WithVersion(root.Version),
 			fang.WithoutManpage(),
 			fang.WithHelpSections(guide),
 		)

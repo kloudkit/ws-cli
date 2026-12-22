@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -28,7 +27,7 @@ type Command struct {
 	Flags      Flags
 	Exclusive  [][]string
 	Args       cobra.PositionalArgs
-	MCP        *Tool
+	MCP        *mcp.Spec
 	Hidden     bool
 	Raw        bool
 	Complete   func(*Context) []string
@@ -46,7 +45,7 @@ func (c Command) Build() *cobra.Command {
 		Aliases:     c.Aliases,
 		SuggestFor:  c.SuggestFor,
 		Example:     c.Examples.String(),
-		Annotations: notes(c.Since, c.Guide),
+		Annotations: map[string]string{"since": c.Since, "guide": c.Guide},
 		Hidden:      c.Hidden,
 		Args:        c.Args,
 	}
@@ -79,7 +78,7 @@ func (c Command) Build() *cobra.Command {
 	}
 
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		config.SetDeprecationWriter(cmd.ErrOrStderr())
+		config.DeprecationWriter = cmd.ErrOrStderr()
 
 		if err := flags.validate(cmd); err != nil {
 			return err
@@ -89,7 +88,7 @@ func (c Command) Build() *cobra.Command {
 
 		if c.Ask != "" {
 			if err := ctx.askArgument(c.Ask, c.Complete, validate); err != nil {
-				return aborted(err)
+				return settle(Usage(err))
 			}
 		}
 
@@ -103,7 +102,14 @@ func (c Command) Build() *cobra.Command {
 	}
 
 	if c.MCP != nil {
-		mcp.Expose(cmd, c.MCP.spec(flags))
+		spec := *c.MCP
+		for _, f := range flags {
+			if f.forAgents {
+				spec.Flags = append(spec.Flags, f.name)
+			}
+		}
+
+		mcp.Expose(cmd, spec)
 	}
 
 	return cmd
@@ -139,10 +145,10 @@ func (g Group) Build() *cobra.Command {
 		Aliases:                    g.Aliases,
 		SuggestFor:                 g.SuggestFor,
 		Example:                    g.Examples.String(),
-		Annotations:                notes(g.Since, g.Guide),
+		Annotations:                map[string]string{"since": g.Since, "guide": g.Guide},
 		SuggestionsMinimumDistance: 2,
 		Args:                       groupArgs,
-		RunE:                       func(*cobra.Command, []string) error { return nil },
+		RunE:                       groupArgs,
 	}
 
 	cmd.SetFlagErrorFunc(flagError)
@@ -176,8 +182,7 @@ func AddCompletion(root *cobra.Command, short string) {
 	root.InitDefaultCompletionCmd()
 
 	completion, _, _ := root.Find([]string{"completion"})
-	completion.Short, completion.Args = short, groupArgs
-	completion.RunE = func(*cobra.Command, []string) error { return nil }
+	completion.Short, completion.Args, completion.RunE = short, groupArgs, groupArgs
 }
 
 func CheckHelpTopics(root *cobra.Command) {
@@ -242,11 +247,4 @@ func argsFor(use string) cobra.PositionalArgs {
 	}
 
 	return cobra.NoArgs
-}
-
-func notes(since, guide string) map[string]string {
-	notes := map[string]string{"since": since, "guide": guide}
-	maps.DeleteFunc(notes, func(_, value string) bool { return value == "" })
-
-	return notes
 }

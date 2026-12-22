@@ -19,7 +19,10 @@ import (
 
 var (
 	EditorDir  = "/usr/lib/workspace"
-	EditorPort = func() int { return config.Load().IntOr("server.port", 0) }
+	EditorPort = func() int {
+		port, _ := config.Load().Int("server.port")
+		return port
+	}
 )
 
 type Listener struct {
@@ -156,10 +159,10 @@ func Unshare(port int) error {
 	return err
 }
 
-func Hold(ctx context.Context, port int, onShared func(Event)) (string, error) {
+func Hold(ctx context.Context, port int, onShared func(Event)) (by string, shared bool, err error) {
 	body, err := wsnet.SessionStream("/ports/share", map[string]any{"port": port, "source": Self()})
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	defer body.Close()
 
@@ -167,19 +170,18 @@ func Hold(ctx context.Context, port int, onShared func(Event)) (string, error) {
 	defer stop()
 
 	decoder := json.NewDecoder(body)
-	shared := false
 	for {
 		var next Event
 		if err := decoder.Decode(&next); err != nil {
 			switch {
 			case ctx.Err() != nil:
-				return "", nil
+				return "", shared, nil
 			case shared:
-				return "the workspace server", nil
+				return "the workspace server", true, nil
 			case errors.Is(err, io.EOF):
-				return "", fmt.Errorf("the workspace server ended the share of port %d before confirming it", port)
+				return "", false, fmt.Errorf("the workspace server ended the share of port %d before confirming it", port)
 			default:
-				return "", fmt.Errorf("lost the workspace server while sharing port %d: %w", port, err)
+				return "", false, fmt.Errorf("lost the workspace server while sharing port %d: %w", port, err)
 			}
 		}
 
@@ -188,7 +190,7 @@ func Hold(ctx context.Context, port int, onShared func(Event)) (string, error) {
 			shared = true
 			onShared(next)
 		case "unshared":
-			return next.By, nil
+			return next.By, shared, nil
 		}
 	}
 }

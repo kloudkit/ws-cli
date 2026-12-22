@@ -28,15 +28,14 @@ type entry struct {
 }
 
 func describe(settings config.Settings, property config.Property) entry {
-	key := property.Group + "." + property.Name
-	value, source, err := settings.Resolve(key)
+	value, source, err := settings.Resolve(property.Key)
 
 	e := entry{
-		Key:            key,
-		Variable:       config.Variable(key),
+		Key:            property.Key,
+		Variable:       config.Variable(property.Key),
 		Type:           property.Type,
 		Value:          property.Display(value),
-		Source:         source.Label(),
+		Source:         string(source),
 		Secret:         property.Secret,
 		Description:    property.Description,
 		matchesDefault: source == config.SourceEnv && property.Default != nil && value == *property.Default,
@@ -136,6 +135,7 @@ func undeclared(reference *config.EnvReference) []string {
 			names = append(names, name)
 		}
 	}
+	slices.Sort(names)
 
 	slices.Sort(names)
 

@@ -20,7 +20,9 @@ func FileExists(path string) bool {
 
 type ExistsError string
 
-func (path ExistsError) Error() string { return string(path) + " exists" }
+func (path ExistsError) Error() string {
+	return "file " + string(path) + " exists, use --force to overwrite"
+}
 
 func CanOverride(path string, force bool) bool {
 	return force || !FileExists(path)
@@ -74,20 +76,12 @@ func CopyFile(source, dest string) error {
 	return nil
 }
 
-func WriteSecureFile(filePath string, content []byte, modeStr string, force bool) error {
+func WriteSecureFile(filePath string, content []byte, fileMode fs.FileMode, force bool) error {
 	if !CanOverride(filePath, force) {
-		return fmt.Errorf("file %w, use --force to overwrite", ExistsError(filePath))
+		return ExistsError(filePath)
 	}
 
-	fileMode, err := ParseFileMode(modeStr)
-	if err != nil {
-		return err
-	}
-
-	parentDir := filepath.Dir(filePath)
-	dirMode := fileMode&0o077 | 0o700
-
-	if err := os.MkdirAll(parentDir, dirMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(filePath), fileMode&0o077|0o700); err != nil {
 		return fmt.Errorf("cannot create parent directory: %w", err)
 	}
 

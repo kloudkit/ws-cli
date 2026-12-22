@@ -19,9 +19,7 @@ func Load() Settings {
 }
 
 func Variable(key string) string {
-	group, name, _ := strings.Cut(key, ".")
-
-	return RuntimeKey(group, name)
+	return "WS_" + strings.ToUpper(strings.Replace(key, ".", "_", 1))
 }
 
 func (s Settings) Property(key string) (Property, bool, error) {
@@ -64,17 +62,7 @@ func (s Settings) Int(key string) (int, error) {
 		return 0, err
 	}
 
-	parsed, err := ParseInt(value)
-
-	return int(parsed), err
-}
-
-func (s Settings) IntOr(key string, fallback int) int {
-	if value, err := s.Int(key); err == nil {
-		return value
-	}
-
-	return fallback
+	return ParseInt(value)
 }
 
 func (s Settings) Bool(key string) (bool, error) {
@@ -87,7 +75,7 @@ func (s Settings) Bool(key string) (bool, error) {
 }
 
 func (s Settings) List(key, delimiter string) ([]string, error) {
-	property, declared, err := s.Property(key)
+	property, _, err := s.Property(key)
 	if err != nil {
 		return nil, err
 	}
@@ -97,10 +85,8 @@ func (s Settings) List(key, delimiter string) ([]string, error) {
 		return nil, err
 	}
 
-	if declared {
-		if err := property.Validate(value); err != nil {
-			return nil, err
-		}
+	if err := property.Validate(value); err != nil {
+		return nil, err
 	}
 
 	return ParseList(value, cmp.Or(delimiter, property.Delimiter)), nil

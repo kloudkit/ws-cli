@@ -23,13 +23,11 @@ type Property struct {
 	LongDescription string  `json:"longDescription"`
 	Secret          bool    `json:"secret"`
 	FromFile        bool    `json:"fromFile"`
-	Group           string  `json:"-"`
-	Name            string  `json:"-"`
+	Key             string  `json:"-"`
 }
 
 type Deprecation struct {
 	Use     string `json:"use"`
-	Message string `json:"message"`
 	Removed string `json:"removed"`
 }
 
@@ -37,10 +35,6 @@ type EnvReference struct {
 	Properties         map[string]Property
 	Deprecations       map[string]Deprecation
 	AliasesByPreferred map[string][]string
-}
-
-func RuntimeKey(group, prop string) string {
-	return "WS_" + strings.ToUpper(group) + "_" + strings.ToUpper(prop)
 }
 
 var references sync.Map
@@ -85,12 +79,12 @@ func parseEnvReference(data []byte) (*EnvReference, error) {
 	for groupKey, group := range raw.Envs {
 		for propKey, prop := range group.Properties {
 			property := prop.Property
-			property.Group, property.Name = groupKey, propKey
+			property.Key = groupKey + "." + propKey
 			if prop.Default != nil {
 				property.Default = new(fmt.Sprint(prop.Default))
 			}
 
-			ref.Properties[RuntimeKey(groupKey, propKey)] = property
+			ref.Properties[Variable(property.Key)] = property
 		}
 	}
 
@@ -129,7 +123,7 @@ func (p Property) Validate(value string) error {
 		return nil
 	}
 
-	key := RuntimeKey(p.Group, p.Name)
+	key := Variable(p.Key)
 
 	var err error
 	switch p.Type {
@@ -179,8 +173,8 @@ func ParseBool(s string) (bool, error) {
 	return false, fmt.Errorf("not a boolean: %q (accepted: 1/true or 0/false)", s)
 }
 
-func ParseInt(s string) (int64, error) {
-	n, err := strconv.ParseInt(s, 10, 64)
+func ParseInt(s string) (int, error) {
+	n, err := strconv.Atoi(s)
 	if err != nil {
 		return 0, fmt.Errorf("not an integer: %q", s)
 	}

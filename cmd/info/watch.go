@@ -8,7 +8,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/internals/metrics"
 	"github.com/kloudkit/ws-cli/internals/styles"
 	"github.com/kloudkit/ws-cli/internals/terminal"
@@ -30,7 +29,7 @@ type watcher struct {
 
 func watchMetrics(gpu bool) error {
 	if !terminal.Is(os.Stdout) || !terminal.Is(os.Stdin) {
-		return cli.Failure(errors.New("--watch needs a terminal"))
+		return errors.New("--watch needs a terminal")
 	}
 
 	final, err := tea.NewProgram(watcher{gpu: gpu}, tea.WithEnvironment(styles.ColorEnv())).Run()

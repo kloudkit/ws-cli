@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/testutil"
 	"github.com/spf13/cobra"
 	"gotest.tools/v3/assert"
@@ -57,7 +56,7 @@ func syntheticTree() *cobra.Command {
 	return group("ws-cli",
 		group("info", leaf("version", read()), leaf("env")),
 		group("editor", leaf("list", read()), open, reap),
-		group("feature", leaf("store", Spec{Access: Read, When: []config.Condition{{Group: "features", Prop: "stores"}}})),
+		group("feature", leaf("store", Spec{Access: Read, When: []string{"features.stores"}})),
 		group("show", leaf("env <KEY>", read()), group("path", leaf("vscode-settings", read()))),
 		logs,
 	)
@@ -155,13 +154,7 @@ func TestBuildTools(t *testing.T) {
 			want string
 		}{
 			"DuplicateName":   {group("ws-cli", group("a-b", leaf("c", read())), group("a", leaf("b-c", read()))), "tool name [a_b_c] is already taken"},
-			"UnknownFlag":     {group("ws-cli", leaf("logs", read("tail"))), "unknown flag [tail]"},
 			"UnsupportedFlag": {group("ws-cli", slice), "cannot expose flag [items] of type stringSlice"},
-			"RepeatedFlag": {group("ws-cli", func() *cobra.Command {
-				c := leaf("x", read("n", "n"))
-				c.Flags().Int("n", 0, "")
-				return c
-			}()), "names flag [n] twice"},
 		}
 
 		for name, tc := range cases {

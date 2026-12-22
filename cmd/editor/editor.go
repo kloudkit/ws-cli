@@ -18,13 +18,9 @@ import (
 	"github.com/kloudkit/ws-cli/internals/terminal"
 )
 
-var errNoEditorOverSSH = errors.New(
-	"the editor commands do not work over SSH, where there is no editor to reach",
-)
-
-func query[T any](use, short, long string, fetch func(*cli.Context) (T, error), render func(T) cli.Result) cli.Command {
+func query[T any](use, short, long string, fetch func(*cli.Context) (T, error), render func(T) cli.Result, flags ...cli.Flag) cli.Command {
 	return cli.Command{
-		Use: use, Since: "0.5.0", Short: short, Long: long, MCP: cli.ReadTool(), Busy: "Asking the editor",
+		Use: use, Since: "0.5.0", Short: short, Long: long, MCP: cli.ReadTool(), Busy: "Asking the editor", Flags: flags,
 		Result: func(ctx *cli.Context) (cli.Result, error) {
 			value, err := fetch(ctx)
 			if err != nil {
@@ -49,17 +45,13 @@ var selectionCmd = query("selection", "Show the selected text",
 	func(*cli.Context) (*editoripc.Selection, error) { return editoripc.Selected() },
 	renderSelection)
 
-var diagnosticsCmd = func() cli.Command {
-	command := query("diagnostics", "List the problems the editor found",
-		"List the errors and warnings that the language tools of the editor report. Use `--uri` to read one file instead of the whole workspace.",
-		func(ctx *cli.Context) ([]editoripc.DiagnosticFile, error) {
-			return editoripc.Diagnostics(ctx.String("uri"))
-		},
-		renderDiagnostics)
-	command.Flags = cli.Flags{cli.String("uri", "", "Show one file only, by URI or absolute path").ForAgents()}
-
-	return command
-}()
+var diagnosticsCmd = query("diagnostics", "List the problems the editor found",
+	"List the errors and warnings that the language tools of the editor report. Use `--uri` to read one file instead of the whole workspace.",
+	func(ctx *cli.Context) ([]editoripc.DiagnosticFile, error) {
+		return editoripc.Diagnostics(ctx.String("uri"))
+	},
+	renderDiagnostics,
+	cli.String("uri", "", "Show one file only, by URI or absolute path").ForAgents())
 
 var notifyCmd = cli.Command{
 	Use:   "notify",
@@ -211,7 +203,7 @@ var Group = cli.Group{
 	},
 	Before: func(*cli.Context) error {
 		if env.IsSSHSession() {
-			return cli.Failure(errNoEditorOverSSH)
+			return cli.Failure(errors.New("the editor commands do not work over SSH, where there is no editor to reach"))
 		}
 
 		return nil

@@ -10,6 +10,16 @@ import (
 
 var pipeFlag = cli.Bool("pipe", "Log every line of stdin")
 
+func write(ctx *cli.Context, level string, stamp bool) error {
+	if ctx.Bool("pipe") {
+		logger.Pipe(ctx.In(), ctx.Out(), level, ctx.Int("indent"), stamp)
+	} else {
+		logger.Log(ctx.Out(), level, ctx.Arg(0), ctx.Int("indent"), stamp)
+	}
+
+	return nil
+}
+
 func levelCmd(article, level string) cli.Command {
 	return cli.Command{
 		Use:   level + " <message>",
@@ -28,15 +38,7 @@ func levelCmd(article, level string) cli.Command {
 
 			return cobra.ExactArgs(1)(cmd, args)
 		},
-		Run: func(ctx *cli.Context) error {
-			if ctx.Bool("pipe") {
-				logger.Pipe(ctx.In(), ctx.Out(), level, ctx.Int("indent"), ctx.Bool("stamp"))
-			} else {
-				logger.Log(ctx.Out(), level, ctx.Arg(0), ctx.Int("indent"), ctx.Bool("stamp"))
-			}
-
-			return nil
-		},
+		Run: func(ctx *cli.Context) error { return write(ctx, level, ctx.Bool("stamp")) },
 	}
 }
 
@@ -46,15 +48,7 @@ var stampCmd = cli.Command{
 	Short: "Print the current time as a log line",
 	Long:  "Print the current time in the workspace log style. Use it to mark a phase in a startup log. With `--pipe`, every line of stdin gets the time.",
 	Flags: cli.Flags{pipeFlag},
-	Run: func(ctx *cli.Context) error {
-		if ctx.Bool("pipe") {
-			logger.Pipe(ctx.In(), ctx.Out(), "", 0, true)
-		} else {
-			logger.Log(ctx.Out(), "", "", 0, true)
-		}
-
-		return nil
-	},
+	Run:   func(ctx *cli.Context) error { return write(ctx, "", true) },
 }
 
 var stripCmd = cli.Command{

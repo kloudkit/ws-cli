@@ -11,7 +11,7 @@ import (
 	"github.com/kloudkit/ws-cli/internals/styles"
 )
 
-var sourceFlag = cli.Setting("source", "seed.source", "Folder that holds the seed")
+var sourceFlag = cli.String("source", "", "Folder that holds the seed").Setting("seed.source")
 
 func sourceOf(ctx *cli.Context) (string, error) {
 	return seed.ResolveSource(ctx.String("source"), ctx.Changed("source"))

@@ -5,7 +5,6 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/mcp"
 	"github.com/spf13/cobra"
 	"gotest.tools/v3/assert"
@@ -60,9 +59,7 @@ func TestSerializeSortsChildrenAndOmitsHidden(t *testing.T) {
 
 func TestSerializeMcp(t *testing.T) {
 	logs := leaf("logs", nil)
-	mcp.Expose(logs, mcp.Spec{Access: mcp.Read, Flags: []string{"tail", "level"}, When: []config.Condition{
-		{Group: "features", Prop: "stores"}, {Group: "ai", Prop: "mcp_allow_write", Negated: true},
-	}})
+	mcp.Expose(logs, mcp.Spec{Access: mcp.Read, Flags: []string{"tail", "level"}, When: []string{"features.stores", "!ai.mcp_allow_write"}})
 	logs.Flags().Int("tail", 0, "Lines")
 	logs.Flags().String("level", "", "Level")
 

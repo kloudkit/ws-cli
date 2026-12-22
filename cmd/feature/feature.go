@@ -5,7 +5,9 @@ import (
 	_ "embed"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
+	"sync"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/internals/config"
@@ -25,9 +27,10 @@ const scaffoldTemplate = `---
         msg: Hello world! 👋
 `
 
-var rootFlag = cli.Setting("root", "features.dir", "Read the features from this folder only")
-
-var storeFlag = cli.Bool("store", "Also read the feature stores")
+var (
+	rootFlag  = cli.String("root", "", "Read the features from this folder only").Setting("features.dir")
+	storeFlag = cli.Bool("store", "Also read the feature stores")
+)
 
 func featureDirs(ctx *cli.Context) []string {
 	root := ctx.String("root")
@@ -39,13 +42,10 @@ func featureDirs(ctx *cli.Context) []string {
 }
 
 func names(ctx *cli.Context) []string {
-	found, err := features.ListFeatures(featureDirs(ctx))
-	if err != nil {
-		return nil
-	}
+	found, _, _ := features.ListFeatures(featureDirs(ctx))
 
-	names := make([]string, len(found.Features))
-	for i, feature := range found.Features {
+	names := make([]string, len(found))
+	for i, feature := range found {
 		names[i] = feature.Name + "\t" + feature.Description
 	}
 
@@ -76,7 +76,11 @@ var installCmd = cli.Command{
 	Run: func(ctx *cli.Context) error {
 		name := ctx.Arg(0)
 
-		featurePath, err := resolveFeature(ctx, name)
+		featurePath, _, err := features.ResolveFeaturePath(featureDirs(ctx), name)
+		if err != nil && !ctx.Changed("root") && features.HasStores() {
+			featurePath, err = features.InstallFromStore(name)
+		}
+
 		if err != nil {
 			return err
 		}
@@ -97,21 +101,8 @@ var installCmd = cli.Command{
 	},
 }
 
-func resolveFeature(ctx *cli.Context, name string) (string, error) {
-	featurePath, err := features.ResolveFeaturePath(featureDirs(ctx), name)
-	if err != nil && !ctx.Changed("root") && features.HasStores() {
-		return features.InstallFromStore(name)
-	}
-
-	return featurePath, err
-}
-
-func buildVars(ctx *cli.Context) map[string]any {
-	vars := map[string]any{}
-	for key, value := range ctx.Map("opt") {
-		vars[key] = value
-	}
-
+func buildVars(ctx *cli.Context) map[string]string {
+	vars := maps.Clone(ctx.Map("opt"))
 	for _, section := range features.SkippableSections {
 		if ctx.Bool(section.Flag) {
 			vars[section.Key] = "true"
@@ -131,7 +122,7 @@ var listCmd = cli.Command{
 	MCP:     cli.ReadTool(),
 	Busy:    "Reading the features",
 	Result: func(ctx *cli.Context) (cli.Result, error) {
-		found, err := features.ListFeatures(featureDirs(ctx))
+		found, warnings, err := features.ListFeatures(featureDirs(ctx))
 		if err != nil {
 			return cli.Result{}, fmt.Errorf("cannot list the features: %w", err)
 		}
@@ -139,19 +130,18 @@ var listCmd = cli.Command{
 		if ctx.Bool("store") {
 			remote, err := features.StoreFeatures()
 			if err != nil {
-				found.Warnings = append(found.Warnings, err.Error())
+				warnings = append(warnings, err.Error())
 			}
-			found.Features = features.Merge(found.Features, remote)
+			found = features.Merge(found, remote)
 		}
 
-		if len(found.Features) == 0 {
-			empty := cli.Empty(found.Features, "No features found")
-			empty.Warnings = found.Warnings
-
-			return empty, nil
+		result := cli.Empty(found, "No features found")
+		if len(found) > 0 {
+			result.Text = func(out io.Writer) { printFeatures(out, found) }
 		}
+		result.Warnings = warnings
 
-		return cli.Result{Data: found.Features, Text: func(out io.Writer) { printFeatures(out, found.Features) }, Warnings: found.Warnings}, nil
+		return result, nil
 	},
 }
 
@@ -233,7 +223,7 @@ var storesCmd = cli.Command{
 	Since: "0.8.0",
 	Short: "List the feature stores and their state",
 	Long:  "List the stores in `WS_FEATURES_STORES` in the order they are searched, and whether each one answers.",
-	MCP:   cli.ReadTool().When("features.stores"),
+	MCP:   cli.ReadTool("features.stores"),
 	Busy:  "Asking the feature stores",
 	Result: func(*cli.Context) (cli.Result, error) {
 		channels, err := features.Stores()
@@ -246,16 +236,21 @@ var storesCmd = cli.Command{
 		}
 
 		stores, items := make([]store, len(channels)), make([]styles.Pair, len(channels))
-		for i, channel := range channels {
-			shown := config.MaskCredentials(channel)
-			stores[i] = store{URL: shown, Reachable: true}
-			items[i] = styles.Pair{Key: shown, Value: styles.Dot(styles.Success, "answers")}
 
-			if err := features.Probe(channel); err != nil {
-				stores[i] = store{URL: shown, Error: err.Error()}
-				items[i].Value = styles.Dot(styles.Error, "unreachable "+styles.Aside(err.Error()))
-			}
+		var probes sync.WaitGroup
+		for i, channel := range channels {
+			probes.Go(func() {
+				shown := config.MaskCredentials(channel)
+				stores[i] = store{URL: shown, Reachable: true}
+				items[i] = styles.Pair{Key: shown, Value: styles.Dot(styles.Success, "answers")}
+
+				if err := features.Probe(channel); err != nil {
+					stores[i] = store{URL: shown, Error: err.Error()}
+					items[i].Value = styles.Dot(styles.Error, "unreachable "+styles.Aside(err.Error()))
+				}
+			})
 		}
+		probes.Wait()
 
 		return cli.Result{Data: stores, Text: func(out io.Writer) {
 			styles.PrintTitle(out, "Feature Stores", len(items))

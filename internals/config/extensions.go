@@ -36,12 +36,3 @@ func GetExtensions() ([]Extension, error) {
 
 	return extensions, nil
 }
-
-func GetExtensionCount() (int, error) {
-	extensions, err := GetExtensions()
-	if err != nil {
-		return 0, err
-	}
-
-	return len(extensions), nil
-}

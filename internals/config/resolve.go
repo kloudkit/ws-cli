@@ -22,30 +22,21 @@ const (
 	CheckUnset
 )
 
-type ResolveSource int
+type ResolveSource string
 
 const (
-	SourceEnv ResolveSource = iota
-	SourceDeprecatedAlias
-	SourceDefault
-	SourceEnvFile
-	SourceSecretFileDefault
+	SourceEnv               ResolveSource = "process"
+	SourceDeprecatedAlias   ResolveSource = "alias"
+	SourceDefault           ResolveSource = "declared"
+	SourceEnvFile           ResolveSource = "file"
+	SourceSecretFileDefault ResolveSource = "mount"
 )
-
-var sourceLabels = [...]string{"process", "alias", "declared", "file", "mount"}
-
-func (s ResolveSource) Label() string {
-	if s < 0 || int(s) >= len(sourceLabels) {
-		return ""
-	}
-	return sourceLabels[s]
-}
 
 const defaultSecretConventionRoot = "/run/secrets/workspace"
 
-func SecretConventionPath(group, prop string) string {
+func SecretConventionPath(key string) string {
 	root := env.String("WS__INTERNAL_SECRETS_ROOT", defaultSecretConventionRoot)
-	return root + "/" + strings.ToLower(group) + "/" + strings.ToLower(prop)
+	return root + "/" + strings.ToLower(strings.Replace(key, ".", "/", 1))
 }
 
 func ReadSecretFile(path string) (string, error) {
@@ -59,9 +50,7 @@ func ReadSecretFile(path string) (string, error) {
 func resolveFromFile(prop Property, value string) (string, ResolveSource, error) {
 	file := strings.TrimPrefix(value, "file:")
 	if file == "" {
-		return "", SourceEnv, fmt.Errorf(
-			"file: prefix requires a path [%s]", RuntimeKey(prop.Group, prop.Name),
-		)
+		return "", SourceEnv, fmt.Errorf("file: prefix requires a path [%s]", Variable(prop.Key))
 	}
 	if prop.Type == "path" {
 		file = path.ExpandHome(file)
@@ -74,15 +63,9 @@ func resolveFromFile(prop Property, value string) (string, ResolveSource, error)
 }
 
 var (
-	deprecationWriter io.Writer = os.Stderr
+	DeprecationWriter io.Writer = os.Stderr
 	warnedAliases     sync.Map
 )
-
-func SetDeprecationWriter(w io.Writer) io.Writer {
-	original := deprecationWriter
-	deprecationWriter = w
-	return original
-}
 
 func ResetWarnedAliases() {
 	warnedAliases.Clear()
@@ -96,16 +79,16 @@ func resolveValueAndSource(ref *EnvReference, refErr error, runtimeKey string) (
 		}
 		return "", SourceDefault, refErr
 	}
-	prop, hasProp := ref.Properties[runtimeKey]
+	prop := ref.Properties[runtimeKey]
 
 	read := env.String
-	if hasProp && prop.Type == "boolean" {
+	if prop.Type == "boolean" {
 		read = func(key string, _ ...string) string { return strings.TrimSpace(env.String(key)) }
 	}
 
 	if raw = read(runtimeKey); raw != "" {
 		if strings.HasPrefix(raw, "file:") {
-			if !hasProp || !prop.FromFile {
+			if !prop.FromFile {
 				return "", SourceEnv, fmt.Errorf("file: is not accepted on this key [%s]", runtimeKey)
 			}
 			return resolveFromFile(prop, raw)
@@ -115,13 +98,15 @@ func resolveValueAndSource(ref *EnvReference, refErr error, runtimeKey string) (
 
 	for _, alias := range ref.AliasesByPreferred[runtimeKey] {
 		if v := read(alias); v != "" {
-			emitDeprecationWarn(alias, runtimeKey)
+			if _, warned := warnedAliases.LoadOrStore(alias, true); !warned {
+				fmt.Fprintln(DeprecationWriter, DeprecationLine(alias, runtimeKey))
+			}
 			return v, SourceDeprecatedAlias, nil
 		}
 	}
 
-	if hasProp && prop.Secret {
-		contents, err := ReadSecretFile(SecretConventionPath(prop.Group, prop.Name))
+	if prop.Secret {
+		contents, err := ReadSecretFile(SecretConventionPath(prop.Key))
 		if err == nil {
 			return contents, SourceSecretFileDefault, nil
 		}
@@ -130,7 +115,7 @@ func resolveValueAndSource(ref *EnvReference, refErr error, runtimeKey string) (
 		}
 	}
 
-	if hasProp && prop.Default != nil {
+	if prop.Default != nil {
 		return *prop.Default, SourceDefault, nil
 	}
 	return "", SourceDefault, nil
@@ -149,13 +134,6 @@ func Check(preferred, deprecated string) CheckState {
 		return CheckDeprecatedOnly
 	}
 	return CheckUnset
-}
-
-func emitDeprecationWarn(alias, preferred string) {
-	if _, loaded := warnedAliases.LoadOrStore(alias, true); loaded {
-		return
-	}
-	fmt.Fprintln(deprecationWriter, DeprecationLine(alias, preferred))
 }
 
 func DeprecationLine(alias, preferred string) string {

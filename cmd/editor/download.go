@@ -19,11 +19,6 @@ import (
 	"github.com/kloudkit/ws-cli/internals/tempfile"
 )
 
-var (
-	errDownloadsDisabled = errors.New("file downloads are disabled in this workspace (WS_EDITOR_FILE_DOWNLOADS_DISABLE)")
-	errNotDownloaded     = errors.New("the download was cancelled or timed out in the editor")
-)
-
 var ReapArgs = []string{"editor", "reap-download"}
 
 var reapLater = func(zip string) error {
@@ -48,7 +43,7 @@ var downloadCmd = cli.Command{
 		}
 
 		if disabled {
-			return cli.Result{}, errDownloadsDisabled
+			return cli.Result{}, errors.New("file downloads are disabled in this workspace (WS_EDITOR_FILE_DOWNLOADS_DISABLE)")
 		}
 
 		path, info, err := existingPath(ctx.Arg(0))
@@ -141,7 +136,7 @@ func sendDownload(ctx *cli.Context, window, path string) (cli.Result, error) {
 
 	answer, err := editoripc.Download(window, path)
 	if err == nil && !answer.Downloaded {
-		err = errNotDownloaded
+		err = errors.New("the download was cancelled or timed out in the editor")
 	}
 
 	return cli.Result{Data: answer, Text: func(out io.Writer) {

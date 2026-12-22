@@ -18,81 +18,66 @@ type ExitError struct{ Code int }
 
 func (e ExitError) Error() string { return fmt.Sprintf("exit code %d", e.Code) }
 
-func Exit(code int) error {
-	if code == 0 {
-		return nil
-	}
+func Exit(code int) error { return ExitError{code} }
 
-	return ExitError{code}
+type coded struct {
+	error
+	code int
 }
 
-type usageError struct{ error }
+func (c coded) Unwrap() error { return c.error }
 
-func Usagef(format string, args ...any) error { return usageError{fmt.Errorf(format, args...)} }
+func Failure(err error) error { return coded{err, codeFailure} }
+func Usage(err error) error   { return coded{err, codeUsage} }
 
-func Usage(err error) error {
-	if err == nil {
-		return nil
-	}
-
-	return usageError{err}
-}
-
-type failure struct{ error }
-
-func (f failure) Unwrap() error { return f.error }
-
-func Failure(err error) error { return failure{err} }
+func Usagef(format string, args ...any) error { return Usage(fmt.Errorf(format, args...)) }
 
 var recorded atomic.Int32
 
-func aborted(err error) error {
-	if errors.Is(err, prompt.ErrAborted) {
-		recorded.Store(codeAborted)
-		return nil
-	}
-
-	return err
-}
-
 func settle(err error) error {
-	if err = aborted(err); err == nil {
-		return nil
-	}
+	var exit ExitError
 
-	if exit, ok := errors.AsType[ExitError](err); ok {
-		recorded.Store(int32(exit.Code))
+	switch {
+	case err == nil:
 		return nil
-	}
-
-	if _, ok := errors.AsType[usageError](err); ok {
+	case errors.Is(err, prompt.ErrAborted):
+		exit.Code = codeAborted
+	case errors.As(err, &exit):
+	case errors.As(err, new(coded)):
 		return err
+	default:
+		return Failure(err)
 	}
 
-	return Failure(err)
+	recorded.Store(int32(exit.Code))
+
+	return nil
 }
 
 func Execute(run func() error) error {
 	recorded.Store(0)
 
-	if err := run(); err != nil {
-		return err
+	err := run()
+	if code := int(recorded.Load()); err == nil && code != 0 {
+		return Exit(code)
 	}
 
-	return Exit(int(recorded.Load()))
+	return err
 }
 
 func ExitCode(err error) int {
-	if err == nil {
+	var (
+		exit   ExitError
+		marked coded
+	)
+
+	switch {
+	case err == nil:
 		return 0
-	}
-
-	if exit, ok := errors.AsType[ExitError](err); ok {
+	case errors.As(err, &exit):
 		return exit.Code
-	}
-
-	if _, ok := errors.AsType[failure](err); ok {
-		return codeFailure
+	case errors.As(err, &marked):
+		return marked.code
 	}
 
 	return codeUsage

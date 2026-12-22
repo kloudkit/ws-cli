@@ -121,12 +121,12 @@ func TestListFeatures(t *testing.T) {
 				user = filepath.Join(user, "missing")
 			}
 
-			result, err := ListFeatures([]string{system, user})
+			found, warnings, err := ListFeatures([]string{system, user})
 			assert.NilError(t, err)
-			assert.Equal(t, c.warnings, len(result.Warnings))
+			assert.Equal(t, c.warnings, len(warnings))
 
 			got := map[string]FeatureSource{}
-			for _, f := range result.Features {
+			for _, f := range found {
 				got[f.Name] = f.Source
 				if want, ok := c.descs[f.Name]; ok {
 					assert.Equal(t, want, f.Description)
@@ -157,10 +157,10 @@ func TestInfoFeatureAndResolvePath(t *testing.T) {
 	_, err = InfoFeature(dirs, "nope")
 	assert.Error(t, err, "feature [nope] not found")
 
-	path, err := ResolveFeaturePath(dirs, "git")
+	path, _, err := ResolveFeaturePath(dirs, "git")
 	assert.NilError(t, err)
 	assert.Equal(t, filepath.Join(user, "git.yaml"), path)
 
-	_, err = ResolveFeaturePath(dirs, "nope")
+	_, _, err = ResolveFeaturePath(dirs, "nope")
 	assert.Error(t, err, "feature [nope] not found")
 }

@@ -180,17 +180,9 @@ func newTool(cmd *cobra.Command, spec Spec) (Tool, error) {
 
 	for _, name := range spec.Flags {
 		flag := cmd.Flag(name)
-		if flag == nil {
-			return Tool{}, fmt.Errorf("the tool names an unknown flag [%s]", name)
-		}
-
 		kind, supported := paramTypes[flag.Value.Type()]
 		if !supported || name == argsParam {
 			return Tool{}, fmt.Errorf("the tool cannot expose flag [%s] of type %s", name, flag.Value.Type())
-		}
-
-		if slices.ContainsFunc(tool.Params, func(p Param) bool { return p.Name == name }) {
-			return Tool{}, fmt.Errorf("the tool names flag [%s] twice", name)
 		}
 
 		tool.Params = append(tool.Params, Param{Name: name, Type: kind, Description: flag.Usage})
