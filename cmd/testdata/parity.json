@@ -1,0 +1,2882 @@
+{
+  "bool-blank/bool": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "bool-blank/bool-or-skip": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "bool-blank/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-blank/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-blank/gate": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-blank/gate-deprecated-or-skip": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-blank/gate-or-skip": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-blank/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"false\".                                                                                            \n\n",
+    "code": 1
+  },
+  "bool-blank/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"false\".                                                                                            \n\n",
+    "code": 1
+  },
+  "bool-blank/list": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-blank/list-delimiter": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-blank/list-or-skip": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-blank/list-validate": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-blank/show": {
+    "stdout": "\n  editor.file_downloads_disable ─── WS_EDITOR_FILE_DOWNLOADS_DISABLE\n\n  The editor file downloads disable setting.\n\n  Value   false\n  Source  declared\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-blank/value": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-blank/value-or-skip": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-default/bool": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "bool-default/bool-or-skip": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "bool-default/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "bool-default/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "bool-default/gate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "bool-default/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_EDITOR_FILE_DOWNLOADS_DISABLE] not set\n",
+    "code": 1
+  },
+  "bool-default/gate-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_EDITOR_FILE_DOWNLOADS_DISABLE] not set\n",
+    "code": 1
+  },
+  "bool-default/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"false\".                                                                                            \n\n",
+    "code": 1
+  },
+  "bool-default/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"false\".                                                                                            \n\n",
+    "code": 1
+  },
+  "bool-default/list": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-default/list-delimiter": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-default/list-or-skip": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-default/list-validate": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-default/show": {
+    "stdout": "\n  editor.file_downloads_disable ─── WS_EDITOR_FILE_DOWNLOADS_DISABLE\n\n  The editor file downloads disable setting.\n\n  Value   false\n  Source  declared\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-default/value": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-default/value-or-skip": {
+    "stdout": "false\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/bool": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "bool-false/bool-or-skip": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "bool-false/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/gate": {
+    "stdout": "0\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/gate-deprecated-or-skip": {
+    "stdout": "0\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/gate-or-skip": {
+    "stdout": "0\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/int": {
+    "stdout": "0\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/int-or-skip": {
+    "stdout": "0\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/list": {
+    "stdout": "0\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/list-delimiter": {
+    "stdout": "0\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/list-or-skip": {
+    "stdout": "0\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/list-validate": {
+    "stdout": "0\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/show": {
+    "stdout": "\n  editor.file_downloads_disable ─── WS_EDITOR_FILE_DOWNLOADS_DISABLE\n\n  The editor file downloads disable setting.\n\n  Value   0\n  Source  process\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/value": {
+    "stdout": "0\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-false/value-or-skip": {
+    "stdout": "0\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-invalid/bool": {
+    "stdout": "",
+    "stderr": "env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "bool-invalid/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "bool-invalid/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-invalid/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-invalid/gate": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false).                         \n\n",
+    "code": 1
+  },
+  "bool-invalid/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false).                         \n\n",
+    "code": 1
+  },
+  "bool-invalid/gate-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false).                         \n\n",
+    "code": 1
+  },
+  "bool-invalid/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false).                         \n\n",
+    "code": 1
+  },
+  "bool-invalid/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false).                         \n\n",
+    "code": 1
+  },
+  "bool-invalid/list": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false).                         \n\n",
+    "code": 1
+  },
+  "bool-invalid/list-delimiter": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false).                         \n\n",
+    "code": 1
+  },
+  "bool-invalid/list-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false).                         \n\n",
+    "code": 1
+  },
+  "bool-invalid/list-validate": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false).                         \n\n",
+    "code": 1
+  },
+  "bool-invalid/show": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false).                         \n\n",
+    "code": 1
+  },
+  "bool-invalid/value": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false).                         \n\n",
+    "code": 1
+  },
+  "bool-invalid/value-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_EDITOR_FILE_DOWNLOADS_DISABLE]: not a boolean: \"yes\" (accepted: 1/true or 0/false).                         \n\n",
+    "code": 1
+  },
+  "bool-padded/bool": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-padded/bool-or-skip": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-padded/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-padded/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-padded/gate": {
+    "stdout": "TRUE\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-padded/gate-deprecated-or-skip": {
+    "stdout": "TRUE\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-padded/gate-or-skip": {
+    "stdout": "TRUE\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-padded/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"TRUE\".                                                                                             \n\n",
+    "code": 1
+  },
+  "bool-padded/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"TRUE\".                                                                                             \n\n",
+    "code": 1
+  },
+  "bool-padded/list": {
+    "stdout": "TRUE\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-padded/list-delimiter": {
+    "stdout": "TRUE\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-padded/list-or-skip": {
+    "stdout": "TRUE\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-padded/list-validate": {
+    "stdout": "",
+    "stderr": "Rejected: invalid item [TRUE]\n",
+    "code": 3
+  },
+  "bool-padded/show": {
+    "stdout": "\n  editor.file_downloads_disable ─── WS_EDITOR_FILE_DOWNLOADS_DISABLE\n\n  The editor file downloads disable setting.\n\n  Value   TRUE\n  Source  process\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-padded/value": {
+    "stdout": "TRUE\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-padded/value-or-skip": {
+    "stdout": "TRUE\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/bool": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/bool-or-skip": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/gate": {
+    "stdout": "true\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/gate-deprecated-or-skip": {
+    "stdout": "true\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/gate-or-skip": {
+    "stdout": "true\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"true\".                                                                                             \n\n",
+    "code": 1
+  },
+  "bool-true/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"true\".                                                                                             \n\n",
+    "code": 1
+  },
+  "bool-true/list": {
+    "stdout": "true\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/list-delimiter": {
+    "stdout": "true\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/list-or-skip": {
+    "stdout": "true\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/list-validate": {
+    "stdout": "true\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/show": {
+    "stdout": "\n  editor.file_downloads_disable ─── WS_EDITOR_FILE_DOWNLOADS_DISABLE\n\n  The editor file downloads disable setting.\n\n  Value   true\n  Source  process\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/value": {
+    "stdout": "true\n",
+    "stderr": "",
+    "code": 0
+  },
+  "bool-true/value-or-skip": {
+    "stdout": "true\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-alias/bool": {
+    "stdout": "",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\nenv [WS_SERVER_PORT]: not a boolean: \"9001\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "int-alias/bool-or-skip": {
+    "stdout": "",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\nenv [WS_SERVER_PORT]: not a boolean: \"9001\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "int-alias/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "int-alias/check-deprecated": {
+    "stdout": "",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n",
+    "code": 1
+  },
+  "int-alias/gate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "int-alias/gate-deprecated-or-skip": {
+    "stdout": "9001\n",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n",
+    "code": 0
+  },
+  "int-alias/gate-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_SERVER_PORT] not set\n",
+    "code": 1
+  },
+  "int-alias/int": {
+    "stdout": "9001\n",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n",
+    "code": 0
+  },
+  "int-alias/int-or-skip": {
+    "stdout": "9001\n",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n",
+    "code": 0
+  },
+  "int-alias/list": {
+    "stdout": "9001\n",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n",
+    "code": 0
+  },
+  "int-alias/list-delimiter": {
+    "stdout": "9001\n",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n",
+    "code": 0
+  },
+  "int-alias/list-or-skip": {
+    "stdout": "9001\n",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n",
+    "code": 0
+  },
+  "int-alias/list-validate": {
+    "stdout": "9001\n",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n",
+    "code": 0
+  },
+  "int-alias/show": {
+    "stdout": "\n  server.port ───────────────────────────────────── WS_SERVER_PORT\n\n  Port on which the web server listens.\n\n  Value   9001\n  Source  alias\n",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n",
+    "code": 0
+  },
+  "int-alias/value": {
+    "stdout": "9001\n",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n",
+    "code": 0
+  },
+  "int-alias/value-or-skip": {
+    "stdout": "9001\n",
+    "stderr": "Deprecated: [WS_PORT] use [WS_SERVER_PORT] instead\n",
+    "code": 0
+  },
+  "int-both/bool": {
+    "stdout": "",
+    "stderr": "env [WS_SERVER_PORT]: not a boolean: \"9000\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "int-both/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_SERVER_PORT]: not a boolean: \"9000\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "int-both/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "int-both/check-deprecated": {
+    "stdout": "",
+    "stderr": "Both [WS_PORT] (deprecated) and [WS_SERVER_PORT] are set. Aborting\n",
+    "code": 2
+  },
+  "int-both/gate": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-both/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "Both [WS_PORT] (deprecated) and [WS_SERVER_PORT] are set. Aborting\n",
+    "code": 2
+  },
+  "int-both/gate-or-skip": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-both/int": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-both/int-or-skip": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-both/list": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-both/list-delimiter": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-both/list-or-skip": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-both/list-validate": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-both/show": {
+    "stdout": "\n  server.port ───────────────────────────────────── WS_SERVER_PORT\n\n  Port on which the web server listens.\n\n  Value   9000\n  Source  process\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-both/value": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-both/value-or-skip": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-default/bool": {
+    "stdout": "",
+    "stderr": "env [WS_SERVER_PORT]: not a boolean: \"8080\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "int-default/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_SERVER_PORT]: not a boolean: \"8080\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "int-default/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "int-default/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "int-default/gate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "int-default/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_SERVER_PORT] not set\n",
+    "code": 1
+  },
+  "int-default/gate-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_SERVER_PORT] not set\n",
+    "code": 1
+  },
+  "int-default/int": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-default/int-or-skip": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-default/list": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-default/list-delimiter": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-default/list-or-skip": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-default/list-validate": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-default/show": {
+    "stdout": "\n  server.port ───────────────────────────────────── WS_SERVER_PORT\n\n  Port on which the web server listens.\n\n  Value   8080\n  Source  declared\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-default/value": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-default/value-or-skip": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-invalid/bool": {
+    "stdout": "",
+    "stderr": "env [WS_SERVER_PORT]: not an integer: \"abc\"\n",
+    "code": 2
+  },
+  "int-invalid/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_SERVER_PORT]: not an integer: \"abc\"\n",
+    "code": 2
+  },
+  "int-invalid/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "int-invalid/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "int-invalid/gate": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_PORT]: not an integer: \"abc\".                                                                        \n\n",
+    "code": 1
+  },
+  "int-invalid/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_PORT]: not an integer: \"abc\".                                                                        \n\n",
+    "code": 1
+  },
+  "int-invalid/gate-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_PORT]: not an integer: \"abc\".                                                                        \n\n",
+    "code": 1
+  },
+  "int-invalid/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_PORT]: not an integer: \"abc\".                                                                        \n\n",
+    "code": 1
+  },
+  "int-invalid/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_PORT]: not an integer: \"abc\".                                                                        \n\n",
+    "code": 1
+  },
+  "int-invalid/list": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_PORT]: not an integer: \"abc\".                                                                        \n\n",
+    "code": 1
+  },
+  "int-invalid/list-delimiter": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_PORT]: not an integer: \"abc\".                                                                        \n\n",
+    "code": 1
+  },
+  "int-invalid/list-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_PORT]: not an integer: \"abc\".                                                                        \n\n",
+    "code": 1
+  },
+  "int-invalid/list-validate": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_PORT]: not an integer: \"abc\".                                                                        \n\n",
+    "code": 1
+  },
+  "int-invalid/show": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_PORT]: not an integer: \"abc\".                                                                        \n\n",
+    "code": 1
+  },
+  "int-invalid/value": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_PORT]: not an integer: \"abc\".                                                                        \n\n",
+    "code": 1
+  },
+  "int-invalid/value-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_PORT]: not an integer: \"abc\".                                                                        \n\n",
+    "code": 1
+  },
+  "int-matches-default/bool": {
+    "stdout": "",
+    "stderr": "env [WS_SERVER_PORT]: not a boolean: \"8080\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "int-matches-default/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_SERVER_PORT]: not a boolean: \"8080\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "int-matches-default/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/gate": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/gate-deprecated-or-skip": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/gate-or-skip": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/int": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/int-or-skip": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/list": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/list-delimiter": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/list-or-skip": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/list-validate": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/show": {
+    "stdout": "\n  server.port ───────────────────────────────────── WS_SERVER_PORT\n\n  Port on which the web server listens.\n\n  Value   8080\n  Source  process (matches declared)\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/value": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-matches-default/value-or-skip": {
+    "stdout": "8080\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/bool": {
+    "stdout": "",
+    "stderr": "env [WS_SERVER_PORT]: not a boolean: \"9000\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "int-set/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_SERVER_PORT]: not a boolean: \"9000\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "int-set/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/gate": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/gate-deprecated-or-skip": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/gate-or-skip": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/int": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/int-or-skip": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/list": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/list-delimiter": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/list-or-skip": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/list-validate": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/show": {
+    "stdout": "\n  server.port ───────────────────────────────────── WS_SERVER_PORT\n\n  Port on which the web server listens.\n\n  Value   9000\n  Source  process\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/value": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "int-set/value-or-skip": {
+    "stdout": "9000\n",
+    "stderr": "",
+    "code": 0
+  },
+  "internal-variable/bool": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/bool-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/check": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/check-deprecated": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/gate": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/gate-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/int": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/int-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/list": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/list-delimiter": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/list-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/list-validate": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/show": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/value": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "internal-variable/value-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [.internal_env_reference] instead of [WS__INTERNAL_ENV_REFERENCE]\n",
+    "code": 2
+  },
+  "list-blank/bool": {
+    "stdout": "",
+    "stderr": "env [WS_FEATURES_ADDITIONAL]: not a boolean: \"   \" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "list-blank/bool-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_FEATURES_ADDITIONAL] not set\n",
+    "code": 1
+  },
+  "list-blank/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-blank/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-blank/gate": {
+    "stdout": "   \n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-blank/gate-deprecated-or-skip": {
+    "stdout": "   \n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-blank/gate-or-skip": {
+    "stdout": "   \n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-blank/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"   \".                                                                                              \n\n",
+    "code": 1
+  },
+  "list-blank/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"   \".                                                                                              \n\n",
+    "code": 1
+  },
+  "list-blank/list": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-blank/list-delimiter": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-blank/list-or-skip": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-blank/list-validate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-blank/show": {
+    "stdout": "\n  features.additional ───────────────────── WS_FEATURES_ADDITIONAL\n\n  The features additional setting.\n\n  Value      \n  Source  process\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-blank/value": {
+    "stdout": "   \n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-blank/value-or-skip": {
+    "stdout": "   \n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-delimited/bool": {
+    "stdout": "",
+    "stderr": "env [WS_APT_ADDITIONAL_REPOS]: not a boolean: \"deb a; deb b\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "list-delimited/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_APT_ADDITIONAL_REPOS]: not a boolean: \"deb a; deb b\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "list-delimited/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-delimited/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-delimited/gate": {
+    "stdout": "deb a; deb b\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-delimited/gate-deprecated-or-skip": {
+    "stdout": "deb a; deb b\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-delimited/gate-or-skip": {
+    "stdout": "deb a; deb b\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-delimited/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"deb a; deb b\".                                                                                     \n\n",
+    "code": 1
+  },
+  "list-delimited/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"deb a; deb b\".                                                                                     \n\n",
+    "code": 1
+  },
+  "list-delimited/list": {
+    "stdout": "deb a\ndeb b\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-delimited/list-delimiter": {
+    "stdout": "deb a\ndeb b\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-delimited/list-or-skip": {
+    "stdout": "deb a\ndeb b\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-delimited/list-validate": {
+    "stdout": "",
+    "stderr": "Rejected: invalid item [deb a]\n",
+    "code": 3
+  },
+  "list-delimited/show": {
+    "stdout": "\n  apt.additional_repos ─────────────────── WS_APT_ADDITIONAL_REPOS\n\n  The apt additional repos setting.\n\n  Value   deb a; deb b\n  Source  process\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-delimited/value": {
+    "stdout": "deb a; deb b\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-delimited/value-or-skip": {
+    "stdout": "deb a; deb b\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-illegal/bool": {
+    "stdout": "",
+    "stderr": "env [WS_FEATURES_ADDITIONAL]: not a boolean: \"gh evil;rm\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "list-illegal/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_FEATURES_ADDITIONAL]: not a boolean: \"gh evil;rm\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "list-illegal/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-illegal/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-illegal/gate": {
+    "stdout": "gh evil;rm\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-illegal/gate-deprecated-or-skip": {
+    "stdout": "gh evil;rm\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-illegal/gate-or-skip": {
+    "stdout": "gh evil;rm\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-illegal/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"gh evil;rm\".                                                                                       \n\n",
+    "code": 1
+  },
+  "list-illegal/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"gh evil;rm\".                                                                                       \n\n",
+    "code": 1
+  },
+  "list-illegal/list": {
+    "stdout": "gh\nevil;rm\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-illegal/list-delimiter": {
+    "stdout": "gh evil\nrm\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-illegal/list-or-skip": {
+    "stdout": "gh\nevil;rm\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-illegal/list-validate": {
+    "stdout": "",
+    "stderr": "Rejected: invalid item [evil;rm]\n",
+    "code": 3
+  },
+  "list-illegal/show": {
+    "stdout": "\n  features.additional ───────────────────── WS_FEATURES_ADDITIONAL\n\n  The features additional setting.\n\n  Value   gh evil;rm\n  Source  process\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-illegal/value": {
+    "stdout": "gh evil;rm\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-illegal/value-or-skip": {
+    "stdout": "gh evil;rm\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-pattern/bool": {
+    "stdout": "",
+    "stderr": "env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern\n",
+    "code": 2
+  },
+  "list-pattern/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern\n",
+    "code": 2
+  },
+  "list-pattern/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-pattern/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-pattern/gate": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern.                                                             \n\n",
+    "code": 1
+  },
+  "list-pattern/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern.                                                             \n\n",
+    "code": 1
+  },
+  "list-pattern/gate-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern.                                                             \n\n",
+    "code": 1
+  },
+  "list-pattern/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern.                                                             \n\n",
+    "code": 1
+  },
+  "list-pattern/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern.                                                             \n\n",
+    "code": 1
+  },
+  "list-pattern/list": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern.                                                             \n\n",
+    "code": 1
+  },
+  "list-pattern/list-delimiter": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern.                                                             \n\n",
+    "code": 1
+  },
+  "list-pattern/list-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern.                                                             \n\n",
+    "code": 1
+  },
+  "list-pattern/list-validate": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern.                                                             \n\n",
+    "code": 1
+  },
+  "list-pattern/show": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern.                                                             \n\n",
+    "code": 1
+  },
+  "list-pattern/value": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern.                                                             \n\n",
+    "code": 1
+  },
+  "list-pattern/value-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_ZSH_PLUGINS]: value [bad!] rejected by pattern.                                                             \n\n",
+    "code": 1
+  },
+  "list-set/bool": {
+    "stdout": "",
+    "stderr": "env [WS_FEATURES_ADDITIONAL]: not a boolean: \"gh tshark\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "list-set/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_FEATURES_ADDITIONAL]: not a boolean: \"gh tshark\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "list-set/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-set/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-set/gate": {
+    "stdout": "gh tshark\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-set/gate-deprecated-or-skip": {
+    "stdout": "gh tshark\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-set/gate-or-skip": {
+    "stdout": "gh tshark\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-set/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"gh tshark\".                                                                                        \n\n",
+    "code": 1
+  },
+  "list-set/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"gh tshark\".                                                                                        \n\n",
+    "code": 1
+  },
+  "list-set/list": {
+    "stdout": "gh\ntshark\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-set/list-delimiter": {
+    "stdout": "gh tshark\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-set/list-or-skip": {
+    "stdout": "gh\ntshark\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-set/list-validate": {
+    "stdout": "gh\ntshark\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-set/show": {
+    "stdout": "\n  features.additional ───────────────────── WS_FEATURES_ADDITIONAL\n\n  The features additional setting.\n\n  Value   gh tshark\n  Source  process\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-set/value": {
+    "stdout": "gh tshark\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-set/value-or-skip": {
+    "stdout": "gh tshark\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-unset/bool": {
+    "stdout": "",
+    "stderr": "env [WS_FEATURES_ADDITIONAL]: not a boolean: \"\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "list-unset/bool-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_FEATURES_ADDITIONAL] not set\n",
+    "code": 1
+  },
+  "list-unset/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "list-unset/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "list-unset/gate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "list-unset/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_FEATURES_ADDITIONAL] not set\n",
+    "code": 1
+  },
+  "list-unset/gate-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_FEATURES_ADDITIONAL] not set\n",
+    "code": 1
+  },
+  "list-unset/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"\".                                                                                                 \n\n",
+    "code": 1
+  },
+  "list-unset/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"\".                                                                                                 \n\n",
+    "code": 1
+  },
+  "list-unset/list": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-unset/list-delimiter": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-unset/list-or-skip": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-unset/list-validate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "list-unset/show": {
+    "stdout": "\n  features.additional ───────────────────── WS_FEATURES_ADDITIONAL\n\n  The features additional setting.\n\n  Value   (unset)\n  Source  declared\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-unset/value": {
+    "stdout": "\n",
+    "stderr": "",
+    "code": 0
+  },
+  "list-unset/value-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_FEATURES_ADDITIONAL] not set\n",
+    "code": 1
+  },
+  "path-alias/bool": {
+    "stdout": "",
+    "stderr": "Deprecated: [WS_TOKEN_FILE] use [WS_SECRETS_TOKEN_FILE] instead\nenv [WS_SECRETS_TOKEN_FILE]: not a boolean: \"\u003ctmp\u003e/home/token\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "path-alias/bool-or-skip": {
+    "stdout": "",
+    "stderr": "Deprecated: [WS_TOKEN_FILE] use [WS_SECRETS_TOKEN_FILE] instead\nenv [WS_SECRETS_TOKEN_FILE]: not a boolean: \"\u003ctmp\u003e/home/token\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "path-alias/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "path-alias/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "path-alias/gate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "path-alias/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_SECRETS_TOKEN_FILE] not set\n",
+    "code": 1
+  },
+  "path-alias/gate-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_SECRETS_TOKEN_FILE] not set\n",
+    "code": 1
+  },
+  "path-alias/int": {
+    "stdout": "",
+    "stderr": "Deprecated: [WS_TOKEN_FILE] use [WS_SECRETS_TOKEN_FILE] instead\n          \n   ERROR  \n          \n  Not an integer: \"\u003ctmp\u003e/home/token\".                           \n\n",
+    "code": 1
+  },
+  "path-alias/int-or-skip": {
+    "stdout": "",
+    "stderr": "Deprecated: [WS_TOKEN_FILE] use [WS_SECRETS_TOKEN_FILE] instead\n          \n   ERROR  \n          \n  Not an integer: \"\u003ctmp\u003e/home/token\".                           \n\n",
+    "code": 1
+  },
+  "path-alias/list": {
+    "stdout": "~/token\n",
+    "stderr": "Deprecated: [WS_TOKEN_FILE] use [WS_SECRETS_TOKEN_FILE] instead\n",
+    "code": 0
+  },
+  "path-alias/list-delimiter": {
+    "stdout": "~/token\n",
+    "stderr": "Deprecated: [WS_TOKEN_FILE] use [WS_SECRETS_TOKEN_FILE] instead\n",
+    "code": 0
+  },
+  "path-alias/list-or-skip": {
+    "stdout": "~/token\n",
+    "stderr": "Deprecated: [WS_TOKEN_FILE] use [WS_SECRETS_TOKEN_FILE] instead\n",
+    "code": 0
+  },
+  "path-alias/list-validate": {
+    "stdout": "",
+    "stderr": "Deprecated: [WS_TOKEN_FILE] use [WS_SECRETS_TOKEN_FILE] instead\nRejected: invalid item [~/token]\n",
+    "code": 3
+  },
+  "path-alias/show": {
+    "stdout": "\n  secrets.token_file ─────────────────────── WS_SECRETS_TOKEN_FILE\n\n  Path to the token file.\n\n  Value   \u003ctmp\u003e/home/token\n  Source  alias\n",
+    "stderr": "Deprecated: [WS_TOKEN_FILE] use [WS_SECRETS_TOKEN_FILE] instead\n",
+    "code": 0
+  },
+  "path-alias/value": {
+    "stdout": "\u003ctmp\u003e/home/token\n",
+    "stderr": "Deprecated: [WS_TOKEN_FILE] use [WS_SECRETS_TOKEN_FILE] instead\n",
+    "code": 0
+  },
+  "path-alias/value-or-skip": {
+    "stdout": "\u003ctmp\u003e/home/token\n",
+    "stderr": "Deprecated: [WS_TOKEN_FILE] use [WS_SECRETS_TOKEN_FILE] instead\n",
+    "code": 0
+  },
+  "path-control/bool": {
+    "stdout": "",
+    "stderr": "env [WS_SERVER_ROOT]: path contains a control character\n",
+    "code": 2
+  },
+  "path-control/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_SERVER_ROOT]: path contains a control character\n",
+    "code": 2
+  },
+  "path-control/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "path-control/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "path-control/gate": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_ROOT]: path contains a control character.                                                            \n\n",
+    "code": 1
+  },
+  "path-control/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_ROOT]: path contains a control character.                                                            \n\n",
+    "code": 1
+  },
+  "path-control/gate-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_ROOT]: path contains a control character.                                                            \n\n",
+    "code": 1
+  },
+  "path-control/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_ROOT]: path contains a control character.                                                            \n\n",
+    "code": 1
+  },
+  "path-control/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_ROOT]: path contains a control character.                                                            \n\n",
+    "code": 1
+  },
+  "path-control/list": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_ROOT]: path contains a control character.                                                            \n\n",
+    "code": 1
+  },
+  "path-control/list-delimiter": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_ROOT]: path contains a control character.                                                            \n\n",
+    "code": 1
+  },
+  "path-control/list-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_ROOT]: path contains a control character.                                                            \n\n",
+    "code": 1
+  },
+  "path-control/list-validate": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_ROOT]: path contains a control character.                                                            \n\n",
+    "code": 1
+  },
+  "path-control/show": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_ROOT]: path contains a control character.                                                            \n\n",
+    "code": 1
+  },
+  "path-control/value": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_ROOT]: path contains a control character.                                                            \n\n",
+    "code": 1
+  },
+  "path-control/value-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Env [WS_SERVER_ROOT]: path contains a control character.                                                            \n\n",
+    "code": 1
+  },
+  "path-default/bool": {
+    "stdout": "",
+    "stderr": "env [WS_SECRETS_TOKEN_FILE]: not a boolean: \"\u003ctmp\u003e/home/.ws/secrets/token\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "path-default/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_SECRETS_TOKEN_FILE]: not a boolean: \"\u003ctmp\u003e/home/.ws/secrets/token\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "path-default/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "path-default/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "path-default/gate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "path-default/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_SECRETS_TOKEN_FILE] not set\n",
+    "code": 1
+  },
+  "path-default/gate-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_SECRETS_TOKEN_FILE] not set\n",
+    "code": 1
+  },
+  "path-default/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"\u003ctmp\u003e/home/.ws/secrets/token\".               \n\n",
+    "code": 1
+  },
+  "path-default/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"\u003ctmp\u003e/home/.ws/secrets/token\".               \n\n",
+    "code": 1
+  },
+  "path-default/list": {
+    "stdout": "~/.ws/secrets/token\n",
+    "stderr": "",
+    "code": 0
+  },
+  "path-default/list-delimiter": {
+    "stdout": "~/.ws/secrets/token\n",
+    "stderr": "",
+    "code": 0
+  },
+  "path-default/list-or-skip": {
+    "stdout": "~/.ws/secrets/token\n",
+    "stderr": "",
+    "code": 0
+  },
+  "path-default/list-validate": {
+    "stdout": "",
+    "stderr": "Rejected: invalid item [~/.ws/secrets/token]\n",
+    "code": 3
+  },
+  "path-default/show": {
+    "stdout": "\n  secrets.token_file ─────────────────────── WS_SECRETS_TOKEN_FILE\n\n  Path to the token file.\n\n  Value   \u003ctmp\u003e/home/.ws/secrets/token\n  Source  declared\n",
+    "stderr": "",
+    "code": 0
+  },
+  "path-default/value": {
+    "stdout": "\u003ctmp\u003e/home/.ws/secrets/token\n",
+    "stderr": "",
+    "code": 0
+  },
+  "path-default/value-or-skip": {
+    "stdout": "\u003ctmp\u003e/home/.ws/secrets/token\n",
+    "stderr": "",
+    "code": 0
+  },
+  "path-file-prefix/bool": {
+    "stdout": "",
+    "stderr": "file: is not accepted on this key [WS_SERVER_ROOT]\n",
+    "code": 2
+  },
+  "path-file-prefix/bool-or-skip": {
+    "stdout": "",
+    "stderr": "file: is not accepted on this key [WS_SERVER_ROOT]\n",
+    "code": 2
+  },
+  "path-file-prefix/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "path-file-prefix/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "path-file-prefix/gate": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  File: is not accepted on this key [WS_SERVER_ROOT].                                                                 \n\n",
+    "code": 1
+  },
+  "path-file-prefix/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  File: is not accepted on this key [WS_SERVER_ROOT].                                                                 \n\n",
+    "code": 1
+  },
+  "path-file-prefix/gate-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  File: is not accepted on this key [WS_SERVER_ROOT].                                                                 \n\n",
+    "code": 1
+  },
+  "path-file-prefix/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  File: is not accepted on this key [WS_SERVER_ROOT].                                                                 \n\n",
+    "code": 1
+  },
+  "path-file-prefix/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  File: is not accepted on this key [WS_SERVER_ROOT].                                                                 \n\n",
+    "code": 1
+  },
+  "path-file-prefix/list": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  File: is not accepted on this key [WS_SERVER_ROOT].                                                                 \n\n",
+    "code": 1
+  },
+  "path-file-prefix/list-delimiter": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  File: is not accepted on this key [WS_SERVER_ROOT].                                                                 \n\n",
+    "code": 1
+  },
+  "path-file-prefix/list-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  File: is not accepted on this key [WS_SERVER_ROOT].                                                                 \n\n",
+    "code": 1
+  },
+  "path-file-prefix/list-validate": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  File: is not accepted on this key [WS_SERVER_ROOT].                                                                 \n\n",
+    "code": 1
+  },
+  "path-file-prefix/show": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  File: is not accepted on this key [WS_SERVER_ROOT].                                                                 \n\n",
+    "code": 1
+  },
+  "path-file-prefix/value": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  File: is not accepted on this key [WS_SERVER_ROOT].                                                                 \n\n",
+    "code": 1
+  },
+  "path-file-prefix/value-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  File: is not accepted on this key [WS_SERVER_ROOT].                                                                 \n\n",
+    "code": 1
+  },
+  "path-unset/bool": {
+    "stdout": "",
+    "stderr": "env [WS_AUTH_GITHUB_TOKEN_FILE]: not a boolean: \"\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "path-unset/bool-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_GITHUB_TOKEN_FILE] not set\n",
+    "code": 1
+  },
+  "path-unset/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "path-unset/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "path-unset/gate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "path-unset/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_GITHUB_TOKEN_FILE] not set\n",
+    "code": 1
+  },
+  "path-unset/gate-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_GITHUB_TOKEN_FILE] not set\n",
+    "code": 1
+  },
+  "path-unset/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"\".                                                                                                 \n\n",
+    "code": 1
+  },
+  "path-unset/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"\".                                                                                                 \n\n",
+    "code": 1
+  },
+  "path-unset/list": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "path-unset/list-delimiter": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "path-unset/list-or-skip": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "path-unset/list-validate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "path-unset/show": {
+    "stdout": "\n  auth.github_token_file ─────────────── WS_AUTH_GITHUB_TOKEN_FILE\n\n  Path to the GitHub token file.\n\n  Value   (unset)\n  Source  declared\n",
+    "stderr": "",
+    "code": 0
+  },
+  "path-unset/value": {
+    "stdout": "\n",
+    "stderr": "",
+    "code": 0
+  },
+  "path-unset/value-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_GITHUB_TOKEN_FILE] not set\n",
+    "code": 1
+  },
+  "secret-file-missing/bool": {
+    "stdout": "",
+    "stderr": "read secret file [\u003ctmp\u003e/missing]: open \u003ctmp\u003e/missing: no such file or directory\n",
+    "code": 2
+  },
+  "secret-file-missing/bool-or-skip": {
+    "stdout": "",
+    "stderr": "read secret file [\u003ctmp\u003e/missing]: open \u003ctmp\u003e/missing: no such file or directory\n",
+    "code": 2
+  },
+  "secret-file-missing/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-file-missing/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-file-missing/gate": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Read secret file [\u003ctmp\u003e/missing]: open                        \n  \u003ctmp\u003e/missing: no such file or directory.                     \n\n",
+    "code": 1
+  },
+  "secret-file-missing/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Read secret file [\u003ctmp\u003e/missing]: open                        \n  \u003ctmp\u003e/missing: no such file or directory.                     \n\n",
+    "code": 1
+  },
+  "secret-file-missing/gate-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Read secret file [\u003ctmp\u003e/missing]: open                        \n  \u003ctmp\u003e/missing: no such file or directory.                     \n\n",
+    "code": 1
+  },
+  "secret-file-missing/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Read secret file [\u003ctmp\u003e/missing]: open                        \n  \u003ctmp\u003e/missing: no such file or directory.                     \n\n",
+    "code": 1
+  },
+  "secret-file-missing/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Read secret file [\u003ctmp\u003e/missing]: open                        \n  \u003ctmp\u003e/missing: no such file or directory.                     \n\n",
+    "code": 1
+  },
+  "secret-file-missing/list": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Read secret file [\u003ctmp\u003e/missing]: open                        \n  \u003ctmp\u003e/missing: no such file or directory.                     \n\n",
+    "code": 1
+  },
+  "secret-file-missing/list-delimiter": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Read secret file [\u003ctmp\u003e/missing]: open                        \n  \u003ctmp\u003e/missing: no such file or directory.                     \n\n",
+    "code": 1
+  },
+  "secret-file-missing/list-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Read secret file [\u003ctmp\u003e/missing]: open                        \n  \u003ctmp\u003e/missing: no such file or directory.                     \n\n",
+    "code": 1
+  },
+  "secret-file-missing/list-validate": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Read secret file [\u003ctmp\u003e/missing]: open                        \n  \u003ctmp\u003e/missing: no such file or directory.                     \n\n",
+    "code": 1
+  },
+  "secret-file-missing/show": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Read secret file [\u003ctmp\u003e/missing]: open                        \n  \u003ctmp\u003e/missing: no such file or directory.                     \n\n",
+    "code": 1
+  },
+  "secret-file-missing/value": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Read secret file [\u003ctmp\u003e/missing]: open                        \n  \u003ctmp\u003e/missing: no such file or directory.                     \n\n",
+    "code": 1
+  },
+  "secret-file-missing/value-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Read secret file [\u003ctmp\u003e/missing]: open                        \n  \u003ctmp\u003e/missing: no such file or directory.                     \n\n",
+    "code": 1
+  },
+  "secret-file/bool": {
+    "stdout": "",
+    "stderr": "env [WS_AUTH_PASSWORD]: not a boolean: \"from-file\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "secret-file/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_AUTH_PASSWORD]: not a boolean: \"from-file\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "secret-file/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-file/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-file/gate": {
+    "stdout": "from-file\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-file/gate-deprecated-or-skip": {
+    "stdout": "from-file\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-file/gate-or-skip": {
+    "stdout": "from-file\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-file/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"from-file\".                                                                                        \n\n",
+    "code": 1
+  },
+  "secret-file/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"from-file\".                                                                                        \n\n",
+    "code": 1
+  },
+  "secret-file/list": {
+    "stdout": "from-file\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-file/list-delimiter": {
+    "stdout": "from-file\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-file/list-or-skip": {
+    "stdout": "from-file\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-file/list-validate": {
+    "stdout": "",
+    "stderr": "Rejected: invalid item [from-file]\n",
+    "code": 3
+  },
+  "secret-file/show": {
+    "stdout": "\n  auth.password ───────────────────────────────── WS_AUTH_PASSWORD\n\n  Plaintext password for the editor.\n\n  Value   \u003credacted\u003e\n  Source  file\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-file/value": {
+    "stdout": "from-file\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-file/value-or-skip": {
+    "stdout": "from-file\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-mount/bool": {
+    "stdout": "",
+    "stderr": "env [WS_AUTH_TOKEN]: not a boolean: \"from-mount\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "secret-mount/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_AUTH_TOKEN]: not a boolean: \"from-mount\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "secret-mount/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "secret-mount/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "secret-mount/gate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "secret-mount/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_TOKEN] not set\n",
+    "code": 1
+  },
+  "secret-mount/gate-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_TOKEN] not set\n",
+    "code": 1
+  },
+  "secret-mount/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"from-mount\".                                                                                       \n\n",
+    "code": 1
+  },
+  "secret-mount/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"from-mount\".                                                                                       \n\n",
+    "code": 1
+  },
+  "secret-mount/list": {
+    "stdout": "from-mount\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-mount/list-delimiter": {
+    "stdout": "from-mount\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-mount/list-or-skip": {
+    "stdout": "from-mount\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-mount/list-validate": {
+    "stdout": "",
+    "stderr": "Rejected: invalid item [from-mount]\n",
+    "code": 3
+  },
+  "secret-mount/show": {
+    "stdout": "\n  auth.token ─────────────────────────────────────── WS_AUTH_TOKEN\n\n  Token for the editor.\n\n  Value   \u003credacted\u003e\n  Source  mount\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-mount/value": {
+    "stdout": "from-mount\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-mount/value-or-skip": {
+    "stdout": "from-mount\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-set/bool": {
+    "stdout": "",
+    "stderr": "env [WS_AUTH_PASSWORD]: not a boolean: \"s3cret\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "secret-set/bool-or-skip": {
+    "stdout": "",
+    "stderr": "env [WS_AUTH_PASSWORD]: not a boolean: \"s3cret\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "secret-set/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-set/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-set/gate": {
+    "stdout": "s3cret\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-set/gate-deprecated-or-skip": {
+    "stdout": "s3cret\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-set/gate-or-skip": {
+    "stdout": "s3cret\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-set/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"s3cret\".                                                                                           \n\n",
+    "code": 1
+  },
+  "secret-set/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"s3cret\".                                                                                           \n\n",
+    "code": 1
+  },
+  "secret-set/list": {
+    "stdout": "s3cret\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-set/list-delimiter": {
+    "stdout": "s3cret\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-set/list-or-skip": {
+    "stdout": "s3cret\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-set/list-validate": {
+    "stdout": "s3cret\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-set/show": {
+    "stdout": "\n  auth.password ───────────────────────────────── WS_AUTH_PASSWORD\n\n  Plaintext password for the editor.\n\n  Value   \u003credacted\u003e\n  Source  process\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-set/value": {
+    "stdout": "s3cret\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-set/value-or-skip": {
+    "stdout": "s3cret\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-tombstone/bool": {
+    "stdout": "",
+    "stderr": "env [WS_AUTH_PASSWORD]: not a boolean: \"\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "secret-tombstone/bool-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_PASSWORD] not set\n",
+    "code": 1
+  },
+  "secret-tombstone/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "secret-tombstone/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "secret-tombstone/gate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "secret-tombstone/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_PASSWORD] not set\n",
+    "code": 1
+  },
+  "secret-tombstone/gate-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_PASSWORD] not set\n",
+    "code": 1
+  },
+  "secret-tombstone/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"\".                                                                                                 \n\n",
+    "code": 1
+  },
+  "secret-tombstone/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"\".                                                                                                 \n\n",
+    "code": 1
+  },
+  "secret-tombstone/list": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-tombstone/list-delimiter": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-tombstone/list-or-skip": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-tombstone/list-validate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-tombstone/show": {
+    "stdout": "\n  auth.password ───────────────────────────────── WS_AUTH_PASSWORD\n\n  Plaintext password for the editor.\n\n  Value   (unset)\n  Source  declared\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-tombstone/value": {
+    "stdout": "\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-tombstone/value-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_PASSWORD] not set\n",
+    "code": 1
+  },
+  "secret-unset/bool": {
+    "stdout": "",
+    "stderr": "env [WS_AUTH_PASSWORD]: not a boolean: \"\" (accepted: 1/true or 0/false)\n",
+    "code": 2
+  },
+  "secret-unset/bool-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_PASSWORD] not set\n",
+    "code": 1
+  },
+  "secret-unset/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "secret-unset/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "secret-unset/gate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "secret-unset/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_PASSWORD] not set\n",
+    "code": 1
+  },
+  "secret-unset/gate-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_PASSWORD] not set\n",
+    "code": 1
+  },
+  "secret-unset/int": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"\".                                                                                                 \n\n",
+    "code": 1
+  },
+  "secret-unset/int-or-skip": {
+    "stdout": "",
+    "stderr": "          \n   ERROR  \n          \n  Not an integer: \"\".                                                                                                 \n\n",
+    "code": 1
+  },
+  "secret-unset/list": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-unset/list-delimiter": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-unset/list-or-skip": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-unset/list-validate": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-unset/show": {
+    "stdout": "\n  auth.password ───────────────────────────────── WS_AUTH_PASSWORD\n\n  Plaintext password for the editor.\n\n  Value   (unset)\n  Source  declared\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-unset/value": {
+    "stdout": "\n",
+    "stderr": "",
+    "code": 0
+  },
+  "secret-unset/value-or-skip": {
+    "stdout": "",
+    "stderr": "\u003ctime\u003e debug   - Skipped: env [WS_AUTH_PASSWORD] not set\n",
+    "code": 1
+  },
+  "three-segments/bool": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/bool-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "three-segments/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "three-segments/gate": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/gate-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/int": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/int-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/list": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/list-delimiter": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/list-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/list-validate": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/show": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/value": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "three-segments/value-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.port.x]\n",
+    "code": 2
+  },
+  "undotted-underscore/bool": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/bool-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/check": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/check-deprecated": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/gate": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/gate-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/int": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/int-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/list": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/list-delimiter": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/list-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/list-validate": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/show": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/value": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted-underscore/value-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [server_port]\n",
+    "code": 2
+  },
+  "undotted/bool": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/bool-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/check": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/check-deprecated": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/gate": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/gate-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/int": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/int-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/list": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/list-delimiter": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/list-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/list-validate": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/show": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/value": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "undotted/value-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [port] instead of [port]\n",
+    "code": 2
+  },
+  "unknown-set/bool": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/bool-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "unknown-set/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 0
+  },
+  "unknown-set/gate": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/gate-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/int": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/int-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/list": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/list-delimiter": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/list-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/list-validate": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/show": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/value": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown-set/value-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/bool": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/bool-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/check": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "unknown/check-deprecated": {
+    "stdout": "",
+    "stderr": "",
+    "code": 1
+  },
+  "unknown/gate": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/gate-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/int": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/int-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/list": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/list-delimiter": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/list-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/list-validate": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/show": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/value": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "unknown/value-or-skip": {
+    "stdout": "",
+    "stderr": "Unknown env var [server.bogus]\n",
+    "code": 2
+  },
+  "variable/bool": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/bool-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/check": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/check-deprecated": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/gate": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/gate-deprecated-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/gate-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/int": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/int-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/list": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/list-delimiter": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/list-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/list-validate": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/show": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/value": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  },
+  "variable/value-or-skip": {
+    "stdout": "",
+    "stderr": "Use dotted key [server.port] instead of [WS_SERVER_PORT]\n",
+    "code": 2
+  }
+}
