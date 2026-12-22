@@ -64,6 +64,7 @@ func Log(writer io.Writer, level, message string, indent int, withStamp bool) {
 var logFiles = []struct{ name, file string }{
 	{"main", "workspace.log"},
 	{"metrics", "metrics.log"},
+	{"mcp", "mcp.log"},
 	{"docker", "dockerd.log"},
 	{"cloudflared", "cloudflared.log"},
 }

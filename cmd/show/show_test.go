@@ -141,7 +141,7 @@ func TestShow(t *testing.T) {
 		{name: "PathVscodeHome", env: []string{"HOME=/app"}, args: []string{"path", "vscode-settings"}, has: []string{"/app/.local/share/ws-server/User/settings.json", "User"}},
 		{name: "PathVscodeNoHome", env: []string{"HOME="}, args: []string{"path", "vscode-settings"}, has: []string{"/home/kloud/.local/share/ws-server/User/settings.json"}},
 		{name: "PathLog", env: []string{"WS_LOGGING_DIR=/var/log/ws"}, args: []string{"path", "log", "docker", "--raw"}, out: ptr("/var/log/ws/dockerd.log")},
-		{name: "PathLogUnknown", env: []string{"WS_LOGGING_DIR=/var/log/ws"}, args: []string{"path", "log", "bogus"}, failed: true, errHas: []string{"valid: main, metrics, docker, cloudflared"}},
+		{name: "PathLogUnknown", env: []string{"WS_LOGGING_DIR=/var/log/ws"}, args: []string{"path", "log", "bogus"}, failed: true, errHas: []string{"valid: main, metrics, mcp, docker, cloudflared"}},
 		{name: "PathVscodeWorkspace", args: []string{"path", "vscode-settings", "--workspace"}, has: []string{"/workspace/.vscode/settings.json", "Workspace"}},
 
 		{name: "ValueDefault", env: []string{"WS_SERVER_ROOT="}, args: []string{"env", "server.root", "--value"}, out: ptr("/workspace")},

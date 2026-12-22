@@ -24,6 +24,7 @@ func _seedLogs(t *testing.T) {
 	files := map[string]string{
 		"workspace.log":   "main marker",
 		"metrics.log":     "metrics marker",
+		"mcp.log":         "mcp marker",
 		"dockerd.log":     "docker marker",
 		"cloudflared.log": "cloudflared marker",
 	}
@@ -40,7 +41,7 @@ func TestLogsFlags(t *testing.T) {
 	assert.Assert(t, LogsCmd.Flags().ShorthandLookup("T") == nil)
 
 	for arg, want := range map[string]string{
-		"--target=garbage": `invalid log target "garbage" (valid: main, metrics, docker, cloudflared)`,
+		"--target=garbage": `invalid log target "garbage" (valid: main, metrics, mcp, docker, cloudflared)`,
 		"--level=fatal":    `invalid log level "fatal" (valid: debug, info, warn, error)`,
 	} {
 		out, err := executeLogs(arg)
@@ -56,6 +57,7 @@ func TestLogsValidTargets(t *testing.T) {
 	}{
 		{"main", "main marker"},
 		{"metrics", "metrics marker"},
+		{"mcp", "mcp marker"},
 		{"docker", "docker marker"},
 		{"cloudflared", "cloudflared marker"},
 	}

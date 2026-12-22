@@ -13,7 +13,7 @@ import (
 var validLogLevels = []string{"debug", "info", "warn", "error"}
 
 var LogsCmd = cli.MCP(cli.New("logs", "0.2.0", "Retrieve workspace logs",
-	"Read a workspace daemon's log: the main log by default, or --target metrics|docker|cloudflared. Filter by --level and limit with --tail.",
+	"Read a workspace daemon's log: the main log by default, or --target metrics|mcp|docker|cloudflared. Filter by --level and limit with --tail.",
 	func(cmd *cobra.Command, args []string) error {
 		level, target := cli.String(cmd, "level"), cli.String(cmd, "target")
 
@@ -44,5 +44,5 @@ ws-cli logs --target metrics`
 	LogsCmd.Flags().BoolP("follow", "f", false, "Follow log output in real-time")
 	LogsCmd.Flags().IntP("tail", "t", 0, "Number of lines to show from the end (0 for all)")
 	LogsCmd.Flags().StringP("level", "l", "", "Filter by log level (debug|info|warn|error)")
-	LogsCmd.Flags().String("target", "main", "Log target to read (main|metrics|docker|cloudflared)")
+	LogsCmd.Flags().String("target", "main", "Log target to read (main|metrics|mcp|docker|cloudflared)")
 }
