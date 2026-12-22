@@ -71,15 +71,15 @@ func ResetWarnedAliases() {
 	warnedAliases.Clear()
 }
 
-func resolveValueAndSource(ref *EnvReference, refErr error, runtimeKey string) (string, ResolveSource, error) {
+func (s Settings) read(runtimeKey string) (string, ResolveSource, error) {
 	raw := env.String(runtimeKey)
-	if refErr != nil {
+	if s.err != nil {
 		if raw != "" {
 			return raw, SourceEnv, nil
 		}
-		return "", SourceDefault, refErr
+		return "", SourceDefault, s.err
 	}
-	prop := ref.Properties[runtimeKey]
+	prop := s.reference.Properties[runtimeKey]
 
 	read := env.String
 	if prop.Type == "boolean" {
@@ -96,7 +96,7 @@ func resolveValueAndSource(ref *EnvReference, refErr error, runtimeKey string) (
 		return raw, SourceEnv, nil
 	}
 
-	for _, alias := range ref.AliasesByPreferred[runtimeKey] {
+	for _, alias := range s.reference.AliasesByPreferred[runtimeKey] {
 		if v := read(alias); v != "" {
 			if _, warned := warnedAliases.LoadOrStore(alias, true); !warned {
 				fmt.Fprintln(DeprecationWriter, DeprecationLine(alias, runtimeKey))

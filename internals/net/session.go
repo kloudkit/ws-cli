@@ -230,8 +230,7 @@ func sessionRequest(wait time.Duration, method, path string, body any) (*http.Re
 func SessionCall[T any](method, path string, body any, what string) (T, error) {
 	resp, err := sessionRequest(AnswerWait, method, path, body)
 	if err != nil {
-		var zero T
-		return zero, err
+		return decode[T](nil, err, what)
 	}
 	defer resp.Body.Close()
 

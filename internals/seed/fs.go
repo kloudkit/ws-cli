@@ -23,14 +23,9 @@ func nearestExistingAncestor(dest string) string {
 }
 
 func ownsPath(p string) bool {
-	info, err := os.Stat(p)
-	if err != nil {
-		return false
-	}
+	var stat syscall.Stat_t
 
-	stat, ok := info.Sys().(*syscall.Stat_t)
-
-	return ok && int(stat.Uid) == os.Geteuid()
+	return syscall.Stat(p, &stat) == nil && int(stat.Uid) == os.Geteuid()
 }
 
 func isUnder(p, root string) bool {

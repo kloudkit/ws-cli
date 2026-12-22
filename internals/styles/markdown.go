@@ -21,7 +21,6 @@ const (
 )
 
 var (
-	strong    = lipgloss.NewStyle().Foreground(Mauve).Bold(true)
 	emphasis  = lipgloss.NewStyle().Foreground(Peach).Italic(true)
 	code      = lipgloss.NewStyle().Foreground(Teal)
 	reference = lipgloss.NewStyle().Foreground(Blue).Underline(true)
@@ -73,7 +72,7 @@ func (d document) block(node ast.Node) string {
 	case *tables.Table:
 		return d.table(node)
 	case *ast.Heading:
-		return lipgloss.Wrap(d.inline(node, strong), d.width, "")
+		return lipgloss.Wrap(d.inline(node, Header), d.width, "")
 	}
 
 	return lipgloss.Wrap(d.inline(node, Value), d.width, "")
@@ -131,7 +130,7 @@ func (d document) inline(parent ast.Node, style lipgloss.Style) string {
 			return d.inline(node, code) + " " + reference.Render(string(node.Destination))
 		case *ast.Emphasis:
 			if node.Level == 2 {
-				return d.inline(node, strong)
+				return d.inline(node, Header)
 			}
 
 			return d.inline(node, emphasis)

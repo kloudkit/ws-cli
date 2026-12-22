@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"sync/atomic"
 
 	"github.com/kloudkit/ws-cli/internals/prompt"
 )
@@ -32,7 +31,7 @@ func Usage(err error) error   { return coded{err, codeUsage} }
 
 func Usagef(format string, args ...any) error { return Usage(fmt.Errorf(format, args...)) }
 
-var recorded atomic.Int32
+var recorded int
 
 func settle(err error) error {
 	var exit ExitError
@@ -49,17 +48,17 @@ func settle(err error) error {
 		return Failure(err)
 	}
 
-	recorded.Store(int32(exit.Code))
+	recorded = exit.Code
 
 	return nil
 }
 
 func Execute(run func() error) error {
-	recorded.Store(0)
+	recorded = 0
 
 	err := run()
-	if code := int(recorded.Load()); err == nil && code != 0 {
-		return Exit(code)
+	if err == nil && recorded != 0 {
+		return Exit(recorded)
 	}
 
 	return err

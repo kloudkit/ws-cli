@@ -51,11 +51,11 @@ func NormalizeEncrypted(encrypted string) string {
 }
 
 func ResolveEncryptedValue(encrypted string) (string, error) {
-	if !strings.HasPrefix(encrypted, "file:") {
+	filePath, found := strings.CutPrefix(encrypted, "file:")
+	if !found {
 		return encrypted, nil
 	}
 
-	filePath := encrypted[len("file:"):]
 	content, err := os.ReadFile(filePath)
 	if err != nil {
 		return "", fmt.Errorf("cannot read encrypted file %s: %w", filePath, err)

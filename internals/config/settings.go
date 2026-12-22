@@ -33,7 +33,7 @@ func (s Settings) Property(key string) (Property, bool, error) {
 }
 
 func (s Settings) Resolve(key string) (string, ResolveSource, error) {
-	value, source, err := resolveValueAndSource(s.reference, s.err, Variable(key))
+	value, source, err := s.read(Variable(key))
 	if err != nil {
 		return value, source, err
 	}
@@ -56,22 +56,18 @@ func (s Settings) String(key string) (string, error) {
 	return value, err
 }
 
-func (s Settings) Int(key string) (int, error) {
+func (s Settings) Int(key string) (int, error) { return parsed(s, key, ParseInt) }
+
+func (s Settings) Bool(key string) (bool, error) { return parsed(s, key, ParseBool) }
+
+func parsed[T any](s Settings, key string, parse func(string) (T, error)) (T, error) {
 	value, err := s.String(key)
 	if err != nil {
-		return 0, err
+		var zero T
+		return zero, err
 	}
 
-	return ParseInt(value)
-}
-
-func (s Settings) Bool(key string) (bool, error) {
-	value, err := s.String(key)
-	if err != nil {
-		return false, err
-	}
-
-	return ParseBool(value)
+	return parse(value)
 }
 
 func (s Settings) List(key, delimiter string) ([]string, error) {
@@ -80,7 +76,7 @@ func (s Settings) List(key, delimiter string) ([]string, error) {
 		return nil, err
 	}
 
-	value, _, err := resolveValueAndSource(s.reference, nil, Variable(key))
+	value, _, err := s.read(Variable(key))
 	if err != nil {
 		return nil, err
 	}
