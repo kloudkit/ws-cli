@@ -15,9 +15,9 @@ var Command = cli.Command{
 		{Note: "Read a specific target instead of the main log", Line: "ws-cli logs --target metrics"},
 	},
 	Flags: cli.Flags{
-		cli.Bool("follow", "Follow log output in real-time").Letter("f"),
-		cli.Int("tail", 0, "Number of lines to show from the end (0 for all)").Letter("t").ForAgents(),
-		cli.String("level", "", "Show only the lines of one log level").Letter("l").OneOf("debug", "info", "warn", "error").ForAgents(),
+		cli.Bool("follow", "Follow log output in real-time"),
+		cli.Int("tail", 0, "Number of lines to show from the end (0 for all)").ForAgents(),
+		cli.String("level", "", "Show only the lines of one log level").OneOf("debug", "info", "warn", "error").ForAgents(),
 		cli.String("target", "main", "Log to read").OneOf(logger.Names()...).ForAgents(),
 	},
 	MCP: cli.ReadTool(),

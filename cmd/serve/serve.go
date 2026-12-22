@@ -24,7 +24,7 @@ var (
 	tokenFlag = cli.String("token", "", "Answer only requests that carry a token: the bare flag (auto) generates one and adds it to the printed URL, --token=<value> uses that value, --token=file:<path> reads it from a file; an inline value is readable by every container user in /proc/<pid>/cmdline, so use file: for a value you set").Bare("auto")
 )
 
-func portFlag(port int, usage string) cli.Flag { return cli.Int("port", port, usage).Letter("p") }
+func portFlag(port int, usage string) cli.Flag { return cli.Int("port", port, usage) }
 
 func noArgs(_ *cobra.Command, args []string) error {
 	if len(args) > 0 {

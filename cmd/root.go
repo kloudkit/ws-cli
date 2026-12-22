@@ -54,6 +54,7 @@ func RootCmd() *cobra.Command {
 	root := group.Build()
 	root.Version = info.Version()
 	root.SilenceErrors = true
+	root.Flags().Bool("version", false, "Show the version of ws-cli")
 
 	return root
 }

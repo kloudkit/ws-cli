@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var pipeFlag = cli.Bool("pipe", "Loop through piped output").Letter("p")
+var pipeFlag = cli.Bool("pipe", "Loop through piped output")
 
 func levelCmd(level, name string) cli.Command {
 	return cli.Command{
@@ -17,9 +17,9 @@ func levelCmd(level, name string) cli.Command {
 		Short: "Log " + name + " messages",
 		Long:  fmt.Sprintf("Emit a log line at %s level in the workspace style, the same formatting the startup scripts use. --indent nests it under a preceding line, --stamp prefixes a timestamp.", level),
 		Flags: cli.Flags{
-			cli.Int("indent", 0, "Desired prefixed indentation").Letter("i"),
+			cli.Int("indent", 0, "Desired prefixed indentation"),
 			pipeFlag,
-			cli.Bool("stamp", "Prefix message with current timestamp").Letter("s"),
+			cli.Bool("stamp", "Prefix message with current timestamp"),
 		},
 		Args: func(cmd *cobra.Command, args []string) error {
 			if piped, _ := cmd.Flags().GetBool("pipe"); piped {

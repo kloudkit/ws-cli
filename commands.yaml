@@ -7,6 +7,9 @@ options:
     - name: no-input
       default: "false"
       usage: Never ask a question, fail instead
+    - name: version
+      default: "false"
+      usage: Show the version of ws-cli
 commands:
     - name: ws-cli clip
       since: 0.2.0
@@ -432,7 +435,6 @@ commands:
               default: "false"
               usage: Print the result as JSON
             - name: watch
-              shorthand: w
               default: "false"
               usage: Refresh the numbers until you stop
         - name: ws-cli info path
@@ -541,15 +543,12 @@ commands:
           usage: ws-cli log debug message [flags]
           options:
             - name: indent
-              shorthand: i
               default: "0"
               usage: Desired prefixed indentation
             - name: pipe
-              shorthand: p
               default: "false"
               usage: Loop through piped output
             - name: stamp
-              shorthand: s
               default: "false"
               usage: Prefix message with current timestamp
         - name: ws-cli log error
@@ -559,15 +558,12 @@ commands:
           usage: ws-cli log error message [flags]
           options:
             - name: indent
-              shorthand: i
               default: "0"
               usage: Desired prefixed indentation
             - name: pipe
-              shorthand: p
               default: "false"
               usage: Loop through piped output
             - name: stamp
-              shorthand: s
               default: "false"
               usage: Prefix message with current timestamp
         - name: ws-cli log info
@@ -577,15 +573,12 @@ commands:
           usage: ws-cli log info message [flags]
           options:
             - name: indent
-              shorthand: i
               default: "0"
               usage: Desired prefixed indentation
             - name: pipe
-              shorthand: p
               default: "false"
               usage: Loop through piped output
             - name: stamp
-              shorthand: s
               default: "false"
               usage: Prefix message with current timestamp
         - name: ws-cli log stamp
@@ -595,7 +588,6 @@ commands:
           usage: ws-cli log stamp [flags]
           options:
             - name: pipe
-              shorthand: p
               default: "false"
               usage: Loop through piped output
         - name: ws-cli log warn
@@ -605,15 +597,12 @@ commands:
           usage: ws-cli log warn message [flags]
           options:
             - name: indent
-              shorthand: i
               default: "0"
               usage: Desired prefixed indentation
             - name: pipe
-              shorthand: p
               default: "false"
               usage: Loop through piped output
             - name: stamp
-              shorthand: s
               default: "false"
               usage: Prefix message with current timestamp
     - name: ws-cli logs
@@ -636,14 +625,11 @@ commands:
             - target
       options:
         - name: follow
-          shorthand: f
           default: "false"
           usage: Follow log output in real-time
         - name: level
-          shorthand: l
           usage: Show only the lines of one log level (debug, info, warn, error)
         - name: tail
-          shorthand: t
           default: "0"
           usage: Number of lines to show from the end (0 for all)
         - name: target
@@ -717,7 +703,6 @@ commands:
           usage: ws-cli secrets decrypt <encrypted|-> [flags]
           options:
             - name: force
-              shorthand: f
               default: "false"
               usage: Overwrite existing files
             - name: json
@@ -739,7 +724,6 @@ commands:
           usage: ws-cli secrets encrypt <plaintext|-> [flags]
           options:
             - name: force
-              shorthand: f
               default: "false"
               usage: Overwrite existing files
             - name: json
@@ -761,7 +745,6 @@ commands:
           usage: ws-cli secrets hash-password [flags]
           options:
             - name: force
-              shorthand: f
               default: "false"
               usage: Overwrite existing files
             - name: json
@@ -786,7 +769,6 @@ commands:
           usage: ws-cli secrets new-key [flags]
           options:
             - name: force
-              shorthand: f
               default: "false"
               usage: Overwrite existing files
             - name: json
@@ -820,7 +802,6 @@ commands:
           usage: ws-cli seed apply [dest...] [flags]
           options:
             - name: force
-              shorthand: f
               default: "false"
               usage: Overwrite existing destinations
             - name: master
@@ -885,7 +866,6 @@ commands:
               default: 0.0.0.0
               usage: Bind address
             - name: port
-              shorthand: p
               default: "38080"
               usage: Port to serve assets on
             - name: share
@@ -900,7 +880,6 @@ commands:
           usage: ws-cli serve mcp [flags]
           options:
             - name: port
-              shorthand: p
               default: "7180"
               usage: Port to serve MCP on 127.0.0.1
             - name: stdio
@@ -921,7 +900,6 @@ commands:
               default: '[*]'
               usage: Comma-separated list of collectors to enable (e.g., workspace,container.cpu,gpu)
             - name: port
-              shorthand: p
               default: "9100"
               usage: Port to serve metrics on
             - name: token
@@ -949,7 +927,6 @@ commands:
                 - path
           options:
             - name: force
-              shorthand: f
               default: "false"
               usage: Overwrite existing files
             - name: path

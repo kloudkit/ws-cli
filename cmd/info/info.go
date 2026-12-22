@@ -84,7 +84,7 @@ var metricsCmd = cli.Command{
 	Long:  "Show live resource usage: CPU, memory, disk, and file descriptors, plus GPU with --gpu.",
 	Flags: cli.Flags{
 		cli.Bool("gpu", "Include GPU metrics").ForAgents(),
-		cli.Bool("watch", "Refresh the numbers until you stop").Letter("w"),
+		cli.Bool("watch", "Refresh the numbers until you stop"),
 	},
 	Exclusive: [][]string{{"json", "watch"}},
 	MCP:       cli.ReadTool(),

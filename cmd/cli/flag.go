@@ -11,12 +11,12 @@ import (
 )
 
 type Flag struct {
-	name, short, usage string
-	value              any
-	bare               string
-	forAgents          bool
-	oneOf              []string
-	complete           func(*Context) []string
+	name, usage string
+	value       any
+	bare        string
+	forAgents   bool
+	oneOf       []string
+	complete    func(*Context) []string
 }
 
 func Bool(name, usage string) Flag { return Flag{name: name, usage: usage, value: false} }
@@ -37,11 +37,6 @@ func Strings(name string, value []string, usage string) Flag {
 
 func Map(name, usage string) Flag {
 	return Flag{name: name, usage: usage, value: map[string]string{}}
-}
-
-func (f Flag) Letter(short string) Flag {
-	f.short = short
-	return f
 }
 
 func (f Flag) Bare(value string) Flag {
@@ -83,17 +78,17 @@ func (fs Flags) register(cmd *cobra.Command, set *pflag.FlagSet) {
 	for _, f := range fs {
 		switch value := f.value.(type) {
 		case bool:
-			set.BoolP(f.name, f.short, value, f.usage)
+			set.Bool(f.name, value, f.usage)
 		case string:
-			set.StringP(f.name, f.short, value, f.usage)
+			set.String(f.name, value, f.usage)
 		case int:
-			set.IntP(f.name, f.short, value, f.usage)
+			set.Int(f.name, value, f.usage)
 		case time.Duration:
-			set.DurationP(f.name, f.short, value, f.usage)
+			set.Duration(f.name, value, f.usage)
 		case []string:
-			set.StringSliceP(f.name, f.short, value, f.usage)
+			set.StringSlice(f.name, value, f.usage)
 		case map[string]string:
-			set.StringToStringP(f.name, f.short, value, f.usage)
+			set.StringToString(f.name, value, f.usage)
 		default:
 			panic(fmt.Sprintf("flag --%s has the unsupported type %T", f.name, value))
 		}
