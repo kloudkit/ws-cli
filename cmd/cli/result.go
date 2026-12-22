@@ -25,6 +25,9 @@ func present(ctx *Context, produce func(*Context) (Result, error)) error {
 	switch {
 	case err != nil:
 		notes = ctx.Err()
+	case ctx.Bool("json"):
+		notes = ctx.Err()
+		err = printJSON(ctx.Out(), result.Data)
 	case ctx.Bool("raw"):
 		notes = ctx.Err()
 		_, err = io.WriteString(ctx.Out(), result.Raw)

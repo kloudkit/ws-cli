@@ -9,6 +9,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"charm.land/lipgloss/v2/table"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/kloudkit/ws-cli/internals/terminal"
 )
 
 const minColumnWidth = 8
@@ -35,7 +36,7 @@ func (t *Table) Title(title string, extras ...any) *Table {
 }
 
 func (t *Table) Print(w io.Writer) {
-	rendered := t.RenderWidth(TerminalWidth())
+	rendered := t.RenderWidth(terminal.Width())
 	if t.title != "" {
 		first, _, _ := strings.Cut(rendered, "\n")
 		printTitle(w, ansi.StringWidth(first)-len(indent), t.title, t.extras)

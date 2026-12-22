@@ -25,12 +25,12 @@ type FileDescriptorStats struct {
 }
 
 type GPUStats struct {
-	Available          bool
-	UtilizationRatio   float64
-	MemoryUsedBytes    uint64
-	MemoryTotalBytes   uint64
-	TemperatureCelsius float64
-	PowerWatts         float64
+	Available          bool    `json:"available"`
+	UtilizationRatio   float64 `json:"utilizationRatio"`
+	MemoryUsedBytes    uint64  `json:"memoryUsedBytes"`
+	MemoryTotalBytes   uint64  `json:"memoryTotalBytes"`
+	TemperatureCelsius float64 `json:"temperatureCelsius"`
+	PowerWatts         float64 `json:"powerWatts"`
 }
 
 type NetworkStats struct {
@@ -49,16 +49,16 @@ type SocketStats struct {
 }
 
 type WorkspaceSummary struct {
-	CPUUsage    float64
-	CPUSeconds  float64
-	MemoryTotal uint64
-	MemoryUsed  uint64
-	MemoryRSS   uint64
-	DiskTotal   uint64
-	DiskUsed    uint64
-	FDOpen      uint64
-	FDLimit     uint64
-	GPU         *GPUStats
+	CPUUsage    float64   `json:"cpuPercent"`
+	CPUSeconds  float64   `json:"cpuSeconds"`
+	MemoryTotal uint64    `json:"memoryTotalBytes"`
+	MemoryUsed  uint64    `json:"memoryUsedBytes"`
+	MemoryRSS   uint64    `json:"memoryRssBytes"`
+	DiskTotal   uint64    `json:"diskTotalBytes"`
+	DiskUsed    uint64    `json:"diskUsedBytes"`
+	FDOpen      uint64    `json:"fileDescriptorsOpen"`
+	FDLimit     uint64    `json:"fileDescriptorsLimit"`
+	GPU         *GPUStats `json:"gpu,omitempty"`
 }
 
 var procRoot = "/proc"

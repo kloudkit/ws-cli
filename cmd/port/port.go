@@ -46,10 +46,11 @@ func PrintEnded(out io.Writer, port int, by string, shared bool) {
 }
 
 var shareCmd = cli.Command{
-	Use:   "share <port>",
-	Since: "0.6.2",
-	Short: "Make a forwarded port public until you stop",
-	Long:  "Make a port answer on its proxy-domain host without the workspace sign-in, and keep it public while this command runs. Prints the public URLs; Ctrl+C, or `ws-cli port unshare` from any terminal, makes the port private again. Needs WS_SERVER_PROXY_ALLOW_PUBLIC and WS_SERVER_PROXY_DOMAIN. The /proxy/<port>/ path always needs sign-in.",
+	Use:      "share <port>",
+	Since:    "0.6.2",
+	Short:    "Make a forwarded port public until you stop",
+	Long:     "Make a port answer on its proxy-domain host without the workspace sign-in, and keep it public while this command runs. Prints the public URLs; Ctrl+C, or `ws-cli port unshare` from any terminal, makes the port private again. Needs WS_SERVER_PROXY_ALLOW_PUBLIC and WS_SERVER_PROXY_DOMAIN. The /proxy/<port>/ path always needs sign-in.",
+	Complete: listening,
 	Run: func(ctx *cli.Context) error {
 		number, err := port.ParsePort(ctx.Arg(0))
 		if err != nil {
@@ -76,10 +77,11 @@ var shareCmd = cli.Command{
 }
 
 var unshareCmd = cli.Command{
-	Use:   "unshare <port>",
-	Since: "0.6.2",
-	Short: "Make a public port private",
-	Long:  "End the share of a public port, whoever holds it: a `ws-cli port share` in another terminal exits, and a share set in the editor's Ports view goes back to private.",
+	Use:      "unshare <port>",
+	Since:    "0.6.2",
+	Short:    "Make a public port private",
+	Long:     "End the share of a public port, whoever holds it: a `ws-cli port share` in another terminal exits, and a share set in the editor's Ports view goes back to private.",
+	Complete: shared,
 	Run: func(ctx *cli.Context) error {
 		number, err := port.ParsePort(ctx.Arg(0))
 		if err != nil {

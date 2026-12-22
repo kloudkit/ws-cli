@@ -6,7 +6,6 @@ import (
 
 	"github.com/charmbracelet/colorprofile"
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 )
 
 const forceColorEnv = "WS__INTERNAL_FORCE_COLOR"
@@ -33,17 +32,4 @@ func WrapOutput(cmd *cobra.Command) {
 	if cmd.ErrOrStderr() == os.Stderr {
 		cmd.SetErr(NewWriter(os.Stderr))
 	}
-}
-
-func TerminalWidth() int {
-	if !term.IsTerminal(int(os.Stdout.Fd())) {
-		return 0
-	}
-
-	width, _, err := term.GetSize(int(os.Stdout.Fd()))
-	if err != nil {
-		return 0
-	}
-
-	return width
 }

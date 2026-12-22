@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
@@ -52,6 +53,22 @@ func find(ctx *cli.Context) (*setting, error) {
 	s.property = property
 
 	return s, nil
+}
+
+func keys(*cli.Context) []string {
+	reference, err := config.LoadEnvReference()
+	if err != nil {
+		return nil
+	}
+
+	var found []string
+	for _, property := range reference.Properties {
+		found = append(found, property.Group+"."+property.Name+"\t"+property.Description)
+	}
+
+	slices.Sort(found)
+
+	return found
 }
 
 func abort(ctx *cli.Context, message any) error {

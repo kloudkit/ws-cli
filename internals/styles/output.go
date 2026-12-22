@@ -12,6 +12,7 @@ import (
 	"github.com/alecthomas/chroma/v3/lexers"
 	chromastyles "github.com/alecthomas/chroma/v3/styles"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/kloudkit/ws-cli/internals/terminal"
 )
 
 const indent = "  "
@@ -60,8 +61,8 @@ const titleWidth = 64
 
 func PrintTitle(w io.Writer, title string, extras ...any) {
 	width := titleWidth
-	if terminal := TerminalWidth(); terminal > 0 {
-		width = min(width, terminal-2*len(indent))
+	if columns := terminal.Width(); columns > 0 {
+		width = min(width, columns-2*len(indent))
 	}
 
 	printTitle(w, width, title, extras)

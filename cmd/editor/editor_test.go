@@ -477,7 +477,7 @@ func TestDownloadWarnsAboutSkippedSpecialFiles(t *testing.T) {
 	assert.Assert(t, !zipped)
 }
 
-func TestDownloadRawWithAZip(t *testing.T) {
+func TestDownloadJSONWithAZip(t *testing.T) {
 	for _, c := range []struct {
 		body       string
 		downloaded bool
@@ -487,7 +487,7 @@ func TestDownloadRawWithAZip(t *testing.T) {
 			editor := editorAnswering(t, c.body)
 			reaped := handedOff(t)
 
-			stdout, _, _, err := runEditor(t, "", "download", "--raw", "--zip", buildFolder(t))
+			stdout, _, _, err := runEditor(t, "", "download", "--json", "--zip", buildFolder(t))
 
 			if c.downloaded {
 				assert.NilError(t, err)

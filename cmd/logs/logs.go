@@ -1,14 +1,9 @@
 package logs
 
 import (
-	"slices"
-	"strings"
-
 	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/internals/logger"
 )
-
-var levels = []string{"debug", "info", "warn", "error"}
 
 var Command = cli.Command{
 	Use:   "logs",
@@ -22,22 +17,12 @@ var Command = cli.Command{
 	Flags: cli.Flags{
 		cli.Bool("follow", "Follow log output in real-time").Letter("f"),
 		cli.Int("tail", 0, "Number of lines to show from the end (0 for all)").Letter("t").ForAgents(),
-		cli.String("level", "", "Filter by log level (debug|info|warn|error)").Letter("l").ForAgents(),
-		cli.String("target", "main", "Log target to read (main|metrics|mcp|docker|cloudflared)").ForAgents(),
+		cli.String("level", "", "Show only the lines of one log level").Letter("l").OneOf("debug", "info", "warn", "error").ForAgents(),
+		cli.String("target", "main", "Log to read").OneOf(logger.Names()...).ForAgents(),
 	},
 	MCP: cli.ReadTool(),
 	Run: func(ctx *cli.Context) error {
-		level, target := ctx.String("level"), ctx.String("target")
-
-		if level != "" && !slices.Contains(levels, level) {
-			return cli.Usagef("invalid log level %q (valid: %s)", level, strings.Join(levels, ", "))
-		}
-
-		if !slices.Contains(logger.Names(), target) {
-			return cli.Usagef("invalid log target %q (valid: %s)", target, strings.Join(logger.Names(), ", "))
-		}
-
-		reader, err := logger.NewReader(ctx.Int("tail"), level, target)
+		reader, err := logger.NewReader(ctx.Int("tail"), ctx.String("level"), ctx.String("target"))
 		if err != nil {
 			return err
 		}

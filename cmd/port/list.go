@@ -135,3 +135,27 @@ func (s survey) result() cli.Result {
 
 	return result
 }
+
+func listening(*cli.Context) []string {
+	listeners, _ := port.Listeners()
+
+	var ports []string
+	for _, listener := range listeners {
+		if !listener.Editor {
+			ports = append(ports, strconv.Itoa(listener.Port))
+		}
+	}
+
+	return ports
+}
+
+func shared(*cli.Context) []string {
+	listing, _ := port.List()
+
+	ports := make([]string, len(listing.Shares))
+	for i, share := range listing.Shares {
+		ports[i] = fmt.Sprintf("%d\t%s", share.Port, share.Source)
+	}
+
+	return ports
+}

@@ -23,15 +23,15 @@ const (
 )
 
 type Option struct {
-	Name    string
-	Default string
+	Name    string `json:"name"`
+	Default string `json:"default"`
 }
 
 type Feature struct {
-	Name        string
-	Description string
-	Options     []Option
-	Source      FeatureSource
+	Name        string        `json:"name"`
+	Description string        `json:"description"`
+	Options     []Option      `json:"options"`
+	Source      FeatureSource `json:"source"`
 }
 
 type SkippableSection struct {

@@ -41,8 +41,8 @@ func TestLogsFlags(t *testing.T) {
 	assert.Assert(t, Command.Build().Flags().ShorthandLookup("T") == nil)
 
 	for arg, want := range map[string]string{
-		"--target=garbage": `invalid log target "garbage" (valid: main, metrics, mcp, docker, cloudflared)`,
-		"--level=fatal":    `invalid log level "fatal" (valid: debug, info, warn, error)`,
+		"--target=garbage": `invalid --target value "garbage" (accepted: main, metrics, mcp, docker, cloudflared)`,
+		"--level=fatal":    `invalid --level value "fatal" (accepted: debug, info, warn, error)`,
 	} {
 		out, err := executeLogs(arg)
 		assert.ErrorContains(t, err, want)

@@ -50,12 +50,13 @@ var ipGroup = cli.Group{
 }
 
 var logPathCmd = cli.Command{
-	Use:   "log <name>",
-	Since: "0.8.0",
-	Short: "Show the path of a log file",
-	Long:  "Show the path of the log file of a workspace process: main, metrics, mcp, docker or cloudflared.",
-	Raw:   true,
-	MCP:   cli.ReadTool(),
+	Use:      "log <name>",
+	Since:    "0.8.0",
+	Short:    "Show the path of a log file",
+	Long:     "Show the path of the log file of a workspace process: main, metrics, mcp, docker or cloudflared.",
+	Raw:      true,
+	MCP:      cli.ReadTool(),
+	Complete: func(*cli.Context) []string { return logger.Names() },
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		file, err := logger.Path(ctx.Arg(0))
 		return fact("Log Path", ctx.Arg(0), "Path", file), err

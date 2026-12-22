@@ -41,6 +41,20 @@ func featureDirs(ctx *cli.Context) []string {
 	return []string{root, path.GetHomeDirectory(".ws", "features.d")}
 }
 
+func names(ctx *cli.Context) []string {
+	found, err := features.ListFeatures(featureDirs(ctx))
+	if err != nil {
+		return nil
+	}
+
+	names := make([]string, len(found.Features))
+	for i, feature := range found.Features {
+		names[i] = feature.Name + "\t" + feature.Description
+	}
+
+	return names
+}
+
 func installFlags() cli.Flags {
 	flags := cli.Flags{rootFlag, cli.Map("opt", "Optional variables to use during installation, from the ones ws-cli feature show lists")}
 	for _, section := range features.SkippableSections {
@@ -51,11 +65,12 @@ func installFlags() cli.Flags {
 }
 
 var installCmd = cli.Command{
-	Use:   "install <name>",
-	Since: "0.2.0",
-	Short: "Install additional pre-configured features",
-	Long:  "Run a feature's playbook to install it. A name with no local playbook installs from a ws-feature-<name> package in the feature stores. Pass variables with --opt KEY=VAL, and skip parts you do not want with --skip-extensions, --skip-completion, or --skip-repository.",
-	Flags: installFlags(),
+	Use:      "install <name>",
+	Since:    "0.2.0",
+	Short:    "Install additional pre-configured features",
+	Long:     "Run a feature's playbook to install it. A name with no local playbook installs from a ws-feature-<name> package in the feature stores. Pass variables with --opt KEY=VAL, and skip parts you do not want with --skip-extensions, --skip-completion, or --skip-repository.",
+	Flags:    installFlags(),
+	Complete: names,
 	Run: func(ctx *cli.Context) error {
 		name := ctx.Arg(0)
 
@@ -162,6 +177,7 @@ var showCmd = cli.Command{
 	Long:       "Show a feature's description and the options it accepts, each with its default.",
 	Flags:      cli.Flags{rootFlag, storeFlag},
 	MCP:        cli.ReadTool(),
+	Complete:   names,
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		var warnings []string
 

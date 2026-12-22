@@ -46,7 +46,6 @@ var downloadCmd = cli.Command{
 		cli.Bool("zip", "Zip a folder into the temp directory without asking, then download the zip"),
 		cli.String("name", "", "File name for a folder's zip (default <folder>.zip; .zip added when missing)"),
 	},
-	Raw: true,
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		tempfile.Download.Sweep(time.Hour)
 
@@ -153,7 +152,7 @@ func sendDownload(ctx *cli.Context, window, path string) (cli.Result, error) {
 		err = errNotDownloaded
 	}
 
-	return cli.Result{Raw: cli.JSON(answer), Data: answer, Text: func(out io.Writer) {
+	return cli.Result{Data: answer, Text: func(out io.Writer) {
 		styles.PrintSuccess(out, "Download started", styles.Pair{Key: "Path", Value: path})
 	}}, err
 }

@@ -229,10 +229,15 @@ func TestListShowsEverySettingAndNoSecret(t *testing.T) {
 		t.Setenv(key, value)
 	}
 
-	for _, args := range [][]string{{"list"}} {
+	for _, args := range [][]string{{"list"}, {"list", "--json"}, {"show", "auth.password", "--json"}, {"show", "apt.additional_repos", "--json"}} {
 		stdout, stderr, exit := runConfig(t, args...)
 		assert.Equal(t, exit, 0, stderr)
 		assert.Assert(t, !strings.Contains(strings.ReplaceAll(stdout, "canary-path", ""), "canary"), stdout)
+
+		if args[0] == "show" {
+			assert.Assert(t, strings.Contains(stdout, "<redacted>") || strings.Contains(stdout, "https://***@h/r"), stdout)
+			continue
+		}
 
 		for _, want := range []string{"server.root", "/workspace", "not an integer", "<redacted>", "WS_MADE_UP", "https://***@h/r"} {
 			assert.Assert(t, strings.Contains(stdout, want), "%q is not in %s", want, stdout)

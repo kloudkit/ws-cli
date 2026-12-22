@@ -71,11 +71,12 @@ func (e entry) origin() string {
 }
 
 var showCmd = cli.Command{
-	Use:   "show <key>",
-	Since: "0.8.0",
-	Short: "Show a setting with its source and description",
-	Long:  "Show the value of a setting, where the value comes from and what the setting does. Find the keys with `ws-cli config list`. The value of a secret is redacted.",
-	MCP:   cli.ReadTool(),
+	Use:      "show <key>",
+	Since:    "0.8.0",
+	Short:    "Show a setting with its source and description",
+	Long:     "Show the value of a setting, where the value comes from and what the setting does. Find the keys with `ws-cli config list`. The value of a secret is redacted.",
+	MCP:      cli.ReadTool(),
+	Complete: keys,
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		s, err := find(ctx)
 		if err != nil {

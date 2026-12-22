@@ -13,6 +13,8 @@ import (
 	"github.com/kloudkit/ws-cli/internals/template"
 )
 
+func names(*cli.Context) []string { return template.GetTemplateNames() }
+
 func sourcePath(config template.Config) string {
 	return path.ShortenHomePath(path.ResolveConfigPath(config.SourcePath))
 }
@@ -26,7 +28,8 @@ var applyCmd = cli.Command{
 		cli.Force("Overwrite existing files"),
 		cli.String("path", ".", "Target directory path").ForAgents(),
 	},
-	MCP: cli.WriteTool(),
+	MCP:      cli.WriteTool(),
+	Complete: names,
 	Run: func(ctx *cli.Context) error {
 		name, targetPath := ctx.Arg(0), ctx.String("path")
 
@@ -96,12 +99,13 @@ type contents struct {
 }
 
 var showCmd = cli.Command{
-	Use:   "show <template>",
-	Since: "0.2.0",
-	Short: "Display the contents of a configuration template",
-	Long:  fmt.Sprintf("Display the contents of a configuration template. Available templates: %s.", strings.Join(template.GetTemplateNames(), ", ")),
-	Flags: cli.Flags{cli.Bool("local", "Show the local version of the template (if applied)").ForAgents()},
-	MCP:   cli.ReadTool(),
+	Use:      "show <template>",
+	Since:    "0.2.0",
+	Short:    "Display the contents of a configuration template",
+	Long:     fmt.Sprintf("Display the contents of a configuration template. Available templates: %s.", strings.Join(template.GetTemplateNames(), ", ")),
+	Flags:    cli.Flags{cli.Bool("local", "Show the local version of the template (if applied)").ForAgents()},
+	MCP:      cli.ReadTool(),
+	Complete: names,
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		name, local := ctx.Arg(0), ctx.Bool("local")
 

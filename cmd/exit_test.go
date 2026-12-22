@@ -2,9 +2,11 @@ package cmd_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -86,4 +88,44 @@ func TestSettingsAreReadOnce(t *testing.T) {
 	out, err := command.CombinedOutput()
 	assert.NilError(t, err, "a second read of the settings blocks on the pipe: %s", out)
 	assert.Equal(t, string(out), "info  x\n")
+}
+
+func TestCompletion(t *testing.T) {
+	ws := installWorkspace(t)
+
+	for args, want := range map[string]string{
+		"config show ":                  "server.port\tPort on which the web server listens.",
+		"config get --as ":              "bool",
+		"template apply ":               "ruff",
+		"logs --target ":                "cloudflared",
+		"logs --level ":                 "warn",
+		"info path log ":                "metrics",
+		"serve dir ":                    ":0",
+		"info version ":                 ":4",
+		"config show server.port ":      ":4",
+		"port unshare ":                 ":4",
+		"feature install --root /none ": ":4",
+	} {
+		t.Run(args, func(t *testing.T) {
+			got := ws.capture(t, nil, append([]string{"__complete"}, strings.Split(args, " ")...)...)
+			assert.Assert(t, slices.Contains(strings.Split(got.Stdout, "\n"), want), got.Stdout)
+		})
+	}
+}
+
+func TestJSONKeepsWarningsApart(t *testing.T) {
+	ws := installWorkspace(t)
+	force := []string{"CLICOLOR_FORCE=1", "WS__INTERNAL_FORCE_COLOR=1"}
+
+	for _, args := range [][]string{{"port", "list"}, {"config", "list"}, {"info", "version"}, {"template", "list"}, {"seed", "list", "--source", ws.seed}, {"secrets", "new-key"}} {
+		t.Run(strings.Join(args, "_"), func(t *testing.T) {
+			got := ws.capture(t, force, append(args, "--json")...)
+			assert.Equal(t, got.Code, 0, got.Stderr)
+			assert.Assert(t, json.Valid([]byte(got.Stdout)), got.Stdout)
+			assert.Assert(t, !strings.Contains(got.Stdout, "\\u001b") && !strings.Contains(got.Stdout, "\x1b"), got.Stdout)
+		})
+	}
+
+	got := ws.capture(t, nil, "seed", "list", "--json", "--source", filepath.Join(ws.dir, "home"))
+	assert.Equal(t, got.Stdout, "[]\n")
 }

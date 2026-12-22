@@ -69,7 +69,7 @@ commands:
             if ws-cli config get auth.sudo_disable --as bool; then echo "no sudo"; fi
           options:
             - name: as
-              usage: 'Read the value as a type: bool, int or list'
+              usage: Read the value as this type (bool, int, list)
             - name: delimiter
               usage: 'Delimiter between list items (default: the one the setting declares)'
             - name: deprecated
@@ -86,15 +86,25 @@ commands:
           since: 0.8.0
           synopsis: List every setting with its value
           description: List every setting of the workspace with its value and where the value comes from. Secrets and passwords in URLs are redacted. Variables that start with `WS_` but are not a setting are named at the end, without their values.
-          usage: ws-cli config list
+          usage: ws-cli config list [flags]
+          options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
         - name: ws-cli config show
           since: 0.8.0
           synopsis: Show a setting with its source and description
           description: Show the value of a setting, where the value comes from and what the setting does. Find the keys with `ws-cli config list`. The value of a secret is redacted.
-          usage: ws-cli config show <key>
+          usage: ws-cli config show <key> [flags]
           mcp:
             name: config_show
             access: read
+            flags:
+                - json
+          options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
     - name: ws-cli editor
       since: 0.5.0
       synopsis: Inspect and drive the active editor session
@@ -122,10 +132,11 @@ commands:
             access: read
             flags:
                 - uri
+                - json
           options:
-            - name: raw
+            - name: json
               default: "false"
-              usage: Output raw value without styling
+              usage: Print the result as JSON
             - name: uri
               usage: Filter to a single file (URI or absolute path)
         - name: ws-cli editor download
@@ -134,11 +145,11 @@ commands:
           description: Ask the running editor window to download a file of any size to your computer through the browser. The editor asks first, naming the file with its full path and size; once you click Download it returns at once and the transfer shows in the browser's download bar. A folder is zipped first, as <folder>.zip (or --name) in its own temp folder, and the zip is downloaded; --zip zips without asking, a terminal is asked, and without either the folder is refused. The zip is deleted at once when the download does not start, and soon after it does, once the editor has opened it. Fails when file downloads are disabled (WS_EDITOR_FILE_DOWNLOADS_DISABLE), when the path is neither a regular file nor a folder, or when the prompt is cancelled or times out. Blocked over SSH.
           usage: ws-cli editor download <path> [flags]
           options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
             - name: name
               usage: File name for a folder's zip (default <folder>.zip; .zip added when missing)
-            - name: raw
-              default: "false"
-              usage: Output raw value without styling
             - name: zip
               default: "false"
               usage: Zip a folder into the temp directory without asking, then download the zip
@@ -150,10 +161,12 @@ commands:
           mcp:
             name: editor_list
             access: read
+            flags:
+                - json
           options:
-            - name: raw
+            - name: json
               default: "false"
-              usage: Output raw value without styling
+              usage: Print the result as JSON
         - name: ws-cli editor notify
           since: 0.5.0
           synopsis: Raise a notification in the editor
@@ -214,10 +227,12 @@ commands:
           mcp:
             name: editor_selection
             access: read
+            flags:
+                - json
           options:
-            - name: raw
+            - name: json
               default: "false"
-              usage: Output raw value without styling
+              usage: Print the result as JSON
         - name: ws-cli editor terminal
           since: 0.6.1
           synopsis: Open a terminal session in the editor
@@ -273,7 +288,12 @@ commands:
           mcp:
             name: feature_list
             access: read
+            flags:
+                - json
           options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
             - name: root
               usage: Root directory of additional features
             - name: store
@@ -295,7 +315,12 @@ commands:
           mcp:
             name: feature_show
             access: read
+            flags:
+                - json
           options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
             - name: root
               usage: Root directory of additional features
             - name: store
@@ -305,12 +330,18 @@ commands:
           since: 0.8.0
           synopsis: Show the feature stores and whether each answers
           description: List the OCI channels in WS_FEATURES_STORES, in priority order, and whether each registry answers.
-          usage: ws-cli feature stores
+          usage: ws-cli feature stores [flags]
           mcp:
             name: feature_stores
             access: read
             when:
                 - features.stores
+            flags:
+                - json
+          options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
     - name: ws-cli info
       since: 0.2.0
       synopsis: Display workspace information
@@ -329,10 +360,16 @@ commands:
           since: 0.2.0
           synopsis: Display installed extensions
           description: List the installed VS Code extensions with their versions.
-          usage: ws-cli info extensions
+          usage: ws-cli info extensions [flags]
           mcp:
             name: info_extensions
             access: read
+            flags:
+                - json
+          options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
         - name: ws-cli info ip
           since: 0.8.0
           synopsis: Show the IP addresses of the workspace
@@ -346,10 +383,15 @@ commands:
               mcp:
                 name: info_ip_internal
                 access: read
+                flags:
+                    - json
               options:
+                - name: json
+                  default: "false"
+                  usage: Print the result as JSON
                 - name: raw
                   default: "false"
-                  usage: Output raw value without styling
+                  usage: Print the bare value without styling
             - name: ws-cli info ip node
               since: 0.8.0
               synopsis: Show the IP address of the node
@@ -358,10 +400,15 @@ commands:
               mcp:
                 name: info_ip_node
                 access: read
+                flags:
+                    - json
               options:
+                - name: json
+                  default: "false"
+                  usage: Print the result as JSON
                 - name: raw
                   default: "false"
-                  usage: Output raw value without styling
+                  usage: Print the bare value without styling
         - name: ws-cli info metrics
           since: 0.2.0
           synopsis: Display workspace metrics
@@ -372,10 +419,14 @@ commands:
             access: read
             flags:
                 - gpu
+                - json
           options:
             - name: gpu
               default: "false"
               usage: Include GPU metrics
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
         - name: ws-cli info path
           since: 0.8.0
           synopsis: Show the paths of the workspace
@@ -389,10 +440,15 @@ commands:
               mcp:
                 name: info_path_home
                 access: read
+                flags:
+                    - json
               options:
+                - name: json
+                  default: "false"
+                  usage: Print the result as JSON
                 - name: raw
                   default: "false"
-                  usage: Output raw value without styling
+                  usage: Print the bare value without styling
             - name: ws-cli info path log
               since: 0.8.0
               synopsis: Show the path of a log file
@@ -401,10 +457,15 @@ commands:
               mcp:
                 name: info_path_log
                 access: read
+                flags:
+                    - json
               options:
+                - name: json
+                  default: "false"
+                  usage: Print the result as JSON
                 - name: raw
                   default: "false"
-                  usage: Output raw value without styling
+                  usage: Print the bare value without styling
             - name: ws-cli info path vscode-settings
               since: 0.8.0
               synopsis: Show the path of the VS Code settings file
@@ -415,10 +476,14 @@ commands:
                 access: read
                 flags:
                     - workspace
+                    - json
               options:
+                - name: json
+                  default: "false"
+                  usage: Print the result as JSON
                 - name: raw
                   default: "false"
-                  usage: Output raw value without styling
+                  usage: Print the bare value without styling
                 - name: workspace
                   default: "false"
                   usage: Show the settings file of the workspace folder
@@ -426,18 +491,30 @@ commands:
           since: 0.2.0
           synopsis: Display the workspace uptime
           description: Show when the workspace session started and how long it has been running.
-          usage: ws-cli info uptime
+          usage: ws-cli info uptime [flags]
           mcp:
             name: info_uptime
             access: read
+            flags:
+                - json
+          options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
         - name: ws-cli info version
           since: 0.2.0
           synopsis: Display installed workspace versions
           description: Print the versions of the workspace, ws-cli, and VS Code.
-          usage: ws-cli info version
+          usage: ws-cli info version [flags]
           mcp:
             name: info_version
             access: read
+            flags:
+                - json
+          options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
     - name: ws-cli log
       since: 0.2.0
       synopsis: Log messages
@@ -556,14 +633,14 @@ commands:
           usage: Follow log output in real-time
         - name: level
           shorthand: l
-          usage: Filter by log level (debug|info|warn|error)
+          usage: Show only the lines of one log level (debug, info, warn, error)
         - name: tail
           shorthand: t
           default: "0"
           usage: Number of lines to show from the end (0 for all)
         - name: target
           default: main
-          usage: Log target to read (main|metrics|mcp|docker|cloudflared)
+          usage: Log to read (main, metrics, mcp, docker, cloudflared)
     - name: ws-cli port
       since: 0.6.2
       synopsis: Share and list the workspace's ports
@@ -585,15 +662,25 @@ commands:
           since: 0.6.2
           synopsis: List the listening ports and which are public
           description: List the TCP ports listening in the workspace, other than the editor's own, whether each one is public or private, its public URLs, and its state in the editor's Ports tab.
-          usage: ws-cli port list
+          usage: ws-cli port list [flags]
           mcp:
             name: port_list
             access: read
+            flags:
+                - json
+          options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
         - name: ws-cli port prune
           since: 0.8.0
           synopsis: Close the unused ports in the editor's Ports tab
           description: Close the forwarded ports in the editor's Ports tab whose process has exited. A port with a live process stays.
-          usage: ws-cli port prune
+          usage: ws-cli port prune [flags]
+          options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
         - name: ws-cli port share
           since: 0.6.2
           synopsis: Make a forwarded port public until you stop
@@ -625,6 +712,9 @@ commands:
               shorthand: f
               default: "false"
               usage: Overwrite existing files
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
             - name: master
               usage: Master key or path to key file
             - name: mode
@@ -633,7 +723,7 @@ commands:
               usage: Write output to file instead of stdout
             - name: raw
               default: "false"
-              usage: Output raw value without styling
+              usage: Print the bare value without styling
         - name: ws-cli secrets encrypt
           since: 0.2.0
           synopsis: Encrypt a plaintext value
@@ -644,6 +734,9 @@ commands:
               shorthand: f
               default: "false"
               usage: Overwrite existing files
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
             - name: master
               usage: Master key or path to key file
             - name: mode
@@ -652,7 +745,7 @@ commands:
               usage: Write output to file instead of stdout
             - name: raw
               default: "false"
-              usage: Output raw value without styling
+              usage: Print the bare value without styling
         - name: ws-cli secrets hash-password
           since: 0.8.0
           synopsis: Generate a workspace password hash for authentication
@@ -663,13 +756,16 @@ commands:
               shorthand: f
               default: "false"
               usage: Overwrite existing files
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
             - name: mode
               usage: File permissions (e.g., 0o600, 384), only when --output is used
             - name: output
               usage: Write output to file instead of stdout
             - name: raw
               default: "false"
-              usage: Output raw value without styling
+              usage: Print the bare value without styling
         - name: ws-cli secrets materialize
           since: 0.5.0
           synopsis: Project the configured master key to its conventional secret path
@@ -685,6 +781,9 @@ commands:
               shorthand: f
               default: "false"
               usage: Overwrite existing files
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
             - name: length
               default: "32"
               usage: Key length in bytes
@@ -694,7 +793,7 @@ commands:
               usage: Write output to file instead of stdout
             - name: raw
               default: "false"
-              usage: Output raw value without styling
+              usage: Print the bare value without styling
     - name: ws-cli seed
       since: 0.5.0
       synopsis: Project declarative content onto the filesystem
@@ -728,7 +827,12 @@ commands:
           mcp:
             name: seed_list
             access: read
+            flags:
+                - json
           options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
             - name: source
               usage: Seed source directory
         - name: ws-cli seed rotate
@@ -847,12 +951,18 @@ commands:
           since: 0.2.0
           synopsis: List all available configuration templates
           description: List the templates you can apply, with their source paths and whether one is already applied here.
-          usage: ws-cli template list
+          usage: ws-cli template list [flags]
           aliases:
             - ls
           mcp:
             name: template_list
             access: read
+            flags:
+                - json
+          options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
         - name: ws-cli template show
           since: 0.2.0
           synopsis: Display the contents of a configuration template
@@ -863,7 +973,11 @@ commands:
             access: read
             flags:
                 - local
+                - json
           options:
+            - name: json
+              default: "false"
+              usage: Print the result as JSON
             - name: local
               default: "false"
               usage: Show the local version of the template (if applied)

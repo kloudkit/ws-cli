@@ -18,7 +18,8 @@ var checkCmd = cli.Command{
 	Examples: cli.Examples{
 		{Note: "Run a step only when a port is set", Line: "ws-cli config check server.port && echo \"set\""},
 	},
-	Flags: cli.Flags{deprecatedFlag},
+	Flags:    cli.Flags{deprecatedFlag},
+	Complete: keys,
 	Run: func(ctx *cli.Context) error {
 		s, err := parse(ctx)
 		if err != nil {
@@ -51,7 +52,7 @@ var getCmd = cli.Command{
 		{Note: "Branch on a boolean", Line: "if ws-cli config get auth.sudo_disable --as bool; then echo \"no sudo\"; fi"},
 	},
 	Flags: cli.Flags{
-		cli.String("as", "", "Read the value as a type: bool, int or list"),
+		cli.String("as", "", "Read the value as this type").OneOf("bool", "int", "list"),
 		cli.String("delimiter", "", "Delimiter between list items (default: the one the setting declares)"),
 		cli.String("validate", "", "Regular expression that every list item must match in full"),
 		cli.Bool("if-set", "Print the value only when its variable is set"),
@@ -59,6 +60,7 @@ var getCmd = cli.Command{
 		cli.Bool("or-skip", "Exit 1 and log a skipped line when there is no value"),
 	},
 	Exclusive: [][]string{{"if-set", "as"}},
+	Complete:  keys,
 	Run: func(ctx *cli.Context) error {
 		if ctx.Changed("deprecated") && !ctx.Bool("if-set") {
 			return cli.Usagef("--deprecated needs --if-set")
@@ -69,9 +71,7 @@ var getCmd = cli.Command{
 			return err
 		}
 
-		switch kind := ctx.String("as"); kind {
-		case "":
-			return s.print(ctx)
+		switch ctx.String("as") {
 		case "bool":
 			return s.truth(ctx)
 		case "int":
@@ -85,9 +85,9 @@ var getCmd = cli.Command{
 			return err
 		case "list":
 			return s.items(ctx)
-		default:
-			return cli.Usagef("invalid --as value %q (accepted: bool, int, list)", kind)
 		}
+
+		return s.print(ctx)
 	},
 }
 

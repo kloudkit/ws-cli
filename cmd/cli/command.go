@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/kloudkit/ws-cli/internals/config"
@@ -28,6 +29,7 @@ type Command struct {
 	MCP        *Tool
 	Hidden     bool
 	Raw        bool
+	Complete   func(*Context) []string
 	Run        func(*Context) error
 	Result     func(*Context) (Result, error)
 }
@@ -49,6 +51,19 @@ func (c Command) Build() *cobra.Command {
 		cmd.Args = argsFor(c.Use)
 	}
 
+	flags, exclusive := slices.Clone(c.Flags), slices.Clone(c.Exclusive)
+
+	if c.Result != nil {
+		flags = append(flags, jsonFlag)
+	}
+
+	if c.Raw {
+		flags = append(flags, Bool("raw", "Print the bare value without styling"))
+		exclusive = append(exclusive, []string{"json", "raw"})
+	}
+
+	cmd.ValidArgsFunction = completeArgs(c)
+
 	run := c.Run
 	if c.Result != nil {
 		run = func(ctx *Context) error { return present(ctx, c.Result) }
@@ -57,17 +72,16 @@ func (c Command) Build() *cobra.Command {
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		config.SetDeprecationWriter(cmd.ErrOrStderr())
 
+		if err := flags.validate(cmd); err != nil {
+			return err
+		}
+
 		return settle(run(&Context{Command: cmd, Args: args}))
 	}
 
-	flags := c.Flags
-	if c.Raw {
-		flags = append(flags[:len(flags):len(flags)], Bool("raw", "Output raw value without styling"))
-	}
+	flags.register(cmd)
 
-	flags.register(cmd.Flags())
-
-	for _, names := range c.Exclusive {
+	for _, names := range exclusive {
 		cmd.MarkFlagsMutuallyExclusive(names...)
 	}
 

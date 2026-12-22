@@ -147,6 +147,24 @@ func TestMcpToolsNeverLeakSecrets(t *testing.T) {
 
 			text, _ := callTool(t, session, name, arguments)
 			assertClean(t, text)
+
+			if !slices.Contains(properties(t, tool), "json") {
+				assert.Assert(t, name == "logs" || !tool.Annotations.ReadOnlyHint, "%s has no json parameter", name)
+				return
+			}
+
+			if name == "config_show" {
+				arguments["args"] = []string{"auth.password"}
+			}
+			if name == "info_path_log" {
+				arguments["args"] = []string{"main"}
+			}
+
+			arguments["json"] = true
+			text, failed := callTool(t, session, name, arguments)
+			assertClean(t, text)
+			assert.Assert(t, failed || json.Valid([]byte(text)), text)
+			assert.Assert(t, !failed || !slices.Contains([]string{"config_show", "info_metrics", "info_path_log", "info_uptime", "info_version", "port_list", "seed_list", "template_list"}, name), text)
 		})
 	}
 
