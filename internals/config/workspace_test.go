@@ -56,7 +56,7 @@ func TestVersions(t *testing.T) {
 
 	_override(t, &DefaultProductJSONPath, filepath.Join(t.TempDir(), "absent.json"))
 	_, err = VSCodeVersion()
-	assert.ErrorContains(t, err, "failed to read product.json")
+	assert.ErrorContains(t, err, "cannot read product.json")
 }
 
 func TestGetExtensions(t *testing.T) {

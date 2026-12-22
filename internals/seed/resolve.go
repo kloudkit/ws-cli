@@ -127,7 +127,7 @@ func BuildPlan(source string, force bool) (*Plan, error) {
 			return nil, err
 		}
 	} else if internalIO.FileExists(manifestPath(source)) {
-		return nil, fmt.Errorf("failed to read manifest %q: %w", manifestPath(source), err)
+		return nil, fmt.Errorf("cannot read manifest %q: %w", manifestPath(source), err)
 	}
 
 	byDest := map[string]ResolvedOp{}

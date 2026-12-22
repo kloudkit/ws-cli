@@ -42,11 +42,11 @@ func ParseFileMode(modeStr string) (fs.FileMode, error) {
 	}
 
 	if err != nil {
-		return 0, fmt.Errorf("invalid file mode '%s': %w", modeStr, err)
+		return 0, fmt.Errorf("invalid file mode [%s]: %w", modeStr, err)
 	}
 
 	if mode > 0o777 {
-		return 0, fmt.Errorf("invalid file mode '%s': exceeds 0o777", modeStr)
+		return 0, fmt.Errorf("invalid file mode [%s]: exceeds 0o777", modeStr)
 	}
 
 	return fs.FileMode(mode), nil
@@ -55,7 +55,7 @@ func ParseFileMode(modeStr string) (fs.FileMode, error) {
 func CopyFile(source, dest string) error {
 	stats, err := os.Stat(source)
 	if err != nil {
-		return fmt.Errorf("failed to stat source file: %w", err)
+		return fmt.Errorf("cannot stat source file: %w", err)
 	}
 
 	if !stats.Mode().IsRegular() {
@@ -64,11 +64,11 @@ func CopyFile(source, dest string) error {
 
 	data, err := os.ReadFile(source)
 	if err != nil {
-		return fmt.Errorf("failed to open source file: %w", err)
+		return fmt.Errorf("cannot open source file: %w", err)
 	}
 
 	if err := os.WriteFile(dest, data, 0o666); err != nil {
-		return fmt.Errorf("failed to copy file: %w", err)
+		return fmt.Errorf("cannot copy file: %w", err)
 	}
 
 	return nil
@@ -88,16 +88,16 @@ func WriteSecureFile(filePath string, content []byte, modeStr string, force bool
 	dirMode := fileMode&0o077 | 0o700
 
 	if err := os.MkdirAll(parentDir, dirMode); err != nil {
-		return fmt.Errorf("failed to create parent directory: %w", err)
+		return fmt.Errorf("cannot create parent directory: %w", err)
 	}
 
 	file, err := os.OpenFile(filePath, os.O_WRONLY|os.O_CREATE, fileMode)
 	if err != nil {
-		return fmt.Errorf("failed to open file: %w", err)
+		return fmt.Errorf("cannot open file: %w", err)
 	}
 
 	if err := errors.Join(overwrite(file, content, fileMode), file.Close()); err != nil {
-		return fmt.Errorf("failed to write to file: %w", err)
+		return fmt.Errorf("cannot write to file: %w", err)
 	}
 
 	return nil
@@ -131,7 +131,7 @@ func ReadInput(arg string, reader io.Reader) (string, error) {
 
 	data, err := io.ReadAll(reader)
 	if err != nil {
-		return "", fmt.Errorf("failed to read from stdin: %w", err)
+		return "", fmt.Errorf("cannot read from stdin: %w", err)
 	}
 
 	return string(data), nil

@@ -49,7 +49,7 @@ func manifestPath(source string) string {
 func parseManifest(data []byte) (*Manifest, error) {
 	var manifest Manifest
 	if err := yaml.Unmarshal(data, &manifest); err != nil {
-		return nil, fmt.Errorf("failed to parse manifest: %w", err)
+		return nil, fmt.Errorf("cannot parse manifest: %w", err)
 	}
 
 	if manifest.Version != "v1" {

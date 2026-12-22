@@ -14,7 +14,7 @@ func Paste(writer io.Writer) error {
 	}
 
 	if _, err := io.WriteString(writer, text); err != nil {
-		return fmt.Errorf("error outputting clipboard data: %w", err)
+		return fmt.Errorf("cannot print clipboard data: %w", err)
 	}
 
 	return nil
@@ -23,7 +23,7 @@ func Paste(writer io.Writer) error {
 func Copy(reader io.Reader) error {
 	content, err := io.ReadAll(reader)
 	if err != nil {
-		return fmt.Errorf("error reading clipboard input: %w", err)
+		return fmt.Errorf("cannot read clipboard input: %w", err)
 	}
 
 	return net.Send("", "clipboard", map[string]string{"content": string(content)}, net.AnswerWait)

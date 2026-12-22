@@ -168,7 +168,7 @@ func ResolveToken(value string) (string, error) {
 	}
 
 	if !tokenPattern.MatchString(token) {
-		return "", errors.New("token must be one or more of [A-Za-z0-9._~+/-] followed by optional '='")
+		return "", errors.New("the token can hold only letters, digits and ._~+/-, with = at the end")
 	}
 
 	return token, nil

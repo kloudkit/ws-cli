@@ -43,7 +43,7 @@ func Rotate(opts RotateOptions) error {
 	file := manifestPath(opts.Source)
 	raw, err := os.ReadFile(file)
 	if err != nil {
-		return fmt.Errorf("failed to read manifest %q: %w", file, err)
+		return fmt.Errorf("cannot read manifest %q: %w", file, err)
 	}
 
 	manifest, err := parseManifest(raw)
@@ -53,7 +53,7 @@ func Rotate(opts RotateOptions) error {
 
 	var doc yaml.Node
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return fmt.Errorf("failed to parse manifest: %w", err)
+		return fmt.Errorf("cannot parse manifest: %w", err)
 	}
 
 	oldKey, err := secrets.ResolveMasterKey(opts.MasterKey)
@@ -118,7 +118,7 @@ func Rotate(opts RotateOptions) error {
 		encoder.SetIndent(2)
 
 		if err := errors.Join(encoder.Encode(&doc), encoder.Close()); err != nil {
-			return fmt.Errorf("failed to encode manifest: %w", err)
+			return fmt.Errorf("cannot encode manifest: %w", err)
 		}
 
 		if err := atomicReplace(file, buffer.Bytes()); err != nil {
@@ -189,7 +189,7 @@ func (t *rotateTarget) load() error {
 func (t *rotateTarget) read(path string) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return fmt.Errorf("%s: failed to read %q: %w", t.describe, path, err)
+		return fmt.Errorf("%s: cannot read %q: %w", t.describe, path, err)
 	}
 
 	t.path, t.cipher = path, secrets.NormalizeEncrypted(string(data))

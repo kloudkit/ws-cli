@@ -8,18 +8,18 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var pipeFlag = cli.Bool("pipe", "Loop through piped output")
+var pipeFlag = cli.Bool("pipe", "Log every line of stdin")
 
-func levelCmd(level, name string) cli.Command {
+func levelCmd(article, level string) cli.Command {
 	return cli.Command{
-		Use:   level + " message",
+		Use:   level + " <message>",
 		Since: "0.2.0",
-		Short: "Log " + name + " messages",
-		Long:  fmt.Sprintf("Emit a log line at %s level in the workspace style, the same formatting the startup scripts use. --indent nests it under a preceding line, --stamp prefixes a timestamp.", level),
+		Short: fmt.Sprintf("Print %s %s line", article, level),
+		Long:  fmt.Sprintf("Print a message as %s %s line in the workspace style. Use `--indent` to nest it under the line before it. Use `--pipe` instead of a message to log every line of stdin.", article, level),
 		Flags: cli.Flags{
-			cli.Int("indent", 0, "Desired prefixed indentation"),
+			cli.Int("indent", 0, "Number of levels to indent the line"),
 			pipeFlag,
-			cli.Bool("stamp", "Prefix message with current timestamp"),
+			cli.Bool("stamp", "Start the line with the current time"),
 		},
 		Args: func(cmd *cobra.Command, args []string) error {
 			if piped, _ := cmd.Flags().GetBool("pipe"); piped {
@@ -43,8 +43,8 @@ func levelCmd(level, name string) cli.Command {
 var stampCmd = cli.Command{
 	Use:   "stamp",
 	Since: "0.2.0",
-	Short: "Log the current timestamp",
-	Long:  "Print just the current timestamp in the workspace log style, to mark phases in a startup log.",
+	Short: "Print the current time as a log line",
+	Long:  "Print the current time in the workspace log style. Use it to mark a phase in a startup log. With `--pipe`, every line of stdin gets the time.",
 	Flags: cli.Flags{pipeFlag},
 	Run: func(ctx *cli.Context) error {
 		if ctx.Bool("pipe") {
@@ -60,8 +60,8 @@ var stampCmd = cli.Command{
 var stripCmd = cli.Command{
 	Use:    "strip",
 	Since:  "0.5.3",
-	Short:  "Strip ANSI escapes from stdin",
-	Long:   "Copy stdin to stdout line by line with every ANSI escape sequence removed. The entrypoint uses it to keep the workspace log file plain while the console stays colored.",
+	Short:  "Remove colors from stdin",
+	Long:   "Copy stdin to stdout without its ANSI escape sequences. The entrypoint uses it to keep the log file plain while the console has colors.",
 	Hidden: true,
 	Run:    func(ctx *cli.Context) error { return logger.Strip(ctx.In(), ctx.Out()) },
 }
@@ -69,14 +69,14 @@ var stripCmd = cli.Command{
 var Group = cli.Group{
 	Use:   "log",
 	Since: "0.2.0",
-	Short: "Log messages",
-	Long:  "Emit styled, level-tagged log lines in the same formatting the startup scripts use. --pipe runs each line of piped input through the logger.",
+	Short: "Print log lines in the workspace style",
+	Long:  "Print log lines like the ones the startup scripts write. Each level is a command. Use `--pipe` to log every line of another command.",
 	Examples: cli.Examples{
-		{Note: "Emit an info-level line", Line: `ws-cli log info "starting up"`},
-		{Note: "Nest a warning under it with a timestamp", Line: `ws-cli log warn "slow response" --indent 1 --stamp`},
+		{Note: "Print an info line", Line: `ws-cli log info "starting up"`},
+		{Note: "Print a warning under it, with the time", Line: `ws-cli log warn "slow response" --indent 1 --stamp`},
 	},
 	Commands: []cli.Node{
-		levelCmd("info", "information"), levelCmd("error", "error"), levelCmd("warn", "warning"), levelCmd("debug", "debugging"),
+		levelCmd("an", "info"), levelCmd("an", "error"), levelCmd("a", "warn"), levelCmd("a", "debug"),
 		stampCmd, stripCmd,
 	},
 }

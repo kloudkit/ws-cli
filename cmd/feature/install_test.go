@@ -71,10 +71,10 @@ func TestStoreFallbacks(t *testing.T) {
 		"ListWarnsOnSearch":    {"oci://s/team", "echo 'failed to query the channels' >&2; exit 1", []string{"list", "--store", "--root", "ROOT"}, "", []string{"failed to query the channels", "demo"}, nil},
 		"ListWithoutStores":    {"", "echo 'pixi ran' >&2; exit 1", []string{"list", "--store", "--root", "ROOT"}, "", []string{"no feature stores configured", "demo"}, []string{"pixi ran"}},
 		"ShowFromStore":        {"oci://s/team", search, []string{"show", "redis", "--store", "--root", "ROOT"}, "", []string{"1.0.0 from oci://s/team/"}, nil},
-		"ShowWithoutStores":    {"", "echo 'pixi ran' >&2; exit 1", []string{"show", "redis", "--store", "--root", "ROOT"}, "failed to get feature info", []string{"no feature stores configured"}, []string{"pixi ran"}},
-		"InstallWithoutStores": {"", "exit 1", []string{"install", "redis"}, "feature 'redis' not found", nil, nil},
+		"ShowWithoutStores":    {"", "echo 'pixi ran' >&2; exit 1", []string{"show", "redis", "--store", "--root", "ROOT"}, "cannot show the feature", []string{"no feature stores configured"}, []string{"pixi ran"}},
+		"InstallWithoutStores": {"", "exit 1", []string{"install", "redis"}, "feature [redis] not found", nil, nil},
 		"InstallFromStores":    {"oci://s/team", "exit 1", []string{"install", "redis"}, "from the feature stores failed", nil, nil},
-		"InstallUnderRoot":     {"oci://s/team", "exit 1", []string{"install", "redis", "--root", "ROOT"}, "feature 'redis' not found", nil, nil},
+		"InstallUnderRoot":     {"oci://s/team", "exit 1", []string{"install", "redis", "--root", "ROOT"}, "feature [redis] not found", nil, nil},
 	}
 
 	for name, c := range cases {

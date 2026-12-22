@@ -8,5 +8,5 @@
 
   Quick actions
     ws-cli template apply <name>         Apply a template
-    ws-cli template show <name>          View template contents
-    ws-cli template show --local <name>  View applied template
+    ws-cli template show <name>          Show the contents of a template
+    ws-cli template show --local <name>  Show the copy in the current folder

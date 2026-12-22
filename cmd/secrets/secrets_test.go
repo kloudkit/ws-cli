@@ -56,23 +56,23 @@ func TestEncryptDecrypt(t *testing.T) {
 }
 
 func TestStyledOutputs(t *testing.T) {
-	assert.Assert(t, strings.Contains(run(t, "", "new-key"), "Store this key securely"))
+	assert.Assert(t, strings.Contains(run(t, "", "new-key"), "Store this key safely"))
 	assert.Assert(t, strings.Contains(run(t, "pw", "hash-password"), "WS_AUTH_PASSWORD"))
 
 	root := t.TempDir()
 	t.Setenv("WS__INTERNAL_SECRETS_ROOT", root)
 	t.Setenv("WS_SECRETS_MASTER_KEY", "k")
 
-	assert.Assert(t, strings.Contains(run(t, "", "materialize"), "✓ Master key projected to "+root))
+	assert.Assert(t, strings.Contains(run(t, "", "materialize"), "✓ Master key written to "+root))
 	assert.Equal(t, run(t, "", "materialize"), "")
 }
 
 func TestErrors(t *testing.T) {
 	cases := map[string][]string{
-		"invalid key length":   {"new-key", "--length", "0"},
-		"master key not found": {"encrypt", "x"},
-		"invalid encrypted":    {"decrypt", "nodollar", "--master", "MTIzNDU2Nzg5MDEyMzQ1Ng=="},
-		"empty password":       {"hash-password"},
+		"--length must be positive": {"new-key", "--length", "0"},
+		"master key not found":      {"encrypt", "x"},
+		"invalid encrypted":         {"decrypt", "nodollar", "--master", "MTIzNDU2Nzg5MDEyMzQ1Ng=="},
+		"empty password":            {"hash-password"},
 	}
 
 	for want, args := range cases {

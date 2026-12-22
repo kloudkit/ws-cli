@@ -14,7 +14,7 @@ var checkCmd = cli.Command{
 	Use:   "check <key>",
 	Since: "0.8.0",
 	Short: "Check whether a setting is set",
-	Long:  "Exit 0 when the variable of a setting is set and 1 when it is not. Use it to guard a step in a script. With `--deprecated`, exit 1 with a warning when only the old variable is set, and 2 when both are.",
+	Long:  "Exit 0 when a setting is set, and 1 when it is not. Use it to guard a step in a script. With `--deprecated`, exit 1 with a warning when only the old variable is set, and 2 when both are.",
 	Examples: cli.Examples{
 		{Note: "Run a step only when a port is set", Line: "ws-cli config check server.port && echo \"set\""},
 	},
@@ -45,7 +45,7 @@ var getCmd = cli.Command{
 	Use:   "get <key>",
 	Since: "0.8.0",
 	Short: "Print the value of a setting for scripts",
-	Long:  "Print the value of a setting without styling, including the value of a secret. Use `--as` to check its type: a bool prints nothing and exits 0 for true and 1 for false, and a list prints one item per line. An unknown key or an invalid value never exits 0.",
+	Long:  "Print the bare value of a setting, secrets included. Use `--as` to read it as a type. A bool prints nothing and exits 0 or 1, and a list prints one item per line. A wrong key exits 2, and an invalid value never exits 0.",
 	Examples: cli.Examples{
 		{Note: "Read the port", Line: "ws-cli config get server.port"},
 		{Note: "Read a value only when someone set it", Line: "ws-cli config get server.port --if-set --or-skip"},
@@ -53,11 +53,11 @@ var getCmd = cli.Command{
 	},
 	Flags: cli.Flags{
 		cli.String("as", "", "Read the value as this type").OneOf("bool", "int", "list"),
-		cli.String("delimiter", "", "Delimiter between list items (default: the one the setting declares)"),
-		cli.String("validate", "", "Regular expression that every list item must match in full"),
+		cli.String("delimiter", "", "Character between the items of a list"),
+		cli.String("validate", "", "Regular expression that every item must match in full"),
 		cli.Bool("if-set", "Print the value only when its variable is set"),
 		deprecatedFlag,
-		cli.Bool("or-skip", "Exit 1 and log a skipped line when there is no value"),
+		cli.Bool("or-skip", "Exit 1 and log that the step was skipped when there is no value"),
 	},
 	Exclusive: [][]string{{"if-set", "as"}},
 	Complete:  keys,

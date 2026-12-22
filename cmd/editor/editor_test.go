@@ -92,7 +92,7 @@ func TestTerminalNeedsDirectory(t *testing.T) {
 	assert.NilError(t, os.WriteFile(file, nil, 0o600))
 
 	_, err := clitest.Run(Group, "", "terminal", "--cwd", file)
-	assert.ErrorContains(t, err, file+": not a directory")
+	assert.ErrorContains(t, err, file+": not a folder")
 }
 
 func TestOpenModalExcludesTabFlags(t *testing.T) {
@@ -125,7 +125,7 @@ func TestTimeoutBoundsTheWaitForTheEditor(t *testing.T) {
 	}
 }
 
-const waiting = "  Waiting for you to confirm the download in the editor…\n"
+const waiting = "  Confirm the download in the editor\n"
 
 func runEditor(t *testing.T, stdin string, args ...string) (stdout, stderr string, code int, err error) {
 	t.Helper()
@@ -354,7 +354,7 @@ func TestDownloadRefusesAFolderWithoutATerminal(t *testing.T) {
 	assert.NilError(t, err)
 	assert.Equal(t, code, 1)
 	assert.Equal(t, stdout, "")
-	assert.Equal(t, stderr, "⚠ "+folder+" is a folder; pass --zip to zip it and download the zip\n")
+	assert.Equal(t, stderr, "⚠ "+folder+" is a folder: pass --zip to zip it and download the zip\n")
 	assert.Equal(t, len(editor.paths), 0)
 
 	left, _ := filepath.Glob(filepath.Join(tmp, "*"))
@@ -414,7 +414,7 @@ func TestDownloadNameOnlyAppliesToFolders(t *testing.T) {
 	assert.NilError(t, os.WriteFile(file, nil, 0o600))
 
 	_, err := clitest.Run(Group, "", "download", "--name", "other", file)
-	assert.Error(t, err, "not a folder: --name only applies to folders")
+	assert.Error(t, err, "--name needs a folder, because it names the zip")
 
 	_, err = clitest.Run(Group, "", "download", "--name", "other", "/dev/zero")
 	assert.Error(t, err, "not a regular file: /dev/zero")
@@ -483,7 +483,7 @@ func TestDownloadWarnsAboutSkippedSpecialFiles(t *testing.T) {
 
 	assert.NilError(t, err)
 	assert.Equal(t, code, 0)
-	assert.Assert(t, strings.HasPrefix(stderr, "⚠ skipped "+fifo+": not a regular file, folder or link\n"), stderr)
+	assert.Assert(t, strings.HasPrefix(stderr, "⚠ Skipped "+fifo+": not a regular file, folder or link\n"), stderr)
 	assert.Equal(t, len(editor.paths), 1)
 	_, zipped := zipContents(t, editor.paths[0])["build/pipe"]
 	assert.Assert(t, !zipped)

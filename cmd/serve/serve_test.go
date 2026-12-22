@@ -34,7 +34,7 @@ func TestServeTakenPort(t *testing.T) {
 		{[]string{"metrics", "--collectors", "workspace"}, "address already in use"},
 		{[]string{"dir", "--token", "abc"}, "the folder to serve does not exist; pass a token as --token=<value>"},
 		{[]string{"dir", "serve.go"}, "not a folder"},
-		{[]string{"dir", "--token="}, "token must be"},
+		{[]string{"dir", "--token="}, "the token can hold only"},
 		{[]string{"metrics", "--collectors", "workspace", "--token=file:"}, "requires a path"},
 		{[]string{"metrics", "--collectors", "bogus,workspace"}, "address already in use"},
 	} {
@@ -42,7 +42,7 @@ func TestServeTakenPort(t *testing.T) {
 		assert.ErrorContains(t, err, c.want, c.args)
 		assert.Assert(t, !strings.Contains(err.Error()+out, "abc"), c.args)
 		assert.Assert(t, !strings.Contains(out, "Serving"))
-		assert.Equal(t, strings.Contains(out, "Unknown collector 'bogus'"), strings.Contains(strings.Join(c.args, " "), "bogus"))
+		assert.Equal(t, strings.Contains(out, "unknown collector [bogus]"), strings.Contains(strings.Join(c.args, " "), "bogus"))
 	}
 }
 
@@ -61,7 +61,7 @@ func TestServeMcpRefuses(t *testing.T) {
 	}{
 		{[]string{"--port", port}, "address already in use"},
 		{[]string{"--port", port, "--token", "abc"}, "accepts no arguments; pass a token as --token=<value>"},
-		{[]string{"--port", port, "--token="}, "token must be"},
+		{[]string{"--port", port, "--token="}, "the token can hold only"},
 		{[]string{"--port", port, "--token=file:"}, "requires a path"},
 		{[]string{"--stdio", "--token=abc"}, "[stdio token] were all set"},
 		{[]string{"--stdio", "--port", port}, "[port stdio] were all set"},

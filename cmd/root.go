@@ -27,8 +27,8 @@ const scripting = "Scripting"
 
 var group = cli.Group{
 	Use:     "ws-cli",
-	Short:   "⚡ CLI companion to charge the workspace batteries",
-	Long:    "The workspace command-line companion. Groups helpers for inspecting the running workspace, managing settings and secrets, driving the editor, and serving local assets. The startup scripts call most of them, and you can run any of them in the terminal.",
+	Short:   "⚡ Charge the workspace batteries",
+	Long:    "Inspect the workspace, read its settings, manage secrets, drive the editor and share what you run. The startup scripts use the same commands.",
 	Aliases: []string{"ws"},
 	Flags:   cli.Flags{cli.NoInput()},
 	Before: func(ctx *cli.Context) error {
@@ -67,7 +67,10 @@ func guide(command *cobra.Command) []fang.HelpSection {
 
 func Execute() {
 	err := cli.Execute(func() error {
-		return fang.Execute(context.Background(), RootCmd(),
+		root := RootCmd()
+		cli.AddCompletion(root, "Print the tab completion script of a shell")
+
+		return fang.Execute(context.Background(), root,
 			fang.WithColorSchemeFunc(styles.FrappeColorScheme),
 			fang.WithVersion(info.Version()),
 			fang.WithoutManpage(),

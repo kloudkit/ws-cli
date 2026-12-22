@@ -44,8 +44,8 @@ var ipGroup = cli.Group{
 	Short: "Show the IP addresses of the workspace",
 	Long:  "Show the IP address of the workspace container or of the node it runs on.",
 	Commands: []cli.Node{
-		factCmd("internal", "Show the IP address of the container", "Show the IP address of the workspace container.", "Internal IP Address", "Address", net.GetInternalIP),
-		factCmd("node", "Show the IP address of the node", "Show the IP address of the machine that runs the workspace.", "Node IP Address", "Address", net.GetNodeIP),
+		factCmd("internal", "Show the IP address of the workspace", "Show the IP address of the workspace container. Other containers on its network reach it there.", "Internal IP Address", "Address", net.GetInternalIP),
+		factCmd("node", "Show the IP address of the node", "Show the IP address of the machine that runs the workspace, which is the default gateway of the container.", "Node IP Address", "Address", net.GetNodeIP),
 	},
 }
 
@@ -53,7 +53,7 @@ var logPathCmd = cli.Command{
 	Use:      "log <name>",
 	Since:    "0.8.0",
 	Short:    "Show the path of a log file",
-	Long:     "Show the path of the log file of a workspace process: main, metrics, mcp, docker or cloudflared.",
+	Long:     "Show the path of a workspace log: main, metrics, mcp, docker or cloudflared. Use `ws-cli logs` to read it.",
 	Raw:      true,
 	MCP:      cli.ReadTool(),
 	Complete: func(*cli.Context) []string { return logger.Names() },
@@ -67,8 +67,8 @@ var vscodeSettingsCmd = cli.Command{
 	Use:   "vscode-settings",
 	Since: "0.8.0",
 	Short: "Show the path of the VS Code settings file",
-	Long:  "Show the path of the VS Code settings file: the one of the user, or the one of the workspace folder.",
-	Flags: cli.Flags{cli.Bool("workspace", "Show the settings file of the workspace folder").ForAgents()},
+	Long:  "Show the path of your VS Code settings file. Use `--workspace` for the one of the workspace folder.",
+	Flags: cli.Flags{cli.Bool("workspace", "Show the path of the workspace settings instead").ForAgents()},
 	Raw:   true,
 	MCP:   cli.ReadTool(),
 	Result: func(ctx *cli.Context) (cli.Result, error) {

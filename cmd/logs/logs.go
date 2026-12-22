@@ -8,16 +8,16 @@ import (
 var Command = cli.Command{
 	Use:   "logs",
 	Since: "0.2.0",
-	Short: "Retrieve workspace logs",
-	Long:  "Read a workspace daemon's log: the main log by default, or --target metrics|mcp|docker|cloudflared. Filter by --level and limit with --tail.",
+	Short: "Show the workspace logs",
+	Long:  "Show the main log of the workspace. Use `--target` to read another one. Narrow it down with `--level` and `--tail`.",
 	Examples: cli.Examples{
-		{Note: "Stream errors live, starting from the last 100 lines", Line: "ws-cli logs --level=error --tail=100 --follow"},
-		{Note: "Read a specific target instead of the main log", Line: "ws-cli logs --target metrics"},
+		{Note: "Follow the errors, from the last 100 lines on", Line: "ws-cli logs --level error --tail 100 --follow"},
+		{Note: "Read the metrics log", Line: "ws-cli logs --target metrics"},
 	},
 	Flags: cli.Flags{
-		cli.Bool("follow", "Follow log output in real-time"),
-		cli.Int("tail", 0, "Number of lines to show from the end (0 for all)").ForAgents(),
-		cli.String("level", "", "Show only the lines of one log level").OneOf("debug", "info", "warn", "error").ForAgents(),
+		cli.Bool("follow", "Keep printing new lines until you stop"),
+		cli.Int("tail", 0, "Show only this many lines from the end (0 for all)").ForAgents(),
+		cli.String("level", "", "Show only the lines of this level").OneOf("debug", "info", "warn", "error").ForAgents(),
 		cli.String("target", "main", "Log to read").OneOf(logger.Names()...).ForAgents(),
 	},
 	MCP: cli.ReadTool(),

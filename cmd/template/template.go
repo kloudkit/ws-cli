@@ -20,13 +20,13 @@ func sourcePath(config template.Config) string {
 }
 
 var applyCmd = cli.Command{
-	Use:   "apply <template>",
+	Use:   "apply <name>",
 	Since: "0.2.0",
-	Short: "Apply a configuration template to the current project",
-	Long:  "Copy a template, a shared config like ruff or markdownlint, into the project at --path (the current directory by default). Fails when the file is already there.",
+	Short: "Apply a template to a project",
+	Long:  "Copy a template into the current folder, or into `--path`. A file that exists there is not overwritten.",
 	Flags: cli.Flags{
-		cli.Force("Overwrite existing files"),
-		cli.String("path", ".", "Target directory path").ForAgents(),
+		cli.Force,
+		cli.String("path", ".", "Folder to copy the template into").ForAgents(),
 	},
 	MCP:      cli.WriteTool(),
 	Complete: names,
@@ -46,7 +46,7 @@ var applyCmd = cli.Command{
 			styles.Pair{Key: "Source", Value: sourcePath(config)},
 			styles.Pair{Key: "Target", Value: target},
 		)
-		styles.PrintHints(ctx.Out(), styles.Hint{Command: "ws-cli template show --local " + name, Description: "View applied template"})
+		styles.PrintHints(ctx.Out(), styles.Hint{Command: "ws-cli template show --local " + name, Description: "Show the copy in the current folder"})
 
 		return nil
 	},
@@ -61,8 +61,8 @@ type entry struct {
 var listCmd = cli.Command{
 	Use:     "list",
 	Since:   "0.2.0",
-	Short:   "List all available configuration templates",
-	Long:    "List the templates you can apply, with their source paths and whether one is already applied here.",
+	Short:   "List the templates",
+	Long:    "List the templates with the path each one comes from. A template that is already in the current folder is marked as applied.",
 	Aliases: []string{"ls"},
 	MCP:     cli.ReadTool(),
 	Result: func(*cli.Context) (cli.Result, error) {
@@ -86,8 +86,8 @@ var listCmd = cli.Command{
 			styles.PrintList(out, items)
 			styles.PrintHints(out,
 				styles.Hint{Command: "ws-cli template apply <name>", Description: "Apply a template"},
-				styles.Hint{Command: "ws-cli template show <name>", Description: "View template contents"},
-				styles.Hint{Command: "ws-cli template show --local <name>", Description: "View applied template"},
+				styles.Hint{Command: "ws-cli template show <name>", Description: "Show the contents of a template"},
+				styles.Hint{Command: "ws-cli template show --local <name>", Description: "Show the copy in the current folder"},
 			)
 		}}, nil
 	},
@@ -100,11 +100,11 @@ type contents struct {
 }
 
 var showCmd = cli.Command{
-	Use:      "show <template>",
+	Use:      "show <name>",
 	Since:    "0.2.0",
-	Short:    "Display the contents of a configuration template",
-	Long:     fmt.Sprintf("Display the contents of a configuration template. Available templates: %s.", strings.Join(template.GetTemplateNames(), ", ")),
-	Flags:    cli.Flags{cli.Bool("local", "Show the local version of the template (if applied)").ForAgents()},
+	Short:    "Show the contents of a template",
+	Long:     fmt.Sprintf("Show the contents of a template: %s. Use `--local` to show the copy in the current folder.", strings.Join(template.GetTemplateNames(), ", ")),
+	Flags:    cli.Flags{cli.Bool("local", "Show the copy in the current folder").ForAgents()},
 	MCP:      cli.ReadTool(),
 	Complete: names,
 	Ask:      "Which template do you want to see?",
@@ -132,11 +132,11 @@ var showCmd = cli.Command{
 var Group = cli.Group{
 	Use:   "template",
 	Since: "0.2.0",
-	Short: "Manage static configuration files",
-	Long:  "Copy shared configuration files (linters, formatters) from their global locations into a project, and inspect what they hold.",
+	Short: "Copy shared config files into a project",
+	Long:  "Copy the workspace config of a linter or formatter into your project, and read what it holds.",
 	Examples: cli.Examples{
-		{Note: "List available templates", Line: "ws-cli template list"},
-		{Note: "Apply the ruff config to the current project", Line: "ws-cli template apply ruff"},
+		{Note: "List the templates", Line: "ws-cli template list"},
+		{Note: "Apply the ruff config to the current folder", Line: "ws-cli template apply ruff"},
 	},
 	Commands: []cli.Node{applyCmd, listCmd, showCmd},
 }

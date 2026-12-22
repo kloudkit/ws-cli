@@ -114,8 +114,8 @@ func TestMergeContent(t *testing.T) {
 		{"ScalarVsMapConflict", `{"k":"scalar"}`, `{"k":{"nested":1}}`, "config.json", "merge conflict at key"},
 		{"MapVsScalarConflict", `{"k":{"nested":1}}`, `{"k":"scalar"}`, "config.json", "merge conflict at key"},
 		{"UnknownExtensionRejected", "a", "b", "config.ini", "cannot infer merge format"},
-		{"BadExistingRejected", "{", `{}`, "config.json", "failed to decode existing"},
-		{"BadFragmentRejected", `{}`, "{", "config.json", "failed to decode fragment"},
+		{"BadExistingRejected", "{", `{}`, "config.json", "cannot decode existing"},
+		{"BadFragmentRejected", `{}`, "{", "config.json", "cannot decode fragment"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := mergeContent([]byte(tt.existing), []byte(tt.fragment), tt.dest)

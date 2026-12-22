@@ -30,20 +30,20 @@ type versions struct {
 var versionCmd = cli.Command{
 	Use:   "version",
 	Since: "0.2.0",
-	Short: "Display installed workspace versions",
-	Long:  "Print the versions of the workspace, ws-cli, and VS Code.",
+	Short: "Show the installed versions",
+	Long:  "Show the version of the workspace, of ws-cli and of VS Code.",
 	MCP:   cli.ReadTool(),
 	Result: func(*cli.Context) (cli.Result, error) {
 		var warnings []string
 
 		found := versions{Workspace: config.WorkspaceVersion(), CLI: Version()}
 		if found.Workspace == "" {
-			warnings = append(warnings, "Could not determine the workspace version")
+			warnings = append(warnings, "Cannot read the workspace version")
 		}
 
 		var err error
 		if found.VSCode, err = config.VSCodeVersion(); err != nil {
-			warnings = append(warnings, fmt.Sprintf("Could not read the editor version: %v", err))
+			warnings = append(warnings, fmt.Sprintf("Cannot read the editor version: %v", err))
 		}
 
 		rows := slices.DeleteFunc([][]string{{"workspace", found.Workspace}, {"ws-cli", found.CLI}, {"VSCode", found.VSCode}}, func(row []string) bool { return row[1] == "" })
@@ -55,8 +55,8 @@ var versionCmd = cli.Command{
 var extensionsCmd = cli.Command{
 	Use:   "extensions",
 	Since: "0.2.0",
-	Short: "Display installed extensions",
-	Long:  "List the installed VS Code extensions with their versions.",
+	Short: "List the installed VS Code extensions",
+	Long:  "List the VS Code extensions installed in the workspace, with their versions.",
 	MCP:   cli.ReadTool(),
 	Result: func(*cli.Context) (cli.Result, error) {
 		extensions, err := config.GetExtensions()
@@ -80,11 +80,11 @@ var extensionsCmd = cli.Command{
 var metricsCmd = cli.Command{
 	Use:   "metrics",
 	Since: "0.2.0",
-	Short: "Display workspace metrics",
-	Long:  "Show live resource usage: CPU, memory, disk, and file descriptors, plus GPU with --gpu.",
+	Short: "Show live resource usage",
+	Long:  "Show how much CPU, memory, disk and how many file descriptors the workspace uses. Use `--gpu` to add the GPU.",
 	Flags: cli.Flags{
-		cli.Bool("gpu", "Include GPU metrics").ForAgents(),
-		cli.Bool("watch", "Refresh the numbers until you stop"),
+		cli.Bool("gpu", "Include the GPU").ForAgents(),
+		cli.Bool("watch", "Refresh the numbers until you press q"),
 	},
 	Exclusive: [][]string{{"json", "watch"}},
 	MCP:       cli.ReadTool(),
@@ -162,8 +162,8 @@ type uptime struct {
 var uptimeCmd = cli.Command{
 	Use:   "uptime",
 	Since: "0.2.0",
-	Short: "Display the workspace uptime",
-	Long:  "Show when the workspace session started and how long it has been running.",
+	Short: "Show how long the workspace has been running",
+	Long:  "Show when the workspace started and how long it has been running.",
 	MCP:   cli.ReadTool(),
 	Result: func(*cli.Context) (cli.Result, error) {
 		started, err := config.GetInitializedTime()
@@ -200,8 +200,8 @@ func status(running time.Duration) string {
 var Group = cli.Group{
 	Use:        "info",
 	Since:      "0.2.0",
-	Short:      "Display workspace information",
-	Long:       "Report facts about the running workspace: versions, addresses, paths, installed extensions, live resource usage and uptime.",
+	Short:      "Show facts about the workspace",
+	Long:       "Show the versions, addresses, paths, extensions, resource usage and uptime of the workspace.",
 	SuggestFor: []string{"show"},
 	Examples: cli.Examples{
 		{Note: "Show the installed versions", Line: "ws-cli info version"},

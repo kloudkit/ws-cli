@@ -36,6 +36,7 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 	}{
 		"Typo in a group":       {args: []string{"log", "infoo", "x"}, has: []string{`nknown command "infoo" for "ws-cli log"`, "info"}, code: 2},
 		"Typo before a flag":    {args: []string{"log", "infoo", "--stamp"}, has: []string{`nknown command "infoo" for "ws-cli log"`}, code: 2},
+		"Typo of a shell":       {args: []string{"completion", "basj"}, has: []string{`nknown command "basj" for "ws-cli completion"`}, code: 2},
 		"Typo at the root":      {args: []string{"prot", "list"}, has: []string{`nknown command "prot" for "ws-cli"`, "port"}, code: 2},
 		"Old name":              {args: []string{"show", "env", "server.port"}, has: []string{`nknown command "show" for "ws-cli"`, "config", "info"}, code: 2},
 		"Old flag":              {args: []string{"config", "get", "server.port", "--check", "--as", "bool"}, has: []string{"nknown flag: --check"}, code: 2},
@@ -44,7 +45,7 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 		"Outside a workspace":   {args: []string{"info", "version"}, env: []string{"CLI_TEST_HELPER_MANIFEST=/nonexistent"}, has: []string{"requires a running Kloud Workspace"}, code: 2},
 		"Unreadable settings":   {args: []string{"log", "info", "x"}, env: []string{"WS__INTERNAL_ENV_REFERENCE=/nonexistent"}, has: []string{"annot read [/nonexistent]"}, code: 2},
 		"Failure of the work":   {args: []string{"template", "show", "nope"}, has: []string{"not found"}, code: 1},
-		"Editor over SSH":       {args: []string{"editor", "list"}, env: []string{"SSH_TTY=/dev/pts/0"}, has: []string{"not available over SSH"}, code: 1},
+		"Editor over SSH":       {args: []string{"editor", "list"}, env: []string{"SSH_TTY=/dev/pts/0"}, has: []string{"do not work over SSH"}, code: 1},
 		"Metrics unreadable":    {args: []string{"info", "metrics"}, env: []string{"CLI_TEST_HELPER_CGROUPS=/nonexistent"}, has: []string{"annot read the workspace metrics", "/nonexistent"}, code: 1},
 		"Uptime unreadable":     {args: []string{"info", "uptime"}, env: []string{"CLI_TEST_HELPER_STATE=/nonexistent"}, has: []string{"annot read the workspace start time"}, code: 1},
 		"Bare group":            {args: []string{"port"}},

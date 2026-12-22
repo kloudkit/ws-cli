@@ -21,11 +21,13 @@ import (
 )
 
 var (
-	bindFlag  = cli.String("bind", "0.0.0.0", "Bind address")
-	tokenFlag = cli.String("token", "", "Answer only requests that carry a token: the bare flag (auto) generates one and adds it to the printed URL, --token=<value> uses that value, --token=file:<path> reads it from a file; an inline value is readable by every container user in /proc/<pid>/cmdline, so use file: for a value you set").Bare("auto")
+	bindFlag  = cli.String("bind", "0.0.0.0", "Address to listen on")
+	tokenFlag = cli.String("token", "", "Require a token: auto creates one, file:<path> reads one, or pass its value").Bare("auto")
 )
 
-func portFlag(port int, usage string) cli.Flag { return cli.Int("port", port, usage) }
+const tokenHelp = " Use `--token` to require a token. The command creates one and adds it to the URL. Use `--token=file:<path>` for your own, because every user of the container can read `--token=<value>`."
+
+func portFlag(port int) cli.Flag { return cli.Int("port", port, "Port to listen on") }
 
 func noArgs(_ *cobra.Command, args []string) error {
 	if len(args) > 0 {
@@ -38,13 +40,13 @@ func noArgs(_ *cobra.Command, args []string) error {
 var dirCmd = cli.Command{
 	Use:        "dir [path]",
 	Since:      "0.8.0",
-	Short:      "Serve a folder as a static site",
-	Long:       "Serve a folder over HTTP, the current one by default. Use it to preview built files. With `--share` the site is also public on its proxy-domain host until you stop it.",
+	Short:      "Serve a folder as a website",
+	Long:       "Serve a folder over HTTP, the current one by default. Use it to preview built files. With `--share` the site is also public until you stop it, and dotfiles, folder listings and links out of the folder answer 404." + tokenHelp,
 	SuggestFor: []string{"current"},
 	Flags: cli.Flags{
-		portFlag(38080, "Port to serve assets on"),
+		portFlag(38080),
 		bindFlag,
-		cli.Bool("share", "Also make the site public on its proxy-domain host until you stop; dotfiles, directory listings and links leaving the folder answer 404"),
+		cli.Bool("share", "Also make the site public until you stop"),
 		tokenFlag,
 	},
 	Run: func(ctx *cli.Context) error {
@@ -56,7 +58,7 @@ var dirCmd = cli.Command{
 		handler := http.FileServer(http.Dir(root))
 		if ctx.Bool("share") {
 			if handler, err = server.Confined(root); err != nil {
-				return fmt.Errorf("error resolving %s: %w", root, err)
+				return fmt.Errorf("cannot resolve %s: %w", root, err)
 			}
 		}
 
@@ -106,13 +108,13 @@ func folder(ctx *cli.Context) (string, error) {
 var metricsCmd = cli.Command{
 	Use:   "metrics",
 	Since: "0.2.0",
-	Short: "Start the Prometheus metrics server",
-	Long:  "Serve workspace and container metrics in the Prometheus exposition format, from the collectors chosen with --collectors.",
+	Short: "Serve metrics for Prometheus",
+	Long:  "Serve workspace, container and GPU metrics in the format Prometheus reads. Choose the metrics with `--collectors`." + tokenHelp,
 	Args:  noArgs,
 	Flags: cli.Flags{
-		portFlag(metrics.DefaultPort(), "Port to serve metrics on"),
+		portFlag(metrics.DefaultPort()),
 		bindFlag,
-		cli.Strings("collectors", metrics.DefaultCollectors(), "Comma-separated list of collectors to enable (e.g., workspace,container.cpu,gpu)"),
+		cli.Strings("collectors", metrics.DefaultCollectors(), "Metrics to serve, separated by commas, such as workspace,container.cpu,gpu"),
 		tokenFlag,
 	},
 	Run: func(ctx *cli.Context) error {
@@ -122,7 +124,7 @@ var metricsCmd = cli.Command{
 		}
 
 		for _, name := range built.Invalid {
-			styles.PrintWarning(ctx.Out(), fmt.Sprintf("Unknown collector '%s', skipping", name))
+			styles.PrintWarning(ctx.Out(), fmt.Sprintf("Skipping the unknown collector [%s]", name))
 		}
 		for _, warning := range built.Warnings {
 			styles.PrintWarning(ctx.Out(), warning)
@@ -153,13 +155,13 @@ var mcpGuide string
 var mcpCmd = cli.Command{
 	Use:   "mcp",
 	Since: "0.6.2",
-	Short: "Serve the workspace tools to AI agents over MCP",
-	Long:  "Run a Model Context Protocol server for the AI agents in the workspace: one shared server over streamable HTTP on 127.0.0.1 by default, or with --stdio a server on stdin and stdout for a single agent to start. Its tools are the ws-cli commands that opt in: read-only ones by default, the ones that act on the workspace too with WS_AI_MCP_ALLOW_WRITE, narrowed to the groups or tools named in WS_AI_MCP_TOOLS.",
+	Short: "Serve the workspace tools to AI agents",
+	Long:  "Serve ws-cli commands as tools over the Model Context Protocol (MCP), on 127.0.0.1. Agents get the tools that only read. `WS_AI_MCP_ALLOW_WRITE` adds the others, and `WS_AI_MCP_TOOLS` narrows the list. Use `--stdio` when one agent starts the server itself." + tokenHelp,
 	Guide: mcpGuide,
 	Args:  noArgs,
 	Flags: cli.Flags{
-		portFlag(mcp.DefaultPort(), "Port to serve MCP on 127.0.0.1"),
-		cli.Bool("stdio", "Serve one agent on stdin and stdout instead of HTTP"),
+		portFlag(mcp.DefaultPort()),
+		cli.Bool("stdio", "Serve one agent on stdin and stdout"),
 		tokenFlag,
 	},
 	Exclusive: [][]string{{"stdio", "token"}, {"stdio", "port"}},
@@ -219,14 +221,14 @@ var mcpCmd = cli.Command{
 var Group = cli.Group{
 	Use:   "serve",
 	Since: "0.2.0",
-	Short: "Serve internal assets",
-	Long:  "Run a small local server: the current directory as a static site, the Prometheus metrics, or the workspace tools for AI agents over MCP.",
+	Short: "Serve files, metrics or tools over HTTP",
+	Long:  "Start a small server: a folder as a website, the workspace metrics, or the workspace tools for AI agents. Each one runs until you stop it.",
 	Examples: cli.Examples{
-		{Note: "Serve the current directory", Line: "ws-cli serve dir"},
-		{Note: "Serve on a custom port", Line: "ws-cli serve dir --port 38081"},
-		{Note: "Serve it and make it public on its proxy-domain host until Ctrl+C", Line: "ws-cli serve dir --share"},
-		{Note: "Serve the workspace tools to every AI agent over HTTP on 127.0.0.1", Line: "ws-cli serve mcp"},
-		{Note: "Serve them to one AI agent that starts the server over stdio", Line: "ws-cli serve mcp --stdio"},
+		{Note: "Serve the current folder", Line: "ws-cli serve dir"},
+		{Note: "Serve another folder on another port", Line: "ws-cli serve dir ./dist --port 38081"},
+		{Note: "Share the current folder until you stop", Line: "ws-cli serve dir --share"},
+		{Note: "Serve the workspace tools to AI agents over HTTP", Line: "ws-cli serve mcp"},
+		{Note: "Serve them to one agent over stdio", Line: "ws-cli serve mcp --stdio"},
 	},
 	Commands: []cli.Node{dirCmd, mcpCmd, metricsCmd},
 }

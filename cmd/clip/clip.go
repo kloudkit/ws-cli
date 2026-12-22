@@ -9,27 +9,27 @@ var copyCmd = cli.Command{
 	Use:   "copy",
 	Since: "0.5.0",
 	Short: "Copy stdin to the clipboard",
-	Long:  "Read stdin and write it to the browser clipboard. Pairs with the pbcopy/xclip/xsel shims for terminal clipboard access.",
+	Long:  "Copy what you pipe in to the browser clipboard. `pbcopy`, `xclip` and `xsel` do the same in the workspace.",
 	Run:   func(ctx *cli.Context) error { return clipboard.Copy(ctx.In()) },
 }
 
 var pasteCmd = cli.Command{
 	Use:   "paste",
 	Since: "0.2.0",
-	Short: "Paste clipboard content",
-	Long:  "Read the browser clipboard and write it to stdout, so you can redirect it to a file or pipe it onward. Pairs with the pbcopy/xclip/xsel shims for terminal clipboard access.",
+	Short: "Print the clipboard",
+	Long:  "Print the text on the browser clipboard. Redirect it to a file or pipe it into another command. `pbpaste`, `xclip` and `xsel` do the same in the workspace.",
 	Run:   func(ctx *cli.Context) error { return clipboard.Paste(ctx.Out()) },
 }
 
 var Group = cli.Group{
 	Use:   "clip",
 	Since: "0.2.0",
-	Short: "Interact with the native clipboard",
-	Long:  "Reach the browser clipboard from the terminal.",
+	Short: "Use the browser clipboard from the terminal",
+	Long:  "Copy text to the browser clipboard, or paste from it. Pipe any command into `copy`, and `paste` into a file or another command.",
 	Examples: cli.Examples{
-		{Note: "Save the browser clipboard to a file", Line: "ws-cli clip paste > out.txt"},
-		{Note: "Search within it", Line: `ws-cli clip paste | grep "pattern"`},
-		{Note: "Send command output to the browser clipboard", Line: "ls | ws-cli clip copy"},
+		{Note: "Save the clipboard to a file", Line: "ws-cli clip paste > out.txt"},
+		{Note: "Search the clipboard", Line: `ws-cli clip paste | grep "pattern"`},
+		{Note: "Copy the output of a command", Line: "ls | ws-cli clip copy"},
 	},
 	Commands: []cli.Node{copyCmd, pasteCmd},
 }

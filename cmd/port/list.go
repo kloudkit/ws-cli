@@ -113,7 +113,7 @@ func (s survey) result() cli.Result {
 	entries := s.entries()
 
 	result := cli.Result{Data: entries, Text: func(out io.Writer) {
-		table := styles.NewTable("Port", "Address", "Visibility", "URL", "Ports Tab").Title("Ports")
+		table := styles.NewTable("Port", "Address", "Visibility", "URL", "Ports View").Title("Ports")
 		for _, e := range entries {
 			table.Rows(e.cells())
 		}
@@ -121,19 +121,19 @@ func (s survey) result() cli.Result {
 
 		if s.listErr == nil && !s.listing.Enabled {
 			fmt.Fprintln(out)
-			styles.PrintMuted(out, "Public ports are off: set WS_SERVER_PROXY_ALLOW_PUBLIC to allow them")
+			styles.PrintMuted(out, "Public ports are off. Set WS_SERVER_PROXY_ALLOW_PUBLIC to allow them")
 		}
 	}}
 
 	switch {
 	case s.listErr != nil:
-		result.Warnings = append(result.Warnings, "Public ports unknown: "+s.listErr.Error())
+		result.Warnings = append(result.Warnings, "Cannot read the public ports: "+s.listErr.Error())
 	case s.listing.Enabled && !s.listing.LoginRequired:
 		result.Warnings = append(result.Warnings, openNotice)
 	}
 
 	if s.tabErr != nil {
-		result.Warnings = append(result.Warnings, "Ports tab unknown: "+s.tabErr.Error())
+		result.Warnings = append(result.Warnings, "Cannot read the Ports view: "+s.tabErr.Error())
 	}
 
 	return result

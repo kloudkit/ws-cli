@@ -33,7 +33,11 @@ A feature installs into the container, not onto a volume. List the features you 
 WS_FEATURES_ADDITIONAL="dotnet jupyter"
 ```
 
-Set the options of a feature at boot with `WS_FEATURES_<NAME>_OPTS`, such as `version=11.0;skip_extensions=true`.
+Set the options of a feature at boot with `WS_FEATURES_<NAME>_OPTS`, separated by semicolons:
+
+```sh
+WS_FEATURES_<NAME>_OPTS="version=11.0;skip_extensions=true"
+```
 
 ## Write your own
 

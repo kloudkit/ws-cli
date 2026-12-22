@@ -19,7 +19,7 @@ import (
 )
 
 var errNoEditorOverSSH = errors.New(
-	"the editor commands are not available over SSH — there is no editor session to act on",
+	"the editor commands do not work over SSH, where there is no editor to reach",
 )
 
 func query[T any](use, short, long string, fetch func(*cli.Context) (T, error), render func(T) cli.Result) cli.Command {
@@ -39,24 +39,24 @@ func query[T any](use, short, long string, fetch func(*cli.Context) (T, error), 
 	}
 }
 
-var listCmd = query("list", "List the currently open editor tabs",
-	"List the editor's open tabs, with each tab's path, language, and active or dirty state.",
+var listCmd = query("list", "List the open tabs",
+	"List the open tabs of the editor, with the path and language of each. The active tab and tabs with unsaved changes are marked.",
 	func(*cli.Context) ([]editoripc.Tab, error) { return editoripc.Tabs() },
 	renderTabs)
 
-var selectionCmd = query("selection", "Show the active editor's current selection",
-	"Report the active editor's current selection: file, range, and selected text. Empty when nothing is selected.",
+var selectionCmd = query("selection", "Show the selected text",
+	"Show the text selected in the active tab, with its file and range. The result is empty when nothing is selected.",
 	func(*cli.Context) (*editoripc.Selection, error) { return editoripc.Selected() },
 	renderSelection)
 
 var diagnosticsCmd = func() cli.Command {
-	command := query("diagnostics", "Show language diagnostics for the workspace (or a single file)",
-		"Pull language-server diagnostics (errors, warnings) from the editor, across the whole workspace or a single file with --uri.",
+	command := query("diagnostics", "List the problems the editor found",
+		"List the errors and warnings that the language tools of the editor report. Use `--uri` to read one file instead of the whole workspace.",
 		func(ctx *cli.Context) ([]editoripc.DiagnosticFile, error) {
 			return editoripc.Diagnostics(ctx.String("uri"))
 		},
 		renderDiagnostics)
-	command.Flags = cli.Flags{cli.String("uri", "", "Filter to a single file (URI or absolute path)").ForAgents()}
+	command.Flags = cli.Flags{cli.String("uri", "", "Show one file only, by URI or absolute path").ForAgents()}
 
 	return command
 }()
@@ -64,20 +64,20 @@ var diagnosticsCmd = func() cli.Command {
 var notifyCmd = cli.Command{
 	Use:   "notify",
 	Since: "0.5.0",
-	Short: "Raise a notification in the editor",
-	Long:  "Read a JSON payload from stdin and raise it as a notification in the running editor window. Requires a \"message\"; optional \"detail\", \"actions\", \"modal\", \"timeout\", and \"severity\" tune it. Prints the chosen action (or timeout) as JSON. Blocked over SSH.",
+	Short: "Show a notification in the editor",
+	Long:  "Show a notification in the editor from the JSON you pipe in. It needs a `message`, and accepts `detail`, `actions`, `modal`, `timeout` and `severity`. The command prints the chosen action, or the timeout, as JSON.",
 	Examples: cli.Examples{
-		{Note: "A simple toast", Line: `echo '{"message": "Build finished"}' | ws-cli editor notify`},
-		{Note: "Ask a question and read the chosen action", Line: `echo '{"message": "Deploy now?", "actions": ["Yes", "No"]}' | ws-cli editor notify`},
+		{Note: "Show a message", Line: `echo '{"message": "Build finished"}' | ws-cli editor notify`},
+		{Note: "Ask a question and read the answer", Line: `echo '{"message": "Deploy now?", "actions": ["Yes", "No"]}' | ws-cli editor notify`},
 	},
 	Run: func(ctx *cli.Context) error {
 		if terminal.Is(os.Stdin) && ctx.In() == os.Stdin {
-			return cli.Usagef(`pipe a JSON payload on stdin, e.g. echo '{"message": "hi"}' | ws-cli editor notify`)
+			return cli.Usagef(`pipe a JSON payload on stdin, such as echo '{"message": "hi"}' | ws-cli editor notify`)
 		}
 
 		payload, err := io.ReadAll(ctx.In())
 		if err != nil {
-			return fmt.Errorf("error reading notification payload: %w", err)
+			return fmt.Errorf("cannot read notification payload: %w", err)
 		}
 
 		var request editoripc.NotifyRequest
@@ -98,7 +98,7 @@ var notifyCmd = cli.Command{
 	},
 }
 
-var timeoutFlag = cli.Duration("timeout", net.AnswerWait, "How long to wait for the editor to answer, such as 10s")
+var timeoutFlag = cli.Duration("timeout", net.AnswerWait, "How long to wait for the editor to answer")
 
 func answerWait(ctx *cli.Context) (time.Duration, error) {
 	wait := ctx.Duration("timeout")
@@ -110,16 +110,16 @@ func answerWait(ctx *cli.Context) (time.Duration, error) {
 }
 
 var openCmd = cli.Command{
-	Use:   "open <file>",
+	Use:   "open <path>",
 	Since: "0.5.0",
 	Short: "Open a file in the editor",
-	Long:  "Open a file in the running editor window: a tab in the current window by default, a preview tab with --preview, jumping to a range with --selection. Fails fast over SSH, where there is no browser editor to open into.",
+	Long:  "Open a file in a tab of the current editor window. Use `--selection` to jump to a range, and `--preview` for a tab that the next preview replaces.",
 	Flags: cli.Flags{
-		cli.Bool("reuse-window", "Open in the current window as a tab (default)"),
+		cli.Bool("reuse-window", "Open a tab in the current window (default)"),
 		cli.Bool("new-window", "Open in a new window"),
-		cli.String("selection", "", "Select a range: LINE:COL[-LINE:COL] (1-based)").ForAgents(),
-		cli.Bool("preview", "Open as a preview tab (reuse-window only)").ForAgents(),
-		cli.Bool("modal", "Open in a centered overlay instead of a tab"),
+		cli.String("selection", "", "Select a range, as LINE:COL[-LINE:COL] counted from 1").ForAgents(),
+		cli.Bool("preview", "Open a preview tab in the current window").ForAgents(),
+		cli.Bool("modal", "Open an overlay instead of a tab"),
 		timeoutFlag,
 	},
 	Exclusive: [][]string{{"reuse-window", "new-window", "modal"}, {"preview", "modal"}},
@@ -150,8 +150,8 @@ var openCmd = cli.Command{
 var revealCmd = cli.Command{
 	Use:   "reveal <path>",
 	Since: "0.6.1",
-	Short: "Reveal a file or folder in the Explorer sidebar",
-	Long:  "Show and select a workspace file or folder in the editor's Explorer sidebar without opening it, like the Reveal in Explorer View action. Blocked over SSH.",
+	Short: "Reveal a file or folder in the Explorer",
+	Long:  "Select a file or folder in the Explorer sidebar without opening it.",
 	Flags: cli.Flags{timeoutFlag},
 	MCP:   cli.WriteTool(),
 	Run: func(ctx *cli.Context) error {
@@ -172,11 +172,11 @@ var revealCmd = cli.Command{
 var terminalCmd = cli.Command{
 	Use:   "terminal [-- command...]",
 	Since: "0.6.1",
-	Short: "Open a terminal session in the editor",
-	Long:  "Open a new integrated terminal in the running editor window, in the current directory or --cwd, named with --name. Arguments after -- are joined with spaces and run in the new terminal. Blocked over SSH.",
+	Short: "Open a terminal in the editor",
+	Long:  "Open a terminal in the editor window, in the current folder. Put a command after `--` to run it in the new terminal.",
 	Flags: cli.Flags{
-		cli.String("cwd", ".", "Working directory for the terminal"),
-		cli.String("name", "", "Terminal tab name"),
+		cli.String("cwd", ".", "Folder the terminal starts in"),
+		cli.String("name", "", "Name of the terminal tab"),
 		timeoutFlag,
 	},
 	Run: func(ctx *cli.Context) error {
@@ -186,7 +186,7 @@ var terminalCmd = cli.Command{
 		}
 
 		if !info.IsDir() {
-			return fmt.Errorf("%s: not a directory", cwd)
+			return fmt.Errorf("%s: not a folder", cwd)
 		}
 
 		wait, err := answerWait(ctx)
@@ -201,13 +201,13 @@ var terminalCmd = cli.Command{
 var Group = cli.Group{
 	Use:   "editor",
 	Since: "0.5.0",
-	Short: "Inspect and drive the active editor session",
-	Long:  "Query and control the running editor window: list open tabs, read diagnostics and the current selection, open, reveal, or download a file, or open a terminal. Blocked over SSH, where there is no browser editor to reach.",
+	Short: "Inspect and drive the editor",
+	Long:  "List the open tabs, read problems and the selection, open files, and start downloads and terminals. Run it in a terminal of the browser editor. The commands fail over SSH, where there is no editor to reach.",
 	Examples: cli.Examples{
-		{Note: "List the open editor tabs", Line: "ws-cli editor list"},
-		{Note: "Open a file at a specific line and column", Line: "ws-cli editor open src/main.go --selection 12:1"},
-		{Note: "Preview a document in an overlay instead of a tab", Line: "ws-cli editor open README.md --modal"},
-		{Note: "Run the tests in a new editor terminal", Line: "ws-cli editor terminal --name tests -- go test ./..."},
+		{Note: "List the open tabs", Line: "ws-cli editor list"},
+		{Note: "Open a file at a line and column", Line: "ws-cli editor open src/main.go --selection 12:1"},
+		{Note: "Read a document in an overlay", Line: "ws-cli editor open README.md --modal"},
+		{Note: "Run the tests in a new terminal", Line: "ws-cli editor terminal --name tests -- go test ./..."},
 	},
 	Before: func(*cli.Context) error {
 		if env.IsSSHSession() {
@@ -270,7 +270,7 @@ func parsePosition(value string) (editoripc.Position, error) {
 	col, errCol := strconv.Atoi(rawCol)
 
 	if !ok || errLine != nil || errCol != nil || line < 1 || col < 1 {
-		return editoripc.Position{}, cli.Usagef("invalid selection %q (want LINE:COL[-LINE:COL], 1-based)", value)
+		return editoripc.Position{}, cli.Usagef("invalid selection %q (expected LINE:COL[-LINE:COL], counted from 1)", value)
 	}
 
 	return editoripc.Position{Line: line - 1, Character: col - 1}, nil

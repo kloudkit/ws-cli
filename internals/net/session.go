@@ -70,7 +70,7 @@ func (p peer) requestError(err error, wait time.Duration) error {
 		return fmt.Errorf("%s did not answer within %s", p.name, wait)
 	}
 
-	return fmt.Errorf("error talking to %s: %w", p.name, err)
+	return fmt.Errorf("cannot talk to %s: %w", p.name, err)
 }
 
 func errorMessage(data []byte, status string) string {
@@ -140,7 +140,7 @@ func decode[T any](body []byte, err error, what string) (T, error) {
 	}
 
 	if err := json.Unmarshal(body, &value); err != nil {
-		return zero, fmt.Errorf("error reading %s: %w", what, err)
+		return zero, fmt.Errorf("cannot read %s: %w", what, err)
 	}
 
 	return value, nil
@@ -171,7 +171,7 @@ func send(window, kind string, request any, wait time.Duration) ([]byte, error) 
 
 	body, err := envelope(kind, request)
 	if err != nil {
-		return nil, fmt.Errorf("error encoding editor request: %w", err)
+		return nil, fmt.Errorf("cannot encode editor request: %w", err)
 	}
 
 	resp, err := unixClient(socket, wait).Post("http://unix/", "application/json", bytes.NewReader(body))
@@ -182,7 +182,7 @@ func send(window, kind string, request any, wait time.Duration) ([]byte, error) 
 
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("error reading editor response: %w", err)
+		return nil, fmt.Errorf("cannot read editor response: %w", err)
 	}
 
 	if resp.StatusCode >= http.StatusMultipleChoices {
@@ -207,7 +207,7 @@ func sessionRequest(wait time.Duration, method, path string, body any) (*http.Re
 	if body != nil {
 		data, err := json.Marshal(body)
 		if err != nil {
-			return nil, fmt.Errorf("error encoding workspace server request: %w", err)
+			return nil, fmt.Errorf("cannot encode workspace server request: %w", err)
 		}
 		reader = bytes.NewReader(data)
 	}

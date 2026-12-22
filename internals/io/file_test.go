@@ -94,7 +94,7 @@ func TestCopyFile(t *testing.T) {
 	source, dest := filepath.Join(dir, "source.txt"), filepath.Join(dir, "dest.txt")
 
 	assert.Assert(t, !FileExists(source))
-	assert.ErrorContains(t, CopyFile(source, dest), "failed to stat source file")
+	assert.ErrorContains(t, CopyFile(source, dest), "cannot stat source file")
 	assert.ErrorContains(t, CopyFile(dir, dest), "is not a regular file")
 
 	assert.NilError(t, os.WriteFile(source, []byte("test content"), 0o644))

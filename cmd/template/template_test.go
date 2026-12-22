@@ -56,7 +56,7 @@ func TestTemplateShowAndApply(t *testing.T) {
 	assertHas(t, out, "Template ruff", "line-length = 88")
 
 	_, err = run(t, "show", "nope")
-	assert.ErrorContains(t, err, "template 'nope' not found")
+	assert.ErrorContains(t, err, "template [nope] not found")
 
 	out, err = run(t, "apply", "ruff", "--path", project)
 	assert.NilError(t, err)

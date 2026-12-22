@@ -135,7 +135,7 @@ func plainLine(line string) string {
 func (r *Reader) ReadLogs(writer io.Writer, follow bool) error {
 	file, err := os.Open(r.logPath)
 	if err != nil {
-		return fmt.Errorf("failed to open log file: %w", err)
+		return fmt.Errorf("cannot open log file: %w", err)
 	}
 
 	defer func() { file.Close() }()

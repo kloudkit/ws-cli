@@ -1,5 +1,6 @@
 package cli
 
-func Force(usage string) Flag { return Bool("force", usage) }
-
-func Master(usage string) Flag { return String("master", "", usage) }
+var (
+	Force  = Bool("force", "Overwrite existing files")
+	Master = String("master", "", "Master key, or the path to a file that holds it")
+)

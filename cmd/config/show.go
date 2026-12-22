@@ -73,8 +73,8 @@ func (e entry) origin() string {
 var showCmd = cli.Command{
 	Use:      "show <key>",
 	Since:    "0.8.0",
-	Short:    "Show a setting with its source and description",
-	Long:     "Show the value of a setting, where the value comes from and what the setting does. Find the keys with `ws-cli config list`. The value of a secret is redacted.",
+	Short:    "Show a setting, its source and what it does",
+	Long:     "Show the value of a setting, where the value comes from and what the setting does. A secret is redacted. Find the keys with `ws-cli config list`.",
 	MCP:      cli.ReadTool(),
 	Complete: keys,
 	Ask:      "Which setting do you want to see?",
@@ -106,8 +106,8 @@ type listing struct {
 var listCmd = cli.Command{
 	Use:   "list",
 	Since: "0.8.0",
-	Short: "List every setting with its value",
-	Long:  "List every setting of the workspace with its value and where the value comes from. Secrets and passwords in URLs are redacted. Variables that start with `WS_` but are not a setting are named at the end, without their values.",
+	Short: "List every setting and its value",
+	Long:  "List every setting with its value and where the value comes from. Secrets are redacted. Variables that start with `WS_` but belong to no setting are named at the end, without their values.",
 	Result: func(*cli.Context) (cli.Result, error) {
 		reference, err := config.LoadEnvReference()
 		if err != nil {

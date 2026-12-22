@@ -75,7 +75,7 @@ func readKeyFile(filePath string) ([]byte, error) {
 	data, err := os.ReadFile(filePath)
 
 	if err != nil {
-		return nil, fmt.Errorf("failed to read master key file: %w", err)
+		return nil, fmt.Errorf("cannot read master key file: %w", err)
 	}
 
 	return parseKey(string(data))

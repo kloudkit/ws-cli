@@ -64,7 +64,7 @@ func TestParseFeatureFile(t *testing.T) {
 		{"StripsJinja", _play(`"Install .NET {{ version }}"`), "Install .NET", nil, ""},
 		{"StripsInnerJinja", _play(`"Install {{ x }} tools"`), "Install tools", nil, ""},
 		{"EmptyArray", "---\n[]\n", "", nil, "no playbook tasks found"},
-		{"Invalid", _bad, "", nil, "failed to parse YAML"},
+		{"Invalid", _bad, "", nil, "cannot parse YAML"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -152,15 +152,15 @@ func TestInfoFeatureAndResolvePath(t *testing.T) {
 	assert.Equal(t, SourceSystem, feature.Source)
 
 	_, err = InfoFeature(dirs, "broken")
-	assert.ErrorContains(t, err, "failed to parse YAML")
+	assert.ErrorContains(t, err, "cannot parse YAML")
 
 	_, err = InfoFeature(dirs, "nope")
-	assert.Error(t, err, "feature 'nope' not found")
+	assert.Error(t, err, "feature [nope] not found")
 
 	path, err := ResolveFeaturePath(dirs, "git")
 	assert.NilError(t, err)
 	assert.Equal(t, filepath.Join(user, "git.yaml"), path)
 
 	_, err = ResolveFeaturePath(dirs, "nope")
-	assert.Error(t, err, "feature 'nope' not found")
+	assert.Error(t, err, "feature [nope] not found")
 }

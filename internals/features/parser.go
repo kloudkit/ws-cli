@@ -39,9 +39,9 @@ type SkippableSection struct {
 }
 
 var SkippableSections = []SkippableSection{
-	{"skip-extensions", "skip_extensions", "Skip installing VS Code extensions", "vscode_extensions"},
-	{"skip-completion", "skip_completion", "Skip configuring shell completion", "cli_completion"},
-	{"skip-repository", "skip_repository", "Skip enabling the vendor APT repository", "apt_repository"},
+	{"skip-extensions", "skip_extensions", "Skip the VS Code extensions", "vscode_extensions"},
+	{"skip-completion", "skip_completion", "Skip the shell completion", "cli_completion"},
+	{"skip-repository", "skip_repository", "Skip the APT repository of the vendor", "apt_repository"},
 }
 
 var roleIncludes = []string{"include_role", "import_role", "ansible.builtin.include_role", "ansible.builtin.import_role"}
@@ -56,7 +56,7 @@ var jinjaExpr = regexp.MustCompile(`\s*\{\{.*?\}\}`)
 func ParseFeatureFile(filePath string) (*Feature, error) {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read file %s: %w", filePath, err)
+		return nil, fmt.Errorf("cannot read file %s: %w", filePath, err)
 	}
 
 	var plays []struct {
@@ -65,7 +65,7 @@ func ParseFeatureFile(filePath string) (*Feature, error) {
 		Tasks yaml.Node `yaml:"tasks"`
 	}
 	if err := yaml.Unmarshal(data, &plays); err != nil {
-		return nil, fmt.Errorf("failed to parse YAML from %s: %w", filePath, err)
+		return nil, fmt.Errorf("cannot parse YAML from %s: %w", filePath, err)
 	}
 
 	if len(plays) == 0 {
@@ -196,7 +196,7 @@ func resolveOwner(dirs []string, name string) (string, FeatureSource, error) {
 
 	switch {
 	case owner == "":
-		return "", "", fmt.Errorf("feature '%s' not found", name)
+		return "", "", fmt.Errorf("feature [%s] not found", name)
 	case len(dirs) < 2 || ownerIdx < len(dirs)-1:
 		return owner, SourceSystem, nil
 	case present > 1:
@@ -236,7 +236,7 @@ func ListFeatures(dirs []string) (*ListResult, error) {
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("failed to read features directory %s: %w", dir, err)
+			return nil, fmt.Errorf("cannot read features directory %s: %w", dir, err)
 		}
 
 		for _, entry := range entries {

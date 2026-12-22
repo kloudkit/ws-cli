@@ -100,5 +100,5 @@ func TestCallReadsEveryAnswerShape(t *testing.T) {
 	testutil.StartIPC(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "{") }))
 
 	_, err := net.Call[string]("", "clipboardRead", nil, net.AnswerWait, "the clipboard")
-	assert.ErrorContains(t, err, "error reading the clipboard")
+	assert.ErrorContains(t, err, "cannot read the clipboard")
 }

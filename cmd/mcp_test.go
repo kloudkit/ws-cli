@@ -311,7 +311,7 @@ func TestServeMcpOverStdio(t *testing.T) {
 		assert.Assert(t, strings.Contains(value, "8080") && !strings.Contains(value, "isError"), value)
 
 		missing := string(frames[4].Result)
-		assert.Assert(t, strings.Contains(missing, `"isError":true`) && strings.Contains(missing, "Template 'nope' not found"), missing)
+		assert.Assert(t, strings.Contains(missing, `"isError":true`) && strings.Contains(missing, "Template [nope] not found"), missing)
 
 		for _, want := range []string{"MCP Server", "Transport  stdio", fmt.Sprintf("Tools      %d (read and write)", strings.Count(string(frames[2].Result), `"inputSchema"`)), "Filter     config, template", "Press Ctrl+C to stop", "info  config_show ok ", "info  template_show failed "} {
 			assert.Assert(t, strings.Contains(server.stderr.String(), want), "%q is not in %s", want, server.stderr.String())

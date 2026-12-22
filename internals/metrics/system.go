@@ -62,22 +62,22 @@ type WorkspaceSummary struct {
 func GetWorkspaceSummary(includeGPU bool) (*WorkspaceSummary, error) {
 	cpuUsage, cpu, err := GetCPUUsagePercent()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get CPU stats: %w", err)
+		return nil, fmt.Errorf("cannot read CPU stats: %w", err)
 	}
 
 	mem, err := GetMemoryStats()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get memory stats: %w", err)
+		return nil, fmt.Errorf("cannot read memory stats: %w", err)
 	}
 
 	disk, err := GetDiskStats()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get disk stats: %w", err)
+		return nil, fmt.Errorf("cannot read disk stats: %w", err)
 	}
 
 	fd, err := GetFileDescriptorStats()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get file descriptor stats: %w", err)
+		return nil, fmt.Errorf("cannot read file descriptor stats: %w", err)
 	}
 
 	summary := &WorkspaceSummary{
@@ -107,7 +107,7 @@ func GetDiskStats() (*DiskStats, error) {
 
 	var stat syscall.Statfs_t
 	if err := syscall.Statfs(path, &stat); err != nil {
-		return nil, fmt.Errorf("failed to get disk stats for %s: %w", path, err)
+		return nil, fmt.Errorf("cannot read disk stats for %s: %w", path, err)
 	}
 
 	total := stat.Blocks * uint64(stat.Bsize)
@@ -118,7 +118,7 @@ func GetDiskStats() (*DiskStats, error) {
 func GetFileDescriptorStats() (*FileDescriptorStats, error) {
 	processes, err := procfs.Processes()
 	if err != nil {
-		return nil, fmt.Errorf("failed to list %s: %w", procfs.Root, err)
+		return nil, fmt.Errorf("cannot list %s: %w", procfs.Root, err)
 	}
 
 	stats := &FileDescriptorStats{Limit: readProcProperty(procfs.Path("self", "limits"), "Max open files", 3)}

@@ -68,7 +68,7 @@ func TestRender(t *testing.T) {
 	answer(t, "{")
 	for _, name := range []string{"list", "selection", "diagnostics"} {
 		_, err := clitest.Run(Group, "", name)
-		assert.ErrorContains(t, err, "error reading the", name)
+		assert.ErrorContains(t, err, "cannot read the", name)
 	}
 }
 

@@ -27,7 +27,7 @@ func TestSharePrintsTheURLsAndExitsWhenUnsharedElsewhere(t *testing.T) {
 		assert.Assert(t, strings.Contains(out, "https://8000.ws.example"), out)
 		assert.Assert(t, strings.Contains(out, "Press Ctrl+C"), out)
 		assert.Assert(t, strings.Contains(out, "Port 8000 is private again: unshared by ws-cli pid 77"), out)
-		assert.Equal(t, strings.Contains(out, "every forwarded port is already open"), !loginRequired, out)
+		assert.Equal(t, strings.Contains(out, "Sign-in is off"), !loginRequired, out)
 	}
 }
 
@@ -160,7 +160,7 @@ func TestPruneReportsTheClosedPorts(t *testing.T) {
 func TestRenderListShowsTheListenersWhenThePublicPortsAreUnknown(t *testing.T) {
 	text := show(survey{listeners: []port.Listener{{Port: 3000, Addresses: []string{"::1"}}}, listing: port.Listing{}, listErr: errors.New("needs a newer workspace image"), tabErr: io.ErrUnexpectedEOF})
 
-	for _, want := range []string{"3000", "::1", "Public ports unknown: needs a newer workspace image"} {
+	for _, want := range []string{"3000", "::1", "Cannot read the public ports: needs a newer workspace image"} {
 		assert.Assert(t, strings.Contains(text, want), "missing %q in\n%s", want, text)
 	}
 	assert.Assert(t, !strings.Contains(text, "WS_SERVER_PROXY_ALLOW_PUBLIC"), text)

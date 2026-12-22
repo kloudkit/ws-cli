@@ -63,7 +63,7 @@ func GetCPUStats() (*CPUStats, error) {
 	if cgroupsV2() {
 		kv, err := parseKVStats(CgroupRoot + "/cpu.stat")
 		if err != nil {
-			return nil, fmt.Errorf("failed to read cpu.stat: %w", err)
+			return nil, fmt.Errorf("cannot read cpu.stat: %w", err)
 		}
 
 		return &CPUStats{
@@ -90,7 +90,7 @@ func GetCPUStats() (*CPUStats, error) {
 		}
 	}
 
-	return nil, fmt.Errorf("failed to read cpuacct.usage: %w", err)
+	return nil, fmt.Errorf("cannot read cpuacct.usage: %w", err)
 }
 
 func GetCPUUsagePercent() (float64, *CPUStats, error) {
@@ -116,7 +116,7 @@ func GetMemoryStats() (*MemoryStats, error) {
 	if !cgroupsV2() {
 		usage, err := readUint64FromFile(CgroupRoot + "/memory/memory.usage_in_bytes")
 		if err != nil {
-			return nil, fmt.Errorf("failed to read memory.usage_in_bytes: %w", err)
+			return nil, fmt.Errorf("cannot read memory.usage_in_bytes: %w", err)
 		}
 
 		stats := &MemoryStats{UsageBytes: usage, RSSBytes: rssFromStatus()}
@@ -129,7 +129,7 @@ func GetMemoryStats() (*MemoryStats, error) {
 
 	usage, err := readUint64FromFile(CgroupRoot + "/memory.current")
 	if err != nil {
-		return nil, fmt.Errorf("failed to read memory.current: %w", err)
+		return nil, fmt.Errorf("cannot read memory.current: %w", err)
 	}
 
 	kv, _ := parseKVStats(CgroupRoot + "/memory.stat")
@@ -169,7 +169,7 @@ func GetPIDStats() (*PIDStats, error) {
 
 	current, err := readUint64FromFile(dir + "/pids.current")
 	if err != nil {
-		return nil, fmt.Errorf("failed to read pids.current: %w", err)
+		return nil, fmt.Errorf("cannot read pids.current: %w", err)
 	}
 
 	return &PIDStats{Current: current, Limit: readUint(dir + "/pids.max")}, nil

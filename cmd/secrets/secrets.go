@@ -19,9 +19,9 @@ import (
 )
 
 var outputFlags = cli.Flags{
-	cli.String("output", "", "Write output to file instead of stdout"),
-	cli.String("mode", "", "File permissions (e.g., 0o600, 384), only when --output is used"),
-	cli.Force("Overwrite existing files"),
+	cli.String("output", "", "Write the result to this file"),
+	cli.String("mode", "", "Permissions of the --output file, such as 0o600"),
+	cli.Force,
 }
 
 type product struct {
@@ -83,18 +83,18 @@ func transform(ctx *cli.Context, end, title, done string, apply func(input strin
 var encryptGuide string
 
 var encryptCmd = cli.Command{
-	Use:   "encrypt <plaintext|->",
+	Use:   "encrypt <value>",
 	Since: "0.2.0",
-	Short: "Encrypt a plaintext value",
-	Long:  "Encrypt a value under the master key. Reads the plaintext from the argument or stdin (-); writes the ciphertext to stdout, or a file with --output.",
+	Short: "Encrypt a value",
+	Long:  "Encrypt a value under the master key and print the result. Pass `-` to read the value from stdin.",
 	Guide: encryptGuide,
-	Flags: slices.Concat(cli.Flags{cli.Master("Master key or path to key file")}, outputFlags),
+	Flags: slices.Concat(cli.Flags{cli.Master}, outputFlags),
 	Raw:   true,
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		return transform(ctx, "\n", "Encrypted Value", "Secret encrypted", func(input string, key []byte) (string, error) {
 			encrypted, err := internalSecrets.Encrypt([]byte(strings.TrimSpace(input)), key)
 			if err != nil {
-				return "", fmt.Errorf("encryption failed: %w", err)
+				return "", fmt.Errorf("cannot encrypt the value: %w", err)
 			}
 
 			return encrypted, nil
@@ -103,11 +103,11 @@ var encryptCmd = cli.Command{
 }
 
 var decryptCmd = cli.Command{
-	Use:   "decrypt <encrypted|->",
+	Use:   "decrypt <value>",
 	Since: "0.2.0",
-	Short: "Decrypt an encrypted value",
-	Long:  "Decrypt a value produced by encrypt, under the master key. Reads from the argument or stdin (-); writes the plaintext to stdout, or a file with --output.",
-	Flags: slices.Concat(cli.Flags{cli.Master("Master key or path to key file")}, outputFlags),
+	Short: "Decrypt a value",
+	Long:  "Decrypt a value from `ws-cli secrets encrypt` and print the secret. Pass `-` to read the value from stdin.",
+	Flags: slices.Concat(cli.Flags{cli.Master}, outputFlags),
 	Raw:   true,
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		return transform(ctx, "", "Decrypted Value", "Secret decrypted", func(input string, key []byte) (string, error) {
@@ -121,21 +121,21 @@ var newKeyCmd = cli.Command{
 	Use:        "new-key",
 	Since:      "0.8.0",
 	SuggestFor: []string{"generate"},
-	Short:      "Generate a cryptographically secure master key",
-	Long:       "Generate a random master key, printed base64-encoded, for encrypt, decrypt, and the seed engine. --length sets the byte size (default 32).",
-	Flags:      slices.Concat(cli.Flags{cli.Int("length", 32, "Key length in bytes")}, outputFlags),
+	Short:      "Create a master key",
+	Long:       "Create a random master key and print it in base64. Store it safely, because you need it to decrypt what you encrypt with it.",
+	Flags:      slices.Concat(cli.Flags{cli.Int("length", 32, "Length of the key in bytes")}, outputFlags),
 	Raw:        true,
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		length := ctx.Int("length")
 		if length <= 0 {
-			return cli.Result{}, cli.Usagef("invalid key length")
+			return cli.Result{}, cli.Usagef("--length must be positive")
 		}
 
 		key := make([]byte, length)
 		rand.Read(key)
 
 		return deliverKey(ctx, base64.StdEncoding.EncodeToString(key), "Master key written", "Master Key",
-			"Store this key securely. You need it to encrypt and decrypt secrets.")
+			"Store this key safely. You need it to decrypt what you encrypt with it.")
 	},
 }
 
@@ -154,8 +154,8 @@ var hashPasswordCmd = cli.Command{
 	Use:        "hash-password",
 	Since:      "0.8.0",
 	SuggestFor: []string{"generate"},
-	Short:      "Generate a workspace password hash for authentication",
-	Long:       "Prompt for a password and print its hash for the workspace server login (WS_AUTH_PASSWORD). Store the hash, never the password.",
+	Short:      "Hash a password for the workspace sign-in",
+	Long:       "Hash a password for `WS_AUTH_PASSWORD`. The command asks for the password in a terminal, and reads it from stdin in a script. Store the hash, never the password.",
 	Flags:      outputFlags,
 	Raw:        true,
 	Result: func(ctx *cli.Context) (cli.Result, error) {
@@ -176,8 +176,8 @@ var hashPasswordCmd = cli.Command{
 var materializeCmd = cli.Command{
 	Use:   "materialize",
 	Since: "0.5.0",
-	Short: "Project the configured master key to its conventional secret path",
-	Long:  "Persist WS_SECRETS_MASTER_KEY to /run/secrets/workspace/secrets/master_key so the key outlives the editor's environment scrub. A no-op when the key is unset or the path already holds one.",
+	Short: "Write the master key to its secret file",
+	Long:  "Write the key in `WS_SECRETS_MASTER_KEY` to `/run/secrets/workspace/secrets/master_key`. The startup scripts run it, because the editor hides the variable from its terminals. It changes nothing when the file exists.",
 	Run: func(ctx *cli.Context) error {
 		path, err := internalSecrets.MaterializeMasterKey()
 		if err != nil {
@@ -185,7 +185,7 @@ var materializeCmd = cli.Command{
 		}
 
 		if path != "" {
-			styles.PrintSuccess(ctx.Out(), "Master key projected to "+path)
+			styles.PrintSuccess(ctx.Out(), "Master key written to "+path)
 		}
 
 		return nil
@@ -195,11 +195,11 @@ var materializeCmd = cli.Command{
 var Group = cli.Group{
 	Use:   "secrets",
 	Since: "0.2.0",
-	Short: "Manage encryption and decryption of secrets",
-	Long:  "Encrypt and decrypt values under a master key, and generate the keys themselves. Encrypted values are what the seed engine's secrets: map stores and decrypts at boot.",
+	Short: "Encrypt and decrypt secrets",
+	Long:  "Encrypt values under a master key, decrypt them, and create the key. A seed decrypts them again when a container starts.",
 	Examples: cli.Examples{
-		{Note: "Generate a master key", Line: "ws-cli secrets new-key"},
-		{Note: "Encrypt a value under it", Line: `ws-cli secrets encrypt "s3cr3t" --master ~/.ws/master.key`},
+		{Note: "Create a master key", Line: "ws-cli secrets new-key --output ~/.ws/master.key"},
+		{Note: "Encrypt a value with it", Line: `ws-cli secrets encrypt "s3cr3t" --master ~/.ws/master.key`},
 	},
 	Commands: []cli.Node{encryptCmd, decryptCmd, newKeyCmd, hashPasswordCmd, materializeCmd},
 }

@@ -50,8 +50,8 @@ ws-cli config check server.port && echo "set"
 | Code | Meaning |
 | --- | --- |
 | 0 | The value was printed, is true or is set |
-| 1 | The value is false or not set |
-| 2 | The key, the flags or the value are wrong |
+| 1 | The value is false, not set or not valid |
+| 2 | The key or a flag is wrong, or a bool is not valid |
 | 3 | `--validate` rejected an item |
 
 Treat 2 as an error, not as false.

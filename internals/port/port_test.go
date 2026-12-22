@@ -178,7 +178,7 @@ func TestListReturnsNothingFromAMistypedAnswer(t *testing.T) {
 
 	listing, err := port.List()
 
-	assert.ErrorContains(t, err, "error reading the public ports")
+	assert.ErrorContains(t, err, "cannot read the public ports")
 	assert.DeepEqual(t, listing, port.Listing{})
 }
 

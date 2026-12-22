@@ -172,6 +172,17 @@ func (g Group) Build() *cobra.Command {
 	return cmd
 }
 
+func AddCompletion(root *cobra.Command, short string) {
+	root.InitDefaultCompletionCmd()
+
+	for _, child := range root.Commands() {
+		if child.Name() == "completion" {
+			child.Short, child.Args = short, groupArgs
+			child.RunE = func(*cobra.Command, []string) error { return nil }
+		}
+	}
+}
+
 func groupArgs(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
 		return pflag.ErrHelp

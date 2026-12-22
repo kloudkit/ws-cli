@@ -66,7 +66,7 @@ func TestStoreFeatures(t *testing.T) {
 		"None":      {"oci://fs.internal/team", "echo '  × no packages found matching' >&2; exit 1", nil, ""},
 		"Fails":     {"oci://fs.internal/team", "echo 'failed to query the channels' >&2; exit 1", nil, "failed to query the channels"},
 		"NoStores":  {"", "echo 'pixi ran' >&2; exit 1", nil, ErrNoStores.Error()},
-		"BadOutput": {"oci://fs.internal/team", "echo '['", nil, "failed to parse the store search"},
+		"BadOutput": {"oci://fs.internal/team", "echo '['", nil, "cannot parse the store search"},
 	}
 
 	for name, c := range cases {

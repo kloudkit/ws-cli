@@ -15,7 +15,7 @@ import (
 var sourceFlag = func() cli.Flag {
 	source, _ := config.Load().String("seed.source")
 
-	return cli.String("source", source, "Seed source directory")
+	return cli.String("source", source, "Folder that holds the seed")
 }()
 
 func sourceOf(ctx *cli.Context) (string, error) {
@@ -26,14 +26,14 @@ func sourceOf(ctx *cli.Context) (string, error) {
 var applyGuide string
 
 var applyCmd = cli.Command{
-	Use:   "apply [dest...]",
+	Use:   "apply [path...]",
 	Since: "0.5.0",
-	Short: "Project seed content onto the filesystem",
-	Long:  "Apply the seed source to the filesystem: mirror bare files and run the .seed.yaml operations. Writes only where the destination is missing unless --force; pass destinations to limit the run to those paths.",
+	Short: "Apply the seed",
+	Long:  "Write the files of the seed folder to their destinations. A destination that exists is kept, unless you pass `--force`. Pass paths to apply only those destinations.",
 	Guide: applyGuide,
 	Flags: cli.Flags{
-		cli.Force("Overwrite existing destinations"),
-		cli.Master("Master key or path to key file"),
+		cli.Force,
+		cli.Master,
 		sourceFlag,
 	},
 	Run: func(ctx *cli.Context) error {
@@ -56,8 +56,8 @@ type entry struct {
 var listCmd = cli.Command{
 	Use:        "list",
 	Since:      "0.8.0",
-	Short:      "List seed destinations and their behaviors",
-	Long:       "List what apply would write, without touching the filesystem: each destination with its operation and whether it carries a secret or a template.",
+	Short:      "List what the seed writes",
+	Long:       "List the destinations of the seed without writing them. Each one shows its operation, and whether it holds a secret or a template.",
 	SuggestFor: []string{"ls"},
 	Flags:      cli.Flags{sourceFlag},
 	MCP:        cli.ReadTool(),
@@ -106,11 +106,11 @@ func (e entry) describe() string {
 var rotateCmd = cli.Command{
 	Use:   "rotate",
 	Since: "0.5.0",
-	Short: "Re-encrypt managed secrets under a new master key",
-	Long:  "Re-encrypt every managed secret from the old master key (--master) to a new one (--new-master), in place. All-or-nothing: it verifies every secret decrypts before writing anything.",
+	Short: "Change the master key of the seed",
+	Long:  "Encrypt every secret of the seed again under a new master key. Pass the current key with `--master` and the new one with `--new-master`. Nothing is written unless every secret decrypts.",
 	Flags: cli.Flags{
-		cli.Master("Current master key or path to key file"),
-		cli.String("new-master", "", "New master key or path to key file"),
+		cli.Master,
+		cli.String("new-master", "", "New master key, or the path to a file that holds it"),
 		sourceFlag,
 	},
 	Run: func(ctx *cli.Context) error {
@@ -126,11 +126,11 @@ var rotateCmd = cli.Command{
 var Group = cli.Group{
 	Use:   "seed",
 	Since: "0.5.0",
-	Short: "Project declarative content onto the filesystem",
-	Long:  "Copy files and apply small edits from a seed source onto the filesystem at boot. Bare files mirror verbatim; a .seed.yaml manifest overlays behavior (copy, merge, append) and decrypts secrets under the master key. Point --source at a mounted volume to seed a container from durable storage.",
+	Short: "Seed files into the workspace",
+	Long:  "Copy files and make small edits from a seed folder. Every new container does this when it starts. A `.seed.yaml` file in the folder describes merges, templates and secrets.",
 	Examples: cli.Examples{
-		{Note: "Preview what apply would write", Line: "ws-cli seed list --source /mnt/seed"},
-		{Note: "Apply it, overwriting existing destinations", Line: "ws-cli seed apply --source /mnt/seed --force"},
+		{Note: "List what a seed folder writes", Line: "ws-cli seed list --source /mnt/seed"},
+		{Note: "Apply it and overwrite existing files", Line: "ws-cli seed apply --source /mnt/seed --force"},
 	},
 	Commands: []cli.Node{applyCmd, listCmd, rotateCmd},
 }

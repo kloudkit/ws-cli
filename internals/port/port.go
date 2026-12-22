@@ -207,7 +207,7 @@ func Hold(ctx context.Context, port int, onShared func(Event)) (string, error) {
 }
 
 func Tab() ([]TabPort, error) {
-	return wsnet.Call[[]TabPort]("", "portList", nil, wsnet.AnswerWait, "the editor's Ports tab")
+	return wsnet.Call[[]TabPort]("", "portList", nil, wsnet.AnswerWait, "the Ports view")
 }
 
 func Clear() (Cleared, error) {

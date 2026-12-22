@@ -28,10 +28,10 @@ const scaffoldTemplate = `---
 var rootFlag = func() cli.Flag {
 	root, _ := config.Load().String("features.dir")
 
-	return cli.String("root", root, "Root directory of additional features")
+	return cli.String("root", root, "Read the features from this folder only")
 }()
 
-var storeFlag = cli.Bool("store", "Also read the ws-feature-<name> packages in the feature stores")
+var storeFlag = cli.Bool("store", "Also read the feature stores")
 
 func featureDirs(ctx *cli.Context) []string {
 	root := ctx.String("root")
@@ -57,7 +57,7 @@ func names(ctx *cli.Context) []string {
 }
 
 func installFlags() cli.Flags {
-	flags := cli.Flags{rootFlag, cli.Map("opt", "Optional variables to use during installation, from the ones ws-cli feature show lists")}
+	flags := cli.Flags{rootFlag, cli.Map("opt", "Set an option of the feature, as key=value")}
 	for _, section := range features.SkippableSections {
 		flags = append(flags, cli.Bool(section.Flag, section.Desc))
 	}
@@ -71,8 +71,8 @@ var installGuide string
 var installCmd = cli.Command{
 	Use:      "install <name>",
 	Since:    "0.2.0",
-	Short:    "Install additional pre-configured features",
-	Long:     "Run a feature's playbook to install it. A name with no local playbook installs from a ws-feature-<name> package in the feature stores. Pass variables with --opt KEY=VAL, and skip parts you do not want with --skip-extensions, --skip-completion, or --skip-repository.",
+	Short:    "Install a feature",
+	Long:     "Install a feature by running its playbook. A name without a local playbook is installed from the feature stores. Set its options with `--opt`, and leave out parts of it with the `--skip-*` flags.",
 	Guide:    installGuide,
 	Flags:    installFlags(),
 	Complete: names,
@@ -86,13 +86,13 @@ var installCmd = cli.Command{
 		}
 
 		if _, err := features.ParseFeatureFile(featurePath); err != nil {
-			return fmt.Errorf("installation failed: %w", err)
+			return fmt.Errorf("cannot install the feature: %w", err)
 		}
 
 		styles.PrintTitle(ctx.Out(), "Installing "+name)
 
 		if err := features.RunPlaybook(featurePath, buildVars(ctx)); err != nil {
-			return fmt.Errorf("installation failed: %w", err)
+			return fmt.Errorf("cannot install the feature: %w", err)
 		}
 
 		styles.PrintSuccess(ctx.Out(), "Feature installed", styles.Pair{Key: "Feature", Value: name})
@@ -128,8 +128,8 @@ func buildVars(ctx *cli.Context) map[string]any {
 var listCmd = cli.Command{
 	Use:     "list",
 	Since:   "0.2.0",
-	Short:   "List available features that can be installed",
-	Long:    "List the features you can install, marking where each comes from: the shipped set, a workspace override, your own ~/.ws/features.d, or the feature stores.",
+	Short:   "List the features you can install",
+	Long:    "List the features you can install, with a note on the ones that did not ship with the workspace.",
 	Aliases: []string{"ls"},
 	Flags:   cli.Flags{rootFlag, storeFlag},
 	MCP:     cli.ReadTool(),
@@ -137,7 +137,7 @@ var listCmd = cli.Command{
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		found, err := features.ListFeatures(featureDirs(ctx))
 		if err != nil {
-			return cli.Result{}, fmt.Errorf("failed to list features: %w", err)
+			return cli.Result{}, fmt.Errorf("cannot list the features: %w", err)
 		}
 
 		if ctx.Bool("store") {
@@ -172,7 +172,7 @@ func printFeatures(out io.Writer, found []*features.Feature) {
 	styles.PrintList(out, items)
 	styles.PrintHints(out,
 		styles.Hint{Command: "ws-cli feature install <name>", Description: "Install a feature"},
-		styles.Hint{Command: "ws-cli feature show <name>", Description: "View feature details"},
+		styles.Hint{Command: "ws-cli feature show <name>", Description: "Show a feature and its options"},
 	)
 }
 
@@ -180,8 +180,8 @@ var showCmd = cli.Command{
 	Use:        "show <name>",
 	Since:      "0.8.0",
 	SuggestFor: []string{"info"},
-	Short:      "Show detailed information about a feature",
-	Long:       "Show a feature's description and the options it accepts, each with its default.",
+	Short:      "Show a feature and its options",
+	Long:       "Show what a feature installs and the options it accepts, each with its default.",
 	Flags:      cli.Flags{rootFlag, storeFlag},
 	MCP:        cli.ReadTool(),
 	Complete:   names,
@@ -200,7 +200,7 @@ var showCmd = cli.Command{
 			}
 		}
 		if err != nil {
-			return cli.Result{Warnings: warnings}, fmt.Errorf("failed to get feature info: %w", err)
+			return cli.Result{Warnings: warnings}, fmt.Errorf("cannot show the feature: %w", err)
 		}
 
 		return cli.Result{Data: feature, Text: func(out io.Writer) { printFeature(out, feature) }, Warnings: warnings}, nil
@@ -234,8 +234,8 @@ type store struct {
 var storesCmd = cli.Command{
 	Use:   "stores",
 	Since: "0.8.0",
-	Short: "Show the feature stores and whether each answers",
-	Long:  "List the OCI channels in WS_FEATURES_STORES, in priority order, and whether each registry answers.",
+	Short: "List the feature stores and their state",
+	Long:  "List the stores in `WS_FEATURES_STORES` in the order they are searched, and whether each one answers.",
 	MCP:   cli.ReadTool().When("features.stores"),
 	Busy:  "Asking the feature stores",
 	Result: func(*cli.Context) (cli.Result, error) {
@@ -269,10 +269,10 @@ var storesCmd = cli.Command{
 var newCmd = cli.Command{
 	Use:   "new [name]",
 	Since: "0.2.0",
-	Short: "Print boilerplate for a custom feature playbook",
-	Long:  `Print a starter feature playbook to stdout. Redirect it into ~/.ws/features.d/<name>.yaml, extend it, then install it with "ws-cli feature install <name>".`,
+	Short: "Print a starter playbook for a feature",
+	Long:  "Print a playbook to build your own feature from. Save it in `~/.ws/features.d`, edit it, then install it by name.",
 	Examples: cli.Examples{
-		{Note: "Start a custom feature in your own features folder", Line: "ws-cli feature new redis > ~/.ws/features.d/redis.yaml"},
+		{Note: "Start your own feature", Line: "ws-cli feature new redis > ~/.ws/features.d/redis.yaml"},
 	},
 	Run: func(ctx *cli.Context) error {
 		_, err := fmt.Fprintf(ctx.Out(), scaffoldTemplate, cmp.Or(ctx.Arg(0), "<feature>"))
@@ -283,11 +283,11 @@ var newCmd = cli.Command{
 var Group = cli.Group{
 	Use:   "feature",
 	Since: "0.2.0",
-	Short: "Install additional pre-configured features",
-	Long:  "Install and inspect optional workspace features: Ansible playbooks that add tools on top of the base image. Ships a curated set and picks up your own from ~/.ws/features.d; --root reads features from another directory instead.",
+	Short: "Install optional tools",
+	Long:  "Install and inspect features, the Ansible playbooks that add tools to the workspace. A set of them ships with the workspace. Put your own in `~/.ws/features.d`.",
 	Examples: cli.Examples{
 		{Note: "List the features you can install", Line: "ws-cli feature list"},
-		{Note: "Install one, skipping its VS Code extensions", Line: "ws-cli feature install redis --skip-extensions"},
+		{Note: "Install a feature without its VS Code extensions", Line: "ws-cli feature install redis --skip-extensions"},
 	},
 	Commands: []cli.Node{installCmd, listCmd, showCmd, storesCmd, newCmd},
 }

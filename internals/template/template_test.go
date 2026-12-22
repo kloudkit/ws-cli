@@ -14,7 +14,7 @@ func TestLookup(t *testing.T) {
 	assert.DeepEqual(t, config, Config{SourcePath: "/etc/markdownlint/config", OutputName: ".markdownlint.json"})
 
 	_, err = lookup("nonexistent")
-	assert.ErrorContains(t, err, "template 'nonexistent' not found")
+	assert.ErrorContains(t, err, "template [nonexistent] not found")
 
 	assert.DeepEqual(t, GetTemplateNames(), []string{"ansible", "markdownlint", "ruff", "yamllint"})
 }
