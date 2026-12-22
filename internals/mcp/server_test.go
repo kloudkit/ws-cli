@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/kloudkit/ws-cli/internals/server"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -231,4 +233,61 @@ func post(t *testing.T, url, body string, header map[string]string) (int, string
 	assert.NilError(t, err)
 
 	return resp.StatusCode, string(read)
+}
+
+const (
+	initialized = `{"jsonrpc":"2.0","method":"notifications/initialized"}`
+	callLogs    = `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"logs","arguments":{"tail":5}}}`
+	cancelLogs  = `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2}}`
+)
+
+func slow(delay time.Duration) Runner {
+	return func(ctx context.Context, _ []string) (string, bool) {
+		select {
+		case <-time.After(delay):
+			return "done", false
+		case <-ctx.Done():
+			return "cancelled", true
+		}
+	}
+}
+
+func serveFrames(t *testing.T, runner Runner, frames ...string) (map[string]string, error) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	var out bytes.Buffer
+	in := strings.NewReader(strings.Join(frames, "\n") + "\n")
+	err := serveStdio(ctx, NewServer("1.2.3", buildTools(t, Settings{}), runner, io.Discard), in, &out)
+
+	replies := map[string]string{}
+	for line := range strings.Lines(out.String()) {
+		var reply struct {
+			ID json.RawMessage `json:"id"`
+		}
+		assert.NilError(t, json.Unmarshal([]byte(line), &reply))
+		replies[string(reply.ID)] = line
+	}
+
+	return replies, err
+}
+
+func TestServerOverStdio(t *testing.T) {
+	t.Run("AnswersRequestsStillRunningAtEndOfInput", func(t *testing.T) {
+		replies, err := serveFrames(t, slow(300*time.Millisecond), initialize, initialized, callLogs)
+
+		assert.NilError(t, err)
+		assert.Assert(t, strings.Contains(replies["1"], `"result"`))
+		assert.Assert(t, strings.Contains(replies["2"], `"text":"done"`), replies["2"])
+	})
+
+	t.Run("CancelledRequestDoesNotHoldItOpen", func(t *testing.T) {
+		replies, err := serveFrames(t, slow(time.Minute), initialize, initialized, callLogs, cancelLogs)
+
+		assert.NilError(t, err)
+		assert.Assert(t, strings.Contains(replies["1"], `"result"`))
+		assert.Equal(t, replies["2"], "")
+	})
 }
