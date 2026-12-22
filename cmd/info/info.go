@@ -24,15 +24,10 @@ func Version() string {
 	return "(devel)"
 }
 
-var versionCmd = cli.MCP(cli.New("version", "0.2.0", "Display installed workspace version",
-	"Print the workspace version. --all expands to the full table: workspace, ws-cli, and VS Code.",
+var versionCmd = cli.MCP(cli.New("version", "0.2.0", "Display installed workspace versions",
+	"Print the versions of the workspace, ws-cli, and VS Code.",
 	func(cmd *cobra.Command, args []string) error {
 		out := cmd.OutOrStdout()
-
-		if !cli.Bool(cmd, "all") {
-			fmt.Fprintln(out, Version())
-			return nil
-		}
 
 		var rows [][]string
 
@@ -53,7 +48,7 @@ var versionCmd = cli.MCP(cli.New("version", "0.2.0", "Display installed workspac
 		styles.NewTable().Title("Versions").Rows(rows...).Print(out)
 
 		return nil
-	}), cli.MCPRead, cli.MCPFlags("all"))
+	}), cli.MCPRead)
 
 var envCmd = cli.New("env", "0.2.0", "Display effective workspace environment variables",
 	"Print every WS_* variable in effect, sorted: the resolved environment the workspace booted with.",
@@ -178,8 +173,8 @@ var uptimeCmd = cli.MCP(cli.New("uptime", "0.2.0", "Display the workspace uptime
 
 var InfoCmd = cli.Group("info", "0.2.0", "Display workspace information",
 	"Report facts about the running workspace: version, effective environment, installed extensions, live resource metrics, and uptime.",
-	`# Show the full version table
-ws-cli info version --all
+	`# Show the installed versions
+ws-cli info version
 
 # Watch live resource usage
 ws-cli info metrics`,
@@ -190,6 +185,5 @@ func usage(used, total uint64) string {
 }
 
 func init() {
-	versionCmd.Flags().Bool("all", false, "Show all version information")
 	metricsCmd.Flags().Bool("gpu", false, "Include GPU metrics")
 }
