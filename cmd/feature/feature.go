@@ -137,7 +137,7 @@ var listCmd = cli.Command{
 
 		result := cli.Empty(found, "No features found")
 		if len(found) > 0 {
-			result.Text = func(out io.Writer) { printFeatures(out, found) }
+			result = listing(found)
 		}
 		result.Warnings = warnings
 
@@ -145,7 +145,7 @@ var listCmd = cli.Command{
 	},
 }
 
-func printFeatures(out io.Writer, found []*features.Feature) {
+func listing(found []*features.Feature) cli.Result {
 	items := make([]styles.Pair, len(found))
 	for i, f := range found {
 		items[i] = styles.Pair{Key: f.Name, Value: f.Description}
@@ -154,9 +154,7 @@ func printFeatures(out io.Writer, found []*features.Feature) {
 		}
 	}
 
-	styles.PrintTitle(out, "Features Available", len(items))
-	styles.PrintList(out, items)
-	styles.PrintHints(out,
+	return cli.List(found, "Features Available", items,
 		styles.Pair{Key: "ws-cli feature install <name>", Value: "Install a feature"},
 		styles.Pair{Key: "ws-cli feature show <name>", Value: "Show a feature and its options"},
 	)
@@ -252,10 +250,7 @@ var storesCmd = cli.Command{
 		}
 		probes.Wait()
 
-		return cli.Result{Data: stores, Text: func(out io.Writer) {
-			styles.PrintTitle(out, "Feature Stores", len(items))
-			styles.PrintList(out, items)
-		}}, nil
+		return cli.List(stores, "Feature Stores", items), nil
 	},
 }
 

@@ -18,6 +18,21 @@ func Empty(data any, message string) Result {
 	return Result{Data: data, Text: func(out io.Writer) { styles.PrintEmpty(out, message) }}
 }
 
+func List(data any, title string, items []styles.Pair, hints ...styles.Pair) Result {
+	return Result{Data: data, Text: func(out io.Writer) {
+		styles.PrintTitle(out, title, len(items))
+		styles.PrintList(out, items)
+
+		if len(hints) > 0 {
+			styles.PrintHints(out, hints...)
+		}
+	}}
+}
+
+func Done(data any, message string, details ...styles.Pair) Result {
+	return Result{Data: data, Text: func(out io.Writer) { styles.PrintSuccess(out, message, details...) }}
+}
+
 func present(ctx *Context, busy string, produce func(*Context) (Result, error)) error {
 	stop := styles.Spin(busy)
 	result, err := produce(ctx)

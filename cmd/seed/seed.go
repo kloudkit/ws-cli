@@ -3,7 +3,6 @@ package seed
 import (
 	_ "embed"
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
@@ -77,10 +76,7 @@ var listCmd = cli.Command{
 			items[i] = styles.Pair{Key: op.Dest, Value: entries[i].describe()}
 		}
 
-		return cli.Result{Data: entries, Text: func(out io.Writer) {
-			styles.PrintTitle(out, "Seed Entries", len(items))
-			styles.PrintList(out, items)
-		}}, nil
+		return cli.List(entries, "Seed Entries", items), nil
 	},
 }
 

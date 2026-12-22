@@ -15,7 +15,6 @@ import (
 	editoripc "github.com/kloudkit/ws-cli/internals/editor"
 	"github.com/kloudkit/ws-cli/internals/env"
 	"github.com/kloudkit/ws-cli/internals/net"
-	"github.com/kloudkit/ws-cli/internals/terminal"
 )
 
 func query[T any](use, short, long string, fetch func(*cli.Context) (T, error), render func(T) cli.Result, flags ...cli.Flag) cli.Command {
@@ -63,7 +62,7 @@ var notifyCmd = cli.Command{
 		{Note: "Ask a question and read the answer", Line: `echo '{"message": "Deploy now?", "actions": ["Yes", "No"]}' | ws-cli editor notify`},
 	},
 	Run: func(ctx *cli.Context) error {
-		if terminal.Is(os.Stdin) && ctx.In() == os.Stdin {
+		if ctx.NothingPiped() {
 			return cli.Usagef(`pipe a JSON payload on stdin, such as echo '{"message": "hi"}' | ws-cli editor notify`)
 		}
 

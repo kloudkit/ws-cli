@@ -8,6 +8,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/kloudkit/ws-cli/internals/terminal"
 	"github.com/spf13/cobra"
 )
 
@@ -19,6 +20,8 @@ type Context struct {
 func (c *Context) In() io.Reader  { return c.InOrStdin() }
 func (c *Context) Out() io.Writer { return c.OutOrStdout() }
 func (c *Context) Err() io.Writer { return c.ErrOrStderr() }
+
+func (c *Context) NothingPiped() bool { return c.In() == os.Stdin && terminal.Is(os.Stdin) }
 
 func (c *Context) Arg(i int) string {
 	if i < len(c.Args) {

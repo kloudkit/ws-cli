@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
-	"os"
 	"slices"
 	"strings"
 
@@ -15,7 +14,6 @@ import (
 	"github.com/kloudkit/ws-cli/internals/prompt"
 	internalSecrets "github.com/kloudkit/ws-cli/internals/secrets"
 	"github.com/kloudkit/ws-cli/internals/styles"
-	"github.com/kloudkit/ws-cli/internals/terminal"
 )
 
 var outputFlags = cli.Flags{
@@ -46,9 +44,7 @@ func deliver(ctx *cli.Context, value, end, done string, text func(io.Writer)) (c
 		return cli.Result{}, err
 	}
 
-	return cli.Result{Data: product{Output: file}, Text: func(out io.Writer) {
-		styles.PrintSuccess(out, done, styles.Pair{Key: "Output", Value: file})
-	}}, nil
+	return cli.Done(product{Output: file}, done, styles.Pair{Key: "Output", Value: file}), nil
 }
 
 func deliverKey(ctx *cli.Context, value, done, title, hint string) (cli.Result, error) {
@@ -146,7 +142,7 @@ func readPassword(ctx *cli.Context) (string, error) {
 	switch {
 	case ctx.MayAsk():
 		return prompt.NewPassword()
-	case ctx.In() == os.Stdin && terminal.Is(os.Stdin):
+	case ctx.NothingPiped():
 		return "", cli.Usagef("pipe the password on stdin")
 	}
 

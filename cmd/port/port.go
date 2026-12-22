@@ -145,9 +145,7 @@ var pruneCmd = cli.Command{
 			closed[i] = strconv.Itoa(number)
 		}
 
-		return cli.Result{Data: cleared, Text: func(out io.Writer) {
-			styles.PrintSuccess(out, "Closed the unused ports", styles.Pair{Key: "Ports", Value: strings.Join(closed, ", ")})
-		}}, nil
+		return cli.Done(cleared, "Closed the unused ports", styles.Pair{Key: "Ports", Value: strings.Join(closed, ", ")}), nil
 	},
 }
 

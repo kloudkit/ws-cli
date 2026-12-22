@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"io"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -139,7 +138,5 @@ func sendDownload(ctx *cli.Context, window, path string) (cli.Result, error) {
 		err = errors.New("the download was cancelled or timed out in the editor")
 	}
 
-	return cli.Result{Data: answer, Text: func(out io.Writer) {
-		styles.PrintSuccess(out, "Download started", styles.Pair{Key: "Path", Value: path})
-	}}, err
+	return cli.Done(answer, "Download started", styles.Pair{Key: "Path", Value: path}), err
 }

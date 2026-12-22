@@ -81,15 +81,11 @@ var listCmd = cli.Command{
 			}
 		}
 
-		return cli.Result{Data: entries, Text: func(out io.Writer) {
-			styles.PrintTitle(out, "Templates Available", len(items))
-			styles.PrintList(out, items)
-			styles.PrintHints(out,
-				styles.Pair{Key: "ws-cli template apply <name>", Value: "Apply a template"},
-				styles.Pair{Key: "ws-cli template show <name>", Value: "Show the contents of a template"},
-				styles.Pair{Key: "ws-cli template show --local <name>", Value: "Show the copy in the current folder"},
-			)
-		}}, nil
+		return cli.List(entries, "Templates Available", items,
+			styles.Pair{Key: "ws-cli template apply <name>", Value: "Apply a template"},
+			styles.Pair{Key: "ws-cli template show <name>", Value: "Show the contents of a template"},
+			styles.Pair{Key: "ws-cli template show --local <name>", Value: "Show the copy in the current folder"},
+		), nil
 	},
 }
 
