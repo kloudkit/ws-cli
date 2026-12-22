@@ -111,6 +111,7 @@ func TestPrompts(t *testing.T) {
 
 func TestWatchRefreshesUntilStopped(t *testing.T) {
 	ws := installWorkspace(t)
+	ws.env = append(ws.env, "WS_SERVER_ROOT="+ws.dir)
 
 	got := ws.capture(t, nil, "info", "metrics", "--watch")
 	assert.Equal(t, got.Code, 1)

@@ -118,6 +118,7 @@ func TestMcpToolsNeverLeakSecrets(t *testing.T) {
 	session := ws.connect(t, "",
 		"WS_AI_MCP_ALLOW_WRITE=true",
 		"WS_FEATURES_STORES=oci://127.0.0.1:1/kloudkit",
+		"WS_SERVER_ROOT="+ws.dir,
 		"WS_AUTH_PASSWORD="+canaries["auth.password"],
 		"WS_AUTH_TOKEN=file:"+tokenFile,
 		"WS__INTERNAL_SECRETS_ROOT="+secrets,
