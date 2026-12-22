@@ -1,18 +1,11 @@
 package mcp
 
 import (
-	"fmt"
-	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/spf13/cobra"
-)
-
-const (
-	AnnotationAccess = "mcp"
-	AnnotationWhen   = "mcp.when"
-	AnnotationFlags  = "mcp.flags"
 )
 
 type Access string
@@ -28,47 +21,17 @@ type Spec struct {
 	Flags  []string
 }
 
-var flagPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+var exposed sync.Map
 
-func ParseSpec(annotations map[string]string) (Spec, bool, error) {
-	access, annotated := annotations[AnnotationAccess]
-	if !annotated {
-		for _, key := range []string{AnnotationWhen, AnnotationFlags} {
-			if _, stray := annotations[key]; stray {
-				return Spec{}, false, fmt.Errorf("annotation [%s] needs [%s]", key, AnnotationAccess)
-			}
-		}
+func Expose(cmd *cobra.Command, spec Spec) { exposed.Store(cmd, spec) }
 
-		return Spec{}, false, nil
+func SpecOf(cmd *cobra.Command) (Spec, bool) {
+	spec, found := exposed.Load(cmd)
+	if !found {
+		return Spec{}, false
 	}
 
-	spec := Spec{Access: Access(access)}
-	if spec.Access != Read && spec.Access != Write {
-		return Spec{}, false, fmt.Errorf("annotation [%s] must be %q or %q, got %q", AnnotationAccess, Read, Write, access)
-	}
-
-	if when, ok := annotations[AnnotationWhen]; ok {
-		for _, raw := range config.ParseList(when, ",") {
-			condition, err := config.ParseCondition(raw)
-			if err != nil {
-				return Spec{}, false, fmt.Errorf("annotation [%s] has a %w", AnnotationWhen, err)
-			}
-
-			spec.When = append(spec.When, condition)
-		}
-	}
-
-	if flags, ok := annotations[AnnotationFlags]; ok {
-		for _, name := range config.ParseList(flags, ",") {
-			if !flagPattern.MatchString(name) {
-				return Spec{}, false, fmt.Errorf("annotation [%s] has a malformed flag name %q", AnnotationFlags, name)
-			}
-
-			spec.Flags = append(spec.Flags, name)
-		}
-	}
-
-	return spec, true, nil
+	return spec.(Spec), true
 }
 
 func ToolName(cmd *cobra.Command) string {

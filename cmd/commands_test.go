@@ -123,8 +123,7 @@ func TestMcpAnnotationsAreWellFormed(t *testing.T) {
 
 	var check func(c *cobra.Command)
 	check = func(c *cobra.Command) {
-		spec, annotated, err := mcp.ParseSpec(c.Annotations)
-		assert.NilError(t, err, c.CommandPath())
+		spec, annotated := mcp.SpecOf(c)
 
 		if annotated {
 			tools++

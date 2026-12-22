@@ -1,0 +1,44 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+
+	"github.com/kloudkit/ws-cli/internals/styles"
+)
+
+type Result struct {
+	Raw      string
+	Data     any
+	Text     func(io.Writer)
+	Warnings []string
+}
+
+func Empty(data any, message string) Result {
+	return Result{Data: data, Text: func(out io.Writer) { styles.PrintEmpty(out, message) }}
+}
+
+func present(ctx *Context, produce func(*Context) (Result, error)) error {
+	result, err := produce(ctx)
+	notes := ctx.Out()
+
+	switch {
+	case err != nil:
+		notes = ctx.Err()
+	case ctx.Bool("raw"):
+		notes = ctx.Err()
+		_, err = io.WriteString(ctx.Out(), result.Raw)
+	case result.Text != nil:
+		result.Text(ctx.Out())
+	}
+
+	for i, warning := range result.Warnings {
+		if i == 0 && notes == ctx.Out() && result.Text != nil {
+			fmt.Fprintln(notes)
+		}
+
+		styles.PrintWarning(notes, warning)
+	}
+
+	return err
+}

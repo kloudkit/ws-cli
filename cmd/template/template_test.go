@@ -12,7 +12,7 @@ import (
 )
 
 func run(t *testing.T, args ...string) (string, error) {
-	return clitest.Run(TemplateCmd, "", args...)
+	return clitest.Run(Group, "", args...)
 }
 
 func seedHome(t *testing.T) string {

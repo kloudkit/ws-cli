@@ -14,7 +14,7 @@ import (
 
 func TestScaffold(t *testing.T) {
 	for args, want := range map[string]string{"": "Install <feature>", "redis": "Install redis"} {
-		out, err := clitest.Run(FeatureCmd, "", append([]string{"new"}, strings.Fields(args)...)...)
+		out, err := clitest.Run(Group, "", append([]string{"new"}, strings.Fields(args)...)...)
 		assert.NilError(t, err)
 		assert.Assert(t, strings.Contains(out, "hosts: workspace"))
 		assert.Assert(t, strings.Contains(out, "gather_facts: false"))

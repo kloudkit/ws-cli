@@ -44,10 +44,6 @@ commands:
 
         # Run the tests in a new editor terminal
         ws-cli editor terminal --name tests -- go test ./...
-      options:
-        - name: raw
-          default: "false"
-          usage: Output the raw JSON response without styling
       commands:
         - name: ws-cli editor diagnostics
           since: 0.5.0
@@ -60,6 +56,9 @@ commands:
             flags:
                 - uri
           options:
+            - name: raw
+              default: "false"
+              usage: Output raw value without styling
             - name: uri
               usage: Filter to a single file (URI or absolute path)
         - name: ws-cli editor download
@@ -70,6 +69,9 @@ commands:
           options:
             - name: name
               usage: File name for a folder's zip (default <folder>.zip; .zip added when missing)
+            - name: raw
+              default: "false"
+              usage: Output raw value without styling
             - name: zip
               default: "false"
               usage: Zip a folder into the temp directory without asking, then download the zip
@@ -77,10 +79,14 @@ commands:
           since: 0.5.0
           synopsis: List the currently open editor tabs
           description: List the editor's open tabs, with each tab's path, language, and active or dirty state.
-          usage: ws-cli editor list
+          usage: ws-cli editor list [flags]
           mcp:
             name: editor_list
             access: read
+          options:
+            - name: raw
+              default: "false"
+              usage: Output raw value without styling
         - name: ws-cli editor notify
           since: 0.5.0
           synopsis: Raise a notification in the editor
@@ -137,10 +143,14 @@ commands:
           since: 0.5.0
           synopsis: Show the active editor's current selection
           description: 'Report the active editor''s current selection: file, range, and selected text. Empty when nothing is selected.'
-          usage: ws-cli editor selection
+          usage: ws-cli editor selection [flags]
           mcp:
             name: editor_selection
             access: read
+          options:
+            - name: raw
+              default: "false"
+              usage: Output raw value without styling
         - name: ws-cli editor terminal
           since: 0.6.1
           synopsis: Open a terminal session in the editor
@@ -165,9 +175,6 @@ commands:
 
         # Install one, skipping its VS Code extensions
         ws-cli feature install redis --skip-extensions
-      options:
-        - name: root
-          usage: Root directory of additional features
       commands:
         - name: ws-cli feature info
           since: 0.2.0
@@ -178,6 +185,8 @@ commands:
             name: feature_info
             access: read
           options:
+            - name: root
+              usage: Root directory of additional features
             - name: store
               default: "false"
               usage: Also read the ws-feature-<name> packages in the feature stores
@@ -190,6 +199,8 @@ commands:
             - name: opt
               default: '[]'
               usage: Optional variables to use during installation, from the ones feature info lists
+            - name: root
+              usage: Root directory of additional features
             - name: skip-completion
               default: "false"
               usage: Skip configuring shell completion
@@ -210,6 +221,8 @@ commands:
             name: feature_list
             access: read
           options:
+            - name: root
+              usage: Root directory of additional features
             - name: store
               default: "false"
               usage: Also read the ws-feature-<name> packages in the feature stores
@@ -295,11 +308,6 @@ commands:
 
         # Nest a warning under it with a timestamp
         ws-cli log warn "slow response" --indent 1 --stamp
-      options:
-        - name: pipe
-          shorthand: p
-          default: "false"
-          usage: Loop through piped output
       commands:
         - name: ws-cli log debug
           since: 0.2.0
@@ -311,6 +319,10 @@ commands:
               shorthand: i
               default: "0"
               usage: Desired prefixed indentation
+            - name: pipe
+              shorthand: p
+              default: "false"
+              usage: Loop through piped output
             - name: stamp
               shorthand: s
               default: "false"
@@ -325,6 +337,10 @@ commands:
               shorthand: i
               default: "0"
               usage: Desired prefixed indentation
+            - name: pipe
+              shorthand: p
+              default: "false"
+              usage: Loop through piped output
             - name: stamp
               shorthand: s
               default: "false"
@@ -339,6 +355,10 @@ commands:
               shorthand: i
               default: "0"
               usage: Desired prefixed indentation
+            - name: pipe
+              shorthand: p
+              default: "false"
+              usage: Loop through piped output
             - name: stamp
               shorthand: s
               default: "false"
@@ -347,7 +367,12 @@ commands:
           since: 0.2.0
           synopsis: Log the current timestamp
           description: Print just the current timestamp in the workspace log style, to mark phases in a startup log.
-          usage: ws-cli log stamp
+          usage: ws-cli log stamp [flags]
+          options:
+            - name: pipe
+              shorthand: p
+              default: "false"
+              usage: Loop through piped output
         - name: ws-cli log warn
           since: 0.2.0
           synopsis: Log warning messages
@@ -358,6 +383,10 @@ commands:
               shorthand: i
               default: "0"
               usage: Desired prefixed indentation
+            - name: pipe
+              shorthand: p
+              default: "false"
+              usage: Loop through piped output
             - name: stamp
               shorthand: s
               default: "false"
@@ -445,30 +474,45 @@ commands:
 
         # Encrypt a value under it
         ws-cli secrets encrypt "s3cr3t" --master ~/.ws/master.key
-      options:
-        - name: force
-          default: "false"
-          usage: Overwrite existing files
-        - name: master
-          usage: Master key or path to key file
-        - name: mode
-          usage: File permissions (e.g., 0o600, 384), only when --output is used
-        - name: output
-          usage: Write output to file instead of stdout
-        - name: raw
-          default: "false"
-          usage: Output without styling
       commands:
         - name: ws-cli secrets decrypt
           since: 0.2.0
           synopsis: Decrypt an encrypted value
           description: Decrypt a value produced by encrypt, under the master key. Reads from the argument or stdin (-); writes the plaintext to stdout, or a file with --output.
-          usage: ws-cli secrets decrypt <encrypted|->
+          usage: ws-cli secrets decrypt <encrypted|-> [flags]
+          options:
+            - name: force
+              shorthand: f
+              default: "false"
+              usage: Overwrite existing files
+            - name: master
+              usage: Master key or path to key file
+            - name: mode
+              usage: File permissions (e.g., 0o600, 384), only when --output is used
+            - name: output
+              usage: Write output to file instead of stdout
+            - name: raw
+              default: "false"
+              usage: Output raw value without styling
         - name: ws-cli secrets encrypt
           since: 0.2.0
           synopsis: Encrypt a plaintext value
           description: Encrypt a value under the master key. Reads the plaintext from the argument or stdin (-); writes the ciphertext to stdout, or a file with --output.
-          usage: ws-cli secrets encrypt <plaintext|->
+          usage: ws-cli secrets encrypt <plaintext|-> [flags]
+          options:
+            - name: force
+              shorthand: f
+              default: "false"
+              usage: Overwrite existing files
+            - name: master
+              usage: Master key or path to key file
+            - name: mode
+              usage: File permissions (e.g., 0o600, 384), only when --output is used
+            - name: output
+              usage: Write output to file instead of stdout
+            - name: raw
+              default: "false"
+              usage: Output raw value without styling
         - name: ws-cli secrets generate
           since: 0.2.0
           synopsis: Generate master keys or login password hashes
@@ -478,16 +522,39 @@ commands:
               since: 0.2.0
               synopsis: Generate a workspace password hash for authentication
               description: Prompt for a password and print its hash for the workspace server login (WS_AUTH_PASSWORD). Store the hash, never the password.
-              usage: ws-cli secrets generate login
+              usage: ws-cli secrets generate login [flags]
+              options:
+                - name: force
+                  shorthand: f
+                  default: "false"
+                  usage: Overwrite existing files
+                - name: mode
+                  usage: File permissions (e.g., 0o600, 384), only when --output is used
+                - name: output
+                  usage: Write output to file instead of stdout
+                - name: raw
+                  default: "false"
+                  usage: Output raw value without styling
             - name: ws-cli secrets generate master
               since: 0.2.0
               synopsis: Generate a cryptographically secure master key
               description: Generate a random master key, printed base64-encoded, for encrypt, decrypt, and the seed engine. --length sets the byte size (default 32).
               usage: ws-cli secrets generate master [flags]
               options:
+                - name: force
+                  shorthand: f
+                  default: "false"
+                  usage: Overwrite existing files
                 - name: length
                   default: "32"
                   usage: Key length in bytes
+                - name: mode
+                  usage: File permissions (e.g., 0o600, 384), only when --output is used
+                - name: output
+                  usage: Write output to file instead of stdout
+                - name: raw
+                  default: "false"
+                  usage: Output raw value without styling
         - name: ws-cli secrets materialize
           since: 0.5.0
           synopsis: Project the configured master key to its conventional secret path
@@ -503,9 +570,6 @@ commands:
 
         # Apply it, overwriting existing destinations
         ws-cli seed apply --source /mnt/seed --force
-      options:
-        - name: source
-          usage: Seed source directory
       commands:
         - name: ws-cli seed apply
           since: 0.5.0
@@ -514,18 +578,24 @@ commands:
           usage: ws-cli seed apply [dest...] [flags]
           options:
             - name: force
+              shorthand: f
               default: "false"
               usage: Overwrite existing destinations
             - name: master
               usage: Master key or path to key file
+            - name: source
+              usage: Seed source directory
         - name: ws-cli seed ls
           since: 0.5.0
           synopsis: List seed destinations and their behaviors
           description: 'List what apply would write, without touching the filesystem: each destination with its operation and whether it carries a secret or a template.'
-          usage: ws-cli seed ls
+          usage: ws-cli seed ls [flags]
           mcp:
             name: seed_ls
             access: read
+          options:
+            - name: source
+              usage: Seed source directory
         - name: ws-cli seed rotate
           since: 0.5.0
           synopsis: Re-encrypt managed secrets under a new master key
@@ -536,6 +606,8 @@ commands:
               usage: Current master key or path to key file
             - name: new-master
               usage: New master key or path to key file
+            - name: source
+              usage: Seed source directory
     - name: ws-cli serve
       since: 0.2.0
       synopsis: Serve internal assets
@@ -617,10 +689,6 @@ commands:
 
         # Reverse-tunnel a local port to the workspace node
         ws_node_ip=$(ws-cli show ip node --raw); ssh -N -R "3001:${ws_node_ip}:3001" "${ws_node_ip}"
-      options:
-        - name: raw
-          default: "false"
-          usage: Output raw value without styling
       commands:
         - name: ws-cli show env
           since: 0.2.0
@@ -657,18 +725,26 @@ commands:
               since: 0.2.0
               synopsis: Display the internal IP address
               description: Print the workspace container's internal IP address.
-              usage: ws-cli show ip internal
+              usage: ws-cli show ip internal [flags]
               mcp:
                 name: show_ip_internal
                 access: read
+              options:
+                - name: raw
+                  default: "false"
+                  usage: Output raw value without styling
             - name: ws-cli show ip node
               since: 0.2.0
               synopsis: Display the node/host IP address
               description: Print the IP address of the node hosting the workspace.
-              usage: ws-cli show ip node
+              usage: ws-cli show ip node [flags]
               mcp:
                 name: show_ip_node
                 access: read
+              options:
+                - name: raw
+                  default: "false"
+                  usage: Output raw value without styling
         - name: ws-cli show path
           since: 0.2.0
           synopsis: Display various paths
@@ -678,18 +754,26 @@ commands:
               since: 0.2.0
               synopsis: Display the workspace home path
               description: Print the workspace home (server root) path.
-              usage: ws-cli show path home
+              usage: ws-cli show path home [flags]
               mcp:
                 name: show_path_home
                 access: read
+              options:
+                - name: raw
+                  default: "false"
+                  usage: Output raw value without styling
             - name: ws-cli show path log
               since: 0.8.0
               synopsis: Display the path of a workspace log file
               description: 'Print the path of a workspace daemon''s log file under the logging directory: main, metrics, mcp, docker or cloudflared.'
-              usage: ws-cli show path log <NAME>
+              usage: ws-cli show path log <NAME> [flags]
               mcp:
                 name: show_path_log
                 access: read
+              options:
+                - name: raw
+                  default: "false"
+                  usage: Output raw value without styling
             - name: ws-cli show path vscode-settings
               since: 0.2.0
               synopsis: Display the VS Code settings path
@@ -701,6 +785,9 @@ commands:
                 flags:
                     - workspace
               options:
+                - name: raw
+                  default: "false"
+                  usage: Output raw value without styling
                 - name: workspace
                   default: "false"
                   usage: Get the workspace settings

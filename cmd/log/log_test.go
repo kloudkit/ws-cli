@@ -23,7 +23,7 @@ func TestLogCommand(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.args, func(t *testing.T) {
-			out, err := clitest.Run(LogCmd, c.stdin, strings.Fields(c.args)...)
+			out, err := clitest.Run(Group, c.stdin, strings.Fields(c.args)...)
 			assert.NilError(t, err)
 			assert.Assert(t, cmp.Regexp(c.want, out))
 		})

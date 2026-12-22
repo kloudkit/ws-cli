@@ -1,16 +1,16 @@
 package show
 
 import (
-	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/kloudkit/ws-cli/cmd/cli"
+	"github.com/kloudkit/ws-cli/cmd/clitest"
 	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/testutil"
-	"github.com/spf13/pflag"
 	"gotest.tools/v3/assert"
 )
 
@@ -29,24 +29,15 @@ func installEnvFixture(t *testing.T) {
 
 func runShow(t *testing.T, args ...string) (stdout, stderr string, exit int) {
 	t.Helper()
-	original := osExit
-	osExit = func(code int) { exit = code }
-	t.Cleanup(func() { osExit = original })
-
 	config.ResetWarnedAliases()
-	originalWriter := config.SetDeprecationWriter(os.Stderr)
-	t.Cleanup(func() { config.SetDeprecationWriter(originalWriter) })
+	t.Cleanup(func() { config.SetDeprecationWriter(os.Stderr) })
 
-	testutil.ResetCommandFlags(ShowCmd)
-	ShowCmd.PersistentFlags().VisitAll(func(f *pflag.Flag) { f.Changed = false; _ = f.Value.Set(f.DefValue) })
+	stdout, stderr, err := clitest.Split(Group, "", args...)
+	if exit = cli.ExitCode(err); err != nil && !errors.As(err, new(cli.ExitError)) {
+		stderr += err.Error()
+	}
 
-	var outBuf, errBuf bytes.Buffer
-	ShowCmd.SetOut(&outBuf)
-	ShowCmd.SetErr(&errBuf)
-	ShowCmd.SetArgs(args)
-	_ = ShowCmd.Execute()
-
-	return testutil.StripAnsi(outBuf.String()), testutil.StripAnsi(errBuf.String()), exit
+	return stdout, stderr, exit
 }
 
 func skip(key string) string {
@@ -86,7 +77,7 @@ func (c showCase) run(t *testing.T) {
 	stdout, stderr, exit := runShow(t, c.args...)
 
 	if c.failed {
-		assert.Assert(t, exit != 0 || stderr != "", "want failure, got exit=%d stderr=%q", exit, stderr)
+		assert.Assert(t, exit != 0, "want failure, stderr=%q", stderr)
 	} else {
 		assert.Equal(t, exit, c.exit, "stderr=%q", stderr)
 	}
@@ -212,7 +203,7 @@ func TestShow(t *testing.T) {
 		})
 	}
 
-	for _, leaf := range [][]string{{"path", "home"}, {"path", "vscode-settings"}, {"ip", "internal"}, {"ip", "node"}, {"env", "server.root"}} {
+	for _, leaf := range [][]string{{"path", "home"}, {"path", "vscode-settings"}, {"ip", "internal"}, {"ip", "node"}, {"path", "log", "main"}} {
 		cases = append(cases, showCase{name: "Raw" + strings.Join(leaf, ""), args: append(leaf, "--raw"), errLacks: []string{"unknown flag"}})
 	}
 
@@ -238,15 +229,9 @@ func TestShow(t *testing.T) {
 	}
 }
 
-func TestShowValueCmd(t *testing.T) {
-	run := func(getter func() (string, error)) (string, error) {
-		cmd := makeValueCmd("ip", "Display an IP address", "", "Node IP Address", "Address", getter)
-		var out bytes.Buffer
-		cmd.SetOut(&out)
-		cmd.SetErr(&out)
-		cmd.SetArgs(nil)
-		err := cmd.Execute()
-		return testutil.StripAnsi(out.String()), err
+func TestFactCmd(t *testing.T) {
+	run := func(read func() (string, error)) (string, error) {
+		return clitest.Run(factCmd("ip", "Display an IP address", "", "Node IP Address", "Address", read), "")
 	}
 
 	out, err := run(func() (string, error) { return "192.168.1.5", nil })

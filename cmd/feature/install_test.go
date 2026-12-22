@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/cmd/clitest"
 	"github.com/kloudkit/ws-cli/internals/features"
 	"github.com/kloudkit/ws-cli/internals/testutil"
-	"github.com/spf13/cobra"
 	"gotest.tools/v3/assert"
 )
 
@@ -42,10 +42,9 @@ func TestBuildVars(t *testing.T) {
 	wants = append(wants, map[string]any{"skip_extensions": "true", "version": "14"}, map[string]any{"skip_extensions": "true"})
 
 	for i, args := range cases {
-		cmd := &cobra.Command{Use: "install"}
-		addInstallFlags(cmd)
+		cmd := installCmd.Build()
 		assert.NilError(t, cmd.ParseFlags(args))
-		assert.DeepEqual(t, buildVars(cmd), wants[i])
+		assert.DeepEqual(t, buildVars(&cli.Context{Command: cmd}), wants[i])
 	}
 }
 
@@ -53,7 +52,7 @@ func TestInfoListsOptionsWithDefaults(t *testing.T) {
 	root := t.TempDir()
 	assert.NilError(t, os.WriteFile(filepath.Join(root, "demo.yaml"), []byte(_optionsPlay), 0o644))
 
-	out, err := clitest.Run(FeatureCmd, "", "info", "demo", "--root", root)
+	out, err := clitest.Run(Group, "", "info", "demo", "--root", root)
 	assert.NilError(t, err)
 	assert.Assert(t, strings.Contains(out, "  Options\n  packages         \"\"\n  version          10.0\n  skip_extensions  false\n"), out)
 	assert.Assert(t, !strings.Contains(out, "_internal"))
@@ -81,7 +80,6 @@ func TestStoreFallbacks(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			testutil.UseEnvFixture(t)
-			t.Cleanup(func() { testutil.ResetCommandFlags(FeatureCmd) })
 
 			root := t.TempDir()
 			assert.NilError(t, os.WriteFile(filepath.Join(root, "demo.yaml"), []byte(_optionsPlay), 0o644))
@@ -95,7 +93,7 @@ func TestStoreFallbacks(t *testing.T) {
 				args[i] = root
 			}
 
-			out, err := clitest.Run(FeatureCmd, "", args...)
+			out, err := clitest.Run(Group, "", args...)
 			if c.err != "" {
 				assert.ErrorContains(t, err, c.err)
 			} else {

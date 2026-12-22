@@ -25,11 +25,6 @@ import (
 	"github.com/kloudkit/ws-cli/internals/styles"
 )
 
-type Config struct {
-	Port int
-	Bind string
-}
-
 var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9._~+/-]+=*$`)
 
 type responseRecorder struct {
@@ -53,24 +48,8 @@ func (r *responseRecorder) Unwrap() http.ResponseWriter {
 	return r.ResponseWriter
 }
 
-func Listen(config Config) (net.Listener, error) {
-	return net.Listen("tcp", net.JoinHostPort(config.Bind, strconv.Itoa(config.Port)))
-}
-
-func Serve(config Config, handler http.Handler, w io.Writer, announce func(url string)) error {
-	listener, err := Listen(config)
-	if err != nil {
-		return err
-	}
-
-	return serve(listener, handler, w, announce)
-}
-
-func serve(listener net.Listener, handler http.Handler, w io.Writer, announce func(url string)) error {
-	announce(DisplayURL(listener.Addr()))
-	PrintStop(w)
-
-	return Handle(context.Background(), listener, handler, w)
+func Listen(bind string, port int) (net.Listener, error) {
+	return net.Listen("tcp", net.JoinHostPort(bind, strconv.Itoa(port)))
 }
 
 func Handle(ctx context.Context, listener net.Listener, handler http.Handler, w io.Writer) error {

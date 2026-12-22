@@ -85,8 +85,7 @@ func properties(t *testing.T, tool *sdk.Tool) []string {
 func annotatedTools(t *testing.T, c *cobra.Command) int {
 	t.Helper()
 
-	_, annotated, err := mcp.ParseSpec(c.Annotations)
-	assert.NilError(t, err, c.CommandPath())
+	_, annotated := mcp.SpecOf(c)
 
 	count := 0
 	if annotated && c.Runnable() && !c.Hidden {

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/testutil"
 	"github.com/spf13/cobra"
 	"gotest.tools/v3/assert"
@@ -23,8 +24,13 @@ func useReference(t *testing.T, withoutMcp bool) {
 	}
 }
 
-func leaf(use string, annotations map[string]string) *cobra.Command {
-	return &cobra.Command{Use: use, Short: "Short " + use, Annotations: annotations, RunE: func(*cobra.Command, []string) error { return nil }}
+func leaf(use string, specs ...Spec) *cobra.Command {
+	cmd := &cobra.Command{Use: use, Short: "Short " + use, RunE: func(*cobra.Command, []string) error { return nil }}
+	for _, spec := range specs {
+		Expose(cmd, spec)
+	}
+
+	return cmd
 }
 
 func group(use string, children ...*cobra.Command) *cobra.Command {
@@ -34,17 +40,10 @@ func group(use string, children ...*cobra.Command) *cobra.Command {
 	return cmd
 }
 
-func read(extra ...string) map[string]string {
-	annotations := map[string]string{AnnotationAccess: string(Read)}
-	for i := 0; i+1 < len(extra); i += 2 {
-		annotations[extra[i]] = extra[i+1]
-	}
-
-	return annotations
-}
+func read(flags ...string) Spec { return Spec{Access: Read, Flags: flags} }
 
 func syntheticTree() *cobra.Command {
-	logs := leaf("logs", read(AnnotationFlags, "tail,level"))
+	logs := leaf("logs", read("tail", "level"))
 	logs.Flags().Bool("follow", false, "Follow the log")
 	logs.Flags().Int("tail", 0, "Lines from the end")
 	logs.Flags().String("level", "", "Level filter")
@@ -52,13 +51,13 @@ func syntheticTree() *cobra.Command {
 	reap := leaf("reap <zip>", read())
 	reap.Hidden = true
 
-	open := leaf("open <file>", map[string]string{AnnotationAccess: string(Write)})
+	open := leaf("open <file>", Spec{Access: Write})
 	open.Long = "Open a file in the editor."
 
 	return group("ws-cli",
-		group("info", leaf("version", read()), leaf("env", nil)),
+		group("info", leaf("version", read()), leaf("env")),
 		group("editor", leaf("list", read()), open, reap),
-		group("feature", leaf("store", read(AnnotationWhen, "features.stores"))),
+		group("feature", leaf("store", Spec{Access: Read, When: []config.Condition{{Group: "features", Prop: "stores"}}})),
 		group("show", leaf("env <KEY>", read()), group("path", leaf("vscode-settings", read()))),
 		logs,
 	)
@@ -139,7 +138,7 @@ func TestBuildTools(t *testing.T) {
 		assert.NilError(t, err)
 		assert.Assert(t, !strings.Contains(string(tools[0].Schema()), "since"))
 
-		logs.Annotations[AnnotationFlags] = "tail,level,since"
+		Expose(logs, read("tail", "level", "since"))
 		tools, _, err = BuildTools(root, Settings{Tools: []string{"logs"}})
 		assert.NilError(t, err)
 		assert.Assert(t, strings.Contains(string(tools[0].Schema()), `"since"`))
@@ -148,7 +147,7 @@ func TestBuildTools(t *testing.T) {
 	t.Run("Rejects", func(t *testing.T) {
 		useReference(t, false)
 
-		slice := leaf("slice", read(AnnotationFlags, "items"))
+		slice := leaf("slice", read("items"))
 		slice.Flags().StringSlice("items", nil, "Items")
 
 		cases := map[string]struct {
@@ -156,21 +155,13 @@ func TestBuildTools(t *testing.T) {
 			want string
 		}{
 			"DuplicateName":   {group("ws-cli", group("a-b", leaf("c", read())), group("a", leaf("b-c", read()))), "tool name [a_b_c] is already taken"},
-			"UnknownFlag":     {group("ws-cli", leaf("logs", read(AnnotationFlags, "tail"))), "unknown flag [tail]"},
+			"UnknownFlag":     {group("ws-cli", leaf("logs", read("tail"))), "unknown flag [tail]"},
 			"UnsupportedFlag": {group("ws-cli", slice), "cannot expose flag [items] of type stringSlice"},
 			"RepeatedFlag": {group("ws-cli", func() *cobra.Command {
-				c := leaf("x", read(AnnotationFlags, "n,n"))
+				c := leaf("x", read("n", "n"))
 				c.Flags().Int("n", 0, "")
 				return c
 			}()), "names flag [n] twice"},
-			"BadAccess":     {group("ws-cli", leaf("x", map[string]string{AnnotationAccess: "admin"})), `must be "read" or "write"`},
-			"MalformedTerm": {group("ws-cli", leaf("x", read(AnnotationWhen, "features"))), `malformed term "features"`},
-			"StrayOption":   {group("ws-cli", leaf("x", map[string]string{AnnotationFlags: "tail"})), "needs [mcp]"},
-			"MalformedOnAFilteredTool": {group("ws-cli", func() *cobra.Command {
-				c := leaf("x", read(AnnotationWhen, "!!a.b"))
-				c.Annotations[AnnotationAccess] = "write"
-				return c
-			}()), `malformed term "!!a.b"`},
 		}
 
 		for name, tc := range cases {
@@ -205,7 +196,7 @@ func TestBuildTools(t *testing.T) {
 	t.Run("PersistentFlag", func(t *testing.T) {
 		useReference(t, false)
 
-		root := group("ws-cli", group("editor", leaf("list", read(AnnotationFlags, "raw"))))
+		root := group("ws-cli", group("editor", leaf("list", read("raw"))))
 		editor, _, _ := root.Find([]string{"editor"})
 		editor.PersistentFlags().Bool("raw", false, "Raw output")
 

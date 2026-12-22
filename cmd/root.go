@@ -23,52 +23,48 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var rootCmd = &cobra.Command{
-	Use:           "ws-cli",
-	Short:         "⚡ CLI companion to charge the workspace batteries",
-	Long:          "The workspace command-line companion. Groups helpers for inspecting the running workspace, managing settings and secrets, driving the editor, and serving local assets. The startup scripts call most of them, and you can run any of them in the terminal.",
-	Version:       info.Version(),
-	Aliases:       []string{"ws"},
-	SilenceErrors: true,
-	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-		styles.WrapOutput(cmd)
+var group = cli.Group{
+	Use:     "ws-cli",
+	Short:   "⚡ CLI companion to charge the workspace batteries",
+	Long:    "The workspace command-line companion. Groups helpers for inspecting the running workspace, managing settings and secrets, driving the editor, and serving local assets. The startup scripts call most of them, and you can run any of them in the terminal.",
+	Aliases: []string{"ws"},
+	Before: func(ctx *cli.Context) error {
+		styles.WrapOutput(ctx.Command)
 
 		return config.Bootstrap()
+	},
+	Commands: []cli.Node{
+		clip.Group,
+		editor.Group,
+		feature.Group,
+		port.Group,
+		serve.Group,
+		show.Group,
+		template.Group,
+		info.Group,
+		log.Group,
+		logs.Command,
+		secrets.Group,
+		seed.Group,
 	},
 }
 
 func RootCmd() *cobra.Command {
-	return rootCmd
+	root := group.Build()
+	root.Version = info.Version()
+	root.SilenceErrors = true
+
+	return root
 }
 
 func Execute() {
-	ctx := context.Background()
+	err := cli.Execute(func() error {
+		return fang.Execute(context.Background(), RootCmd(),
+			fang.WithColorSchemeFunc(styles.FrappeColorScheme),
+			fang.WithVersion(info.Version()),
+			fang.WithoutManpage(),
+		)
+	})
 
-	fangOptions := []fang.Option{
-		fang.WithColorSchemeFunc(styles.FrappeColorScheme),
-		fang.WithVersion(info.Version()),
-		fang.WithoutManpage(),
-	}
-
-	if code := cli.ExitCode(fang.Execute(ctx, rootCmd, fangOptions...)); code != 0 {
-		os.Exit(code)
-	}
-}
-
-func init() {
-	rootCmd.SetFlagErrorFunc(cli.FlagError)
-	rootCmd.AddCommand(
-		clip.ClipCmd,
-		editor.EditorCmd,
-		feature.FeatureCmd,
-		port.PortCmd,
-		serve.ServeCmd,
-		show.ShowCmd,
-		template.TemplateCmd,
-		info.InfoCmd,
-		log.LogCmd,
-		logs.LogsCmd,
-		secrets.SecretsCmd,
-		seed.SeedCmd,
-	)
+	os.Exit(cli.ExitCode(err))
 }

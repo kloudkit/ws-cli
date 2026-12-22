@@ -24,8 +24,8 @@ var (
 	ProcDir      = "/proc"
 	EditorDir    = "/usr/lib/workspace"
 	EditorPort   = func() int {
-		port, _ := config.ResolveInt("server", "port")
-		return int(port)
+		port, _ := config.Load().Int("server.port")
+		return port
 	}
 )
 
@@ -212,26 +212,12 @@ func decodeAddress(raw string) (string, int, bool) {
 	return net.IP(bytes).String(), int(port), true
 }
 
-func decode[T any](body []byte, err error, what string) (T, error) {
-	var zero, value T
-	if err != nil {
-		return zero, err
-	}
-
-	if err := json.Unmarshal(body, &value); err != nil {
-		return zero, fmt.Errorf("error reading %s: %w", what, err)
-	}
-
-	return value, nil
-}
-
 func List() (Listing, error) {
-	body, err := wsnet.SessionCall(http.MethodGet, "/ports", nil)
-	return decode[Listing](body, err, "the public ports")
+	return wsnet.SessionCall[Listing](http.MethodGet, "/ports", nil, "the public ports")
 }
 
 func Unshare(port int) error {
-	_, err := wsnet.SessionCall(http.MethodPost, "/ports/unshare", map[string]any{"port": port, "source": Self()})
+	_, err := wsnet.SessionCall[json.RawMessage](http.MethodPost, "/ports/unshare", map[string]any{"port": port, "source": Self()}, "the workspace server's answer")
 	return err
 }
 
@@ -273,11 +259,9 @@ func Hold(ctx context.Context, port int, onShared func(Event)) (string, error) {
 }
 
 func Tab() ([]TabPort, error) {
-	body, err := wsnet.SendEnvelope("", map[string]any{"type": "portList"})
-	return decode[[]TabPort](body, err, "the editor's Ports tab")
+	return wsnet.Call[[]TabPort]("", "portList", nil, wsnet.AnswerWait, "the editor's Ports tab")
 }
 
 func Clear() (Cleared, error) {
-	body, err := wsnet.SendEnvelope("", map[string]any{"type": "portClear"})
-	return decode[Cleared](body, err, "the editor's answer")
+	return wsnet.Call[Cleared]("", "portClear", nil, wsnet.AnswerWait, "the editor's answer")
 }

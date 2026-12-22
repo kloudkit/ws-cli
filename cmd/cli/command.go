@@ -1,0 +1,181 @@
+package cli
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/kloudkit/ws-cli/internals/config"
+	"github.com/kloudkit/ws-cli/internals/mcp"
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+)
+
+type Node interface {
+	Build() *cobra.Command
+}
+
+type Command struct {
+	Use        string
+	Since      string
+	Short      string
+	Long       string
+	Aliases    []string
+	SuggestFor []string
+	Examples   Examples
+	Flags      Flags
+	Exclusive  [][]string
+	Args       cobra.PositionalArgs
+	MCP        *Tool
+	Hidden     bool
+	Raw        bool
+	Run        func(*Context) error
+	Result     func(*Context) (Result, error)
+}
+
+func (c Command) Build() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:         c.Use,
+		Short:       c.Short,
+		Long:        c.Long,
+		Aliases:     c.Aliases,
+		SuggestFor:  c.SuggestFor,
+		Example:     c.Examples.String(),
+		Annotations: since(c.Since),
+		Hidden:      c.Hidden,
+		Args:        c.Args,
+	}
+
+	if cmd.Args == nil {
+		cmd.Args = argsFor(c.Use)
+	}
+
+	run := c.Run
+	if c.Result != nil {
+		run = func(ctx *Context) error { return present(ctx, c.Result) }
+	}
+
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		config.SetDeprecationWriter(cmd.ErrOrStderr())
+
+		return settle(run(&Context{Command: cmd, Args: args}))
+	}
+
+	flags := c.Flags
+	if c.Raw {
+		flags = append(flags[:len(flags):len(flags)], Bool("raw", "Output raw value without styling"))
+	}
+
+	flags.register(cmd.Flags())
+
+	for _, names := range c.Exclusive {
+		cmd.MarkFlagsMutuallyExclusive(names...)
+	}
+
+	if c.MCP != nil {
+		mcp.Expose(cmd, c.MCP.spec(flags))
+	}
+
+	return cmd
+}
+
+type Group struct {
+	Use        string
+	Since      string
+	Short      string
+	Long       string
+	Aliases    []string
+	SuggestFor []string
+	Examples   Examples
+	Before     func(*Context) error
+	Commands   []Node
+}
+
+func init() { cobra.EnableTraverseRunHooks = true }
+
+func (g Group) Build() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:                        g.Use,
+		Short:                      g.Short,
+		Long:                       g.Long,
+		Aliases:                    g.Aliases,
+		SuggestFor:                 g.SuggestFor,
+		Example:                    g.Examples.String(),
+		Annotations:                since(g.Since),
+		SuggestionsMinimumDistance: 2,
+		Args:                       groupArgs,
+		RunE:                       func(*cobra.Command, []string) error { return nil },
+	}
+
+	cmd.SetFlagErrorFunc(flagError)
+
+	if g.Before != nil {
+		cmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
+			return g.Before(&Context{Command: cmd, Args: args})
+		}
+	}
+
+	for _, child := range g.Commands {
+		cmd.AddCommand(child.Build())
+	}
+
+	return cmd
+}
+
+func groupArgs(cmd *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return pflag.ErrHelp
+	}
+
+	return unknownCommand(cmd, args[0])
+}
+
+func unknownCommand(cmd *cobra.Command, name string) error {
+	hint := ""
+	if suggestions := cmd.SuggestionsFor(name); len(suggestions) > 0 {
+		hint = "\n\nDid you mean this?\n\t" + strings.Join(suggestions, "\n\t")
+	}
+
+	return fmt.Errorf("unknown command %q for %q%s", name, cmd.CommandPath(), hint)
+}
+
+func flagError(cmd *cobra.Command, err error) error {
+	if args := cmd.Flags().Args(); cmd.HasSubCommands() && len(args) > 0 {
+		return unknownCommand(cmd, args[0])
+	}
+
+	return err
+}
+
+func argsFor(use string) cobra.PositionalArgs {
+	required, optional, many := 0, 0, strings.Contains(use, "...")
+
+	for _, word := range strings.Fields(use) {
+		switch word[0] {
+		case '<':
+			required++
+		case '[':
+			optional++
+		}
+	}
+
+	switch {
+	case many:
+		return cobra.MinimumNArgs(required)
+	case optional > 0 && required > 0:
+		return cobra.RangeArgs(required, required+optional)
+	case optional > 0:
+		return cobra.MaximumNArgs(optional)
+	case required > 0:
+		return cobra.ExactArgs(required)
+	}
+
+	return cobra.NoArgs
+}
+
+func since(version string) map[string]string {
+	if version == "" {
+		return nil
+	}
+
+	return map[string]string{"since": version}
+}

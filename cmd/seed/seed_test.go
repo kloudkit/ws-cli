@@ -13,7 +13,7 @@ import (
 )
 
 func run(t *testing.T, args ...string) (string, error) {
-	return clitest.Run(SeedCmd, "", args...)
+	return clitest.Run(Group, "", args...)
 }
 
 func source(t *testing.T, manifest string, files ...string) string {

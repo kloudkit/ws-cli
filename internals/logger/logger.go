@@ -81,7 +81,9 @@ func Names() []string {
 func Path(name string) (string, error) {
 	for _, log := range logFiles {
 		if log.name == name {
-			return filepath.Join(config.MustResolve("logging", "dir"), log.file), nil
+			dir, err := config.Load().String("logging.dir")
+
+			return filepath.Join(dir, log.file), err
 		}
 	}
 

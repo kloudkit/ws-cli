@@ -35,7 +35,6 @@ func TestHelperProcess(t *testing.T) {
 	useHelperPaths()
 
 	os.Args = append([]string{"ws-cli"}, strings.Split(args, "\x1f")...)
-	cmd.RootCmd().SetArgs(os.Args[1:])
 	cmd.Execute()
 	os.Exit(0)
 }
@@ -128,7 +127,7 @@ func (w *workspace) command(args ...string) *exec.Cmd {
 }
 
 var pipedCommands = [][]string{
-	{"info", "version", "--all"},
+	{"info", "version"},
 	{"info", "env"},
 	{"info", "metrics"},
 	{"info", "uptime"},

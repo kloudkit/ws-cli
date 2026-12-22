@@ -257,15 +257,15 @@ func BuildRegistry(collectors []string) (*RegistryResult, error) {
 }
 
 func DefaultPort() int {
-	port, err := config.ResolveInt("metrics", "port")
+	port, err := config.Load().Int("metrics.port")
 	if err != nil {
 		return 9100
 	}
-	return int(port)
+	return port
 }
 
 func DefaultCollectors() []string {
-	envCollectors, _ := config.Resolve("metrics", "collectors")
+	envCollectors, _ := config.Load().String("metrics.collectors")
 	return strings.Fields(envCollectors)
 }
 

@@ -44,7 +44,7 @@ func resolveVars() Vars {
 		vars.User = u.Username
 	}
 
-	vars.ServerRoot, _ = config.Resolve("server", "root")
+	vars.ServerRoot, _ = config.Load().String("server.root")
 
 	return vars
 }
@@ -95,7 +95,7 @@ func renderTemplate(content []byte, vars Vars, secret func(string) ([]byte, erro
 
 func ResolveSource(flag string, explicit bool) (string, error) {
 	if flag == "" {
-		resolved, err := config.Resolve("seed", "source")
+		resolved, err := config.Load().String("seed.source")
 		if err != nil {
 			return "", err
 		}

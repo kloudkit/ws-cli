@@ -1,7 +1,6 @@
 package editor
 
 import (
-	"bytes"
 	"encoding/json"
 	"strings"
 	"time"
@@ -85,79 +84,52 @@ func NormalizePath(path string) string {
 	return path
 }
 
-func DecodeTabs(body []byte) ([]Tab, error) {
-	var tabs []Tab
-	if err := json.Unmarshal(body, &tabs); err != nil {
-		return nil, err
-	}
-
+func Tabs() ([]Tab, error) {
+	tabs, err := net.Call[[]Tab]("", "editorList", nil, net.AnswerWait, "the open tabs")
 	for i := range tabs {
 		tabs[i].Path = NormalizePath(tabs[i].Path)
 	}
 
-	return tabs, nil
+	return tabs, err
 }
 
-func DecodeSelection(body []byte) (*Selection, error) {
-	var selection Selection
-	if err := json.Unmarshal(body, &selection); err != nil {
-		return nil, err
+func Selected() (*Selection, error) {
+	selection, err := net.Call[*Selection]("", "editorSelection", nil, net.AnswerWait, "the selection")
+	if selection != nil {
+		selection.Path = NormalizePath(selection.Path)
 	}
 
-	selection.Path = NormalizePath(selection.Path)
-
-	return &selection, nil
+	return selection, err
 }
 
-func FetchDiagnostics(uri string) ([]byte, error) {
-	envelope := map[string]any{"type": "diagnostics"}
+func Diagnostics(uri string) ([]DiagnosticFile, error) {
+	request := map[string]string{}
 	if uri != "" {
-		envelope["uri"] = uri
+		request["uri"] = uri
 	}
 
-	return fetch(envelope)
+	return net.Call[[]DiagnosticFile]("", "diagnostics", request, net.AnswerWait, "the diagnostics")
 }
-
-func FetchEditors() ([]byte, error) {
-	return fetch(map[string]any{"type": "editorList"})
-}
-
-func FetchSelection() ([]byte, error) {
-	return fetch(map[string]any{"type": "editorSelection"})
-}
-
-const AnswerWait = 3 * time.Second
 
 func Open(req OpenRequest, wait time.Duration) error {
-	_, err := fetchWithin(req.Path, struct {
-		Type string `json:"type"`
-		OpenRequest
-	}{"editorOpen", req}, wait)
-
-	return err
+	return net.Send(req.Path, "editorOpen", req, wait)
 }
 
 func Reveal(path string, wait time.Duration) error {
-	_, err := fetchWithin(path, map[string]any{"type": "editorReveal", "path": path}, wait)
-	return err
+	return net.Send(path, "editorReveal", map[string]string{"path": path}, wait)
 }
 
 func OpenTerminal(req TerminalRequest, wait time.Duration) error {
-	_, err := fetchWithin(req.Cwd, struct {
-		Type string `json:"type"`
-		TerminalRequest
-	}{"editorTerminal", req}, wait)
-
-	return err
+	return net.Send(req.Cwd, "editorTerminal", req, wait)
 }
 
 var DownloadWait = 310 * time.Second
 
-func Download(window, path string) ([]byte, error) {
-	return fetchWithin(window, map[string]any{"type": "editorDownload", "path": path}, DownloadWait)
+func Download(window, path string) (DownloadResult, error) {
+	return net.Call[DownloadResult](window, "editorDownload", map[string]string{"path": path}, DownloadWait, "the download answer")
 }
 
-func Notify(req NotifyRequest) ([]byte, error) {
+func Notify(req NotifyRequest) (json.RawMessage, error) {
 	wait := time.Duration(0)
 	if req.Timeout == nil {
 		wait = 35 * time.Second
@@ -165,25 +137,5 @@ func Notify(req NotifyRequest) ([]byte, error) {
 		wait = time.Duration(*req.Timeout+5) * time.Second
 	}
 
-	return fetchWithin("", struct {
-		Type string `json:"type"`
-		NotifyRequest
-	}{"notify", req}, wait)
-}
-
-func fetch(envelope any) ([]byte, error) {
-	return fetchWithin("", envelope, AnswerWait)
-}
-
-func fetchWithin(filePath string, envelope any, wait time.Duration) ([]byte, error) {
-	body, err := net.SendEnvelopeWithin(filePath, envelope, wait)
-	if err != nil {
-		return nil, err
-	}
-
-	if string(bytes.TrimSpace(body)) == "null" {
-		return nil, nil
-	}
-
-	return body, nil
+	return net.Call[json.RawMessage]("", "notify", req, wait, "the notification answer")
 }

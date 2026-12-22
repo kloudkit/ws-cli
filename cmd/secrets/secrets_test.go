@@ -14,7 +14,7 @@ import (
 
 func run(t *testing.T, stdin string, args ...string) string {
 	t.Helper()
-	out, err := clitest.Run(SecretsCmd, stdin, args...)
+	out, err := clitest.Run(Group, stdin, args...)
 	assert.NilError(t, err)
 
 	return out
@@ -78,7 +78,7 @@ func TestErrors(t *testing.T) {
 	for want, args := range cases {
 		t.Setenv("WS_SECRETS_MASTER_KEY", "")
 		t.Setenv("WS__INTERNAL_SECRETS_ROOT", t.TempDir())
-		_, err := clitest.Run(SecretsCmd, "", args...)
+		_, err := clitest.Run(Group, "", args...)
 		assert.ErrorContains(t, err, want)
 	}
 }

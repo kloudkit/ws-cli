@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kloudkit/ws-cli/internals/config"
+	"github.com/kloudkit/ws-cli/internals/mcp"
 	"github.com/spf13/cobra"
 	"gotest.tools/v3/assert"
 )
@@ -56,14 +58,20 @@ func TestSerializeSortsChildrenAndOmitsHidden(t *testing.T) {
 }
 
 func TestSerializeMcp(t *testing.T) {
-	logs := leaf("logs", map[string]string{"mcp": "read", "mcp.flags": "tail,level", "mcp.when": "features.stores, !ai.mcp_allow_write"})
+	logs := leaf("logs", nil)
+	mcp.Expose(logs, mcp.Spec{Access: mcp.Read, Flags: []string{"tail", "level"}, When: []config.Condition{
+		{Group: "features", Prop: "stores"}, {Group: "ai", Prop: "mcp_allow_write", Negated: true},
+	}})
 	logs.Flags().Int("tail", 0, "Lines")
 	logs.Flags().String("level", "", "Level")
 
-	annotatedGroup := &cobra.Command{Use: "path", Annotations: map[string]string{"mcp": "read"}}
-	annotatedGroup.AddCommand(leaf("vscode-settings", map[string]string{"mcp": "write"}))
+	settings := leaf("vscode-settings", nil)
+	mcp.Expose(settings, mcp.Spec{Access: mcp.Write})
 
-	rendered := serialize(t, &cobra.Command{Use: "demo"}, logs, annotatedGroup, leaf("plain", nil))
+	path := &cobra.Command{Use: "path"}
+	path.AddCommand(settings)
+
+	rendered := serialize(t, &cobra.Command{Use: "demo"}, logs, path, leaf("plain", nil))
 
 	assert.Assert(t, strings.Contains(rendered, `      mcp:
         name: logs
@@ -80,16 +88,4 @@ func TestSerializeMcp(t *testing.T) {
             access: write
 `), rendered)
 	assert.Equal(t, strings.Count(rendered, "mcp:"), 2, rendered)
-
-	for _, annotations := range []map[string]string{
-		{"mcp": "admin"},
-		{"mcp": "read", "mcp.when": "features"},
-		{"mcp.flags": "tail"},
-	} {
-		root := &cobra.Command{Use: "demo"}
-		root.AddCommand(leaf("broken", annotations))
-
-		_, err := Serialize(root)
-		assert.ErrorContains(t, err, "demo broken: annotation [mcp")
-	}
 }

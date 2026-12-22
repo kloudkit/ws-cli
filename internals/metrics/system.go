@@ -104,7 +104,10 @@ func GetWorkspaceSummary(includeGPU bool) (*WorkspaceSummary, error) {
 }
 
 func GetDiskStats() (*DiskStats, error) {
-	path := config.MustResolve("server", "root")
+	path, err := config.Load().String("server.root")
+	if err != nil {
+		return nil, err
+	}
 
 	var stat syscall.Statfs_t
 	if err := syscall.Statfs(path, &stat); err != nil {

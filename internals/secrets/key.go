@@ -60,7 +60,7 @@ func ResolveMasterKey(flagValue string) ([]byte, error) {
 		return parseKey(flagValue)
 	}
 
-	if val, _ := config.Resolve("secrets", "master_key"); val != "" {
+	if val, _ := config.Load().String("secrets.master_key"); val != "" {
 		return parseKey(val)
 	}
 

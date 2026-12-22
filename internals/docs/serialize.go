@@ -1,7 +1,6 @@
 package docs
 
 import (
-	"fmt"
 	"path/filepath"
 
 	"github.com/kloudkit/ws-cli/internals/mcp"
@@ -39,15 +38,10 @@ type Command struct {
 }
 
 func Serialize(root *cobra.Command) ([]byte, error) {
-	command, err := walk(root)
-	if err != nil {
-		return nil, err
-	}
-
-	return yaml.Marshal(command)
+	return yaml.Marshal(walk(root))
 }
 
-func walk(c *cobra.Command) (Command, error) {
+func walk(c *cobra.Command) Command {
 	command := Command{
 		Name:        c.CommandPath(),
 		Since:       c.Annotations["since"],
@@ -62,16 +56,11 @@ func walk(c *cobra.Command) (Command, error) {
 		command.Since = ""
 	}
 
-	spec, annotated, err := mcp.ParseSpec(c.Annotations)
-	if err != nil {
-		return Command{}, fmt.Errorf("%s: %w", c.CommandPath(), err)
-	}
-
 	if !c.HasSubCommands() && c.Runnable() {
 		command.Usage = c.UseLine()
 	}
 
-	if annotated && c.Runnable() {
+	if spec, exposed := mcp.SpecOf(c); exposed {
 		command.MCP = &MCP{Name: mcp.ToolName(c), Access: string(spec.Access), Flags: spec.Flags}
 		for _, term := range spec.When {
 			command.MCP.When = append(command.MCP.When, term.String())
@@ -101,13 +90,8 @@ func walk(c *cobra.Command) (Command, error) {
 			continue
 		}
 
-		nested, err := walk(child)
-		if err != nil {
-			return Command{}, err
-		}
-
-		command.Commands = append(command.Commands, nested)
+		command.Commands = append(command.Commands, walk(child))
 	}
 
-	return command, nil
+	return command
 }

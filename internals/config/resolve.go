@@ -88,51 +88,6 @@ func ResetWarnedAliases() {
 	warnedAliases.Clear()
 }
 
-func Resolve(group, prop string) (string, error) {
-	return ResolveKey(RuntimeKey(group, prop))
-}
-
-func ResolveInt(group, prop string) (int64, error) {
-	v, err := Resolve(group, prop)
-	if err != nil {
-		return 0, err
-	}
-	return ParseInt(v)
-}
-
-func ResolveKey(runtimeKey string) (string, error) {
-	value, _, err := ResolveKeyWithSource(runtimeKey)
-	return value, err
-}
-
-func LookupProperty(runtimeKey string) (Property, bool, error) {
-	ref, err := LoadEnvReference()
-	if err != nil {
-		return Property{}, false, err
-	}
-	prop, ok := ref.Properties[runtimeKey]
-	return prop, ok, nil
-}
-
-func ResolveKeyWithSource(runtimeKey string) (string, ResolveSource, error) {
-	ref, refErr := LoadEnvReference()
-	value, source, err := resolveValueAndSource(ref, refErr, runtimeKey)
-	if err != nil {
-		return value, source, err
-	}
-	if ref != nil {
-		if prop, ok := ref.Properties[runtimeKey]; ok {
-			if prop.Type == "path" && source != SourceEnvFile && source != SourceSecretFileDefault {
-				value = path.ExpandHome(value)
-			}
-			if err := prop.Validate(value); err != nil {
-				return value, source, err
-			}
-		}
-	}
-	return value, source, nil
-}
-
 func resolveValueAndSource(ref *EnvReference, refErr error, runtimeKey string) (string, ResolveSource, error) {
 	raw := env.String(runtimeKey)
 	if refErr != nil {
@@ -179,37 +134,6 @@ func resolveValueAndSource(ref *EnvReference, refErr error, runtimeKey string) (
 		return *prop.Default, SourceDefault, nil
 	}
 	return "", SourceDefault, nil
-}
-
-func MustResolve(group, prop string) string {
-	runtimeKey := RuntimeKey(group, prop)
-	v, err := ResolveKey(runtimeKey)
-	if err != nil {
-		panic(fmt.Sprintf("config: %s: %v", runtimeKey, err))
-	}
-	return v
-}
-
-func ResolveListKey(runtimeKey, override string) ([]string, error) {
-	ref, err := LoadEnvReference()
-	if err != nil {
-		return nil, err
-	}
-	prop, hasProp := ref.Properties[runtimeKey]
-	delim := override
-	if delim == "" {
-		delim = prop.Delimiter
-	}
-	raw, _, err := resolveValueAndSource(ref, nil, runtimeKey)
-	if err != nil {
-		return nil, err
-	}
-	if hasProp {
-		if err := prop.Validate(raw); err != nil {
-			return nil, err
-		}
-	}
-	return ParseList(raw, delim), nil
 }
 
 func Check(preferred, deprecated string) CheckState {

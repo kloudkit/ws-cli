@@ -2,6 +2,7 @@ package serve
 
 import (
 	"bytes"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -36,18 +37,11 @@ func TestServeTakenPort(t *testing.T) {
 		{[]string{"metrics", "--collectors", "workspace", "--token=file:"}, "requires a path"},
 		{[]string{"metrics", "--collectors", "bogus,workspace"}, "address already in use"},
 	} {
-		testutil.ResetCommandFlags(ServeCmd)
-
-		var out bytes.Buffer
-		ServeCmd.SetOut(&out)
-		ServeCmd.SetErr(&out)
-		ServeCmd.SetArgs(append(c.args, "--bind", "127.0.0.1", "--port", port))
-
-		err := ServeCmd.Execute()
+		out, err := clitest.Run(Group, "", append(c.args, "--bind", "127.0.0.1", "--port", port)...)
 		assert.ErrorContains(t, err, c.want, c.args)
-		assert.Assert(t, !strings.Contains(err.Error()+out.String(), "abc"), c.args)
-		assert.Assert(t, !strings.Contains(out.String(), "Serving"))
-		assert.Equal(t, strings.Contains(out.String(), "Unknown collector 'bogus'"), strings.Contains(strings.Join(c.args, " "), "bogus"))
+		assert.Assert(t, !strings.Contains(err.Error()+out, "abc"), c.args)
+		assert.Assert(t, !strings.Contains(out, "Serving"))
+		assert.Equal(t, strings.Contains(out, "Unknown collector 'bogus'"), strings.Contains(strings.Join(c.args, " "), "bogus"))
 	}
 }
 
@@ -72,7 +66,7 @@ func TestServeMcpRefuses(t *testing.T) {
 		{[]string{"--stdio", "--port", port}, "[port stdio] were all set"},
 		{[]string{"--bind", "0.0.0.0"}, "unknown flag: --bind"},
 	} {
-		out, err := clitest.Run(ServeCmd, "", append([]string{"mcp"}, c.args...)...)
+		out, err := clitest.Run(Group, "", append([]string{"mcp"}, c.args...)...)
 		assert.ErrorContains(t, err, c.want, c.args)
 		assert.Assert(t, !strings.Contains(err.Error()+out, "abc"), c.args)
 		assert.Assert(t, !strings.Contains(out, "Press Ctrl+C"), c.args)
@@ -96,6 +90,15 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
+func start(out io.Writer, args ...string) error {
+	cmd := Group.Build()
+	cmd.SetOut(out)
+	cmd.SetErr(out)
+	cmd.SetArgs(args)
+
+	return cmd.Execute()
+}
+
 func TestServeAnnounces(t *testing.T) {
 	secret := filepath.Join(t.TempDir(), "token")
 	assert.NilError(t, os.WriteFile(secret, []byte("s3cr3t\n"), 0o600))
@@ -110,11 +113,7 @@ func TestServeAnnounces(t *testing.T) {
 		{args: []string{"metrics", "--collectors", "workspace", "--token=file:" + secret}, bearer: "s3cr3t"},
 	} {
 		out := &syncBuffer{}
-		testutil.ResetCommandFlags(ServeCmd)
-		ServeCmd.SetOut(out)
-		ServeCmd.SetArgs(append(c.args, "--bind", "127.0.0.1", "--port", "0"))
-
-		go func() { _ = ServeCmd.Execute() }()
+		go func() { _ = start(out, append(c.args, "--bind", "127.0.0.1", "--port", "0")...) }()
 
 		assert.Assert(t, poll(func() bool { return strings.Contains(out.String(), "Press Ctrl+C") }), out.String())
 
@@ -163,13 +162,8 @@ func TestServeShareConfinesAndEnds(t *testing.T) {
 	server := testutil.ServeShares(t, true)
 
 	out := &syncBuffer{}
-	testutil.ResetCommandFlags(ServeCmd)
-	ServeCmd.SetOut(out)
-	ServeCmd.SetErr(out)
-	ServeCmd.SetArgs([]string{"current", "--share", "--token", "--bind", "127.0.0.1", "--port", "0"})
-
 	finished := make(chan error, 1)
-	go func() { finished <- ServeCmd.Execute() }()
+	go func() { finished <- start(out, "current", "--share", "--token", "--bind", "127.0.0.1", "--port", "0") }()
 
 	assert.Assert(t, poll(func() bool { return strings.Contains(out.String(), "Press Ctrl+C") }), out.String())
 
@@ -204,12 +198,7 @@ func TestServeShareRefused(t *testing.T) {
 	t.Chdir(t.TempDir())
 	testutil.ServeRefusal(t, http.StatusForbidden, "public ports are off; set WS_SERVER_PROXY_ALLOW_PUBLIC=true to allow them")
 
-	testutil.ResetCommandFlags(ServeCmd)
-	out := &syncBuffer{}
-	ServeCmd.SetOut(out)
-	ServeCmd.SetErr(out)
-	ServeCmd.SetArgs([]string{"current", "--share", "--bind", "127.0.0.1", "--port", "0"})
-
-	assert.ErrorContains(t, ServeCmd.Execute(), "WS_SERVER_PROXY_ALLOW_PUBLIC")
-	assert.Assert(t, !strings.Contains(out.String(), "Press Ctrl+C"))
+	out, err := clitest.Run(Group, "", "current", "--share", "--bind", "127.0.0.1", "--port", "0")
+	assert.ErrorContains(t, err, "WS_SERVER_PROXY_ALLOW_PUBLIC")
+	assert.Assert(t, !strings.Contains(out, "Press Ctrl+C"))
 }

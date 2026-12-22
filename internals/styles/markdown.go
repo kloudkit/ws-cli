@@ -88,28 +88,31 @@ var MarkdownStyle = ansi.StyleConfig{
 	},
 }
 
-func RenderMarkdown(w io.Writer, src string) error {
+func PrintMarkdown(w io.Writer, src string) {
 	if strings.TrimSpace(src) == "" {
-		return nil
+		return
 	}
 
+	rendered, err := renderMarkdown(src)
+	if err != nil {
+		rendered = src
+	}
+
+	fmt.Fprintln(w, strings.Trim(rendered, "\n"))
+}
+
+func renderMarkdown(src string) (string, error) {
 	renderer, err := glamour.NewTermRenderer(glamour.WithStyles(MarkdownStyle))
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	rendered, err := renderer.Render(src)
-	if err != nil {
-		return err
-	}
 
-	rendered = trailingPad.ReplaceAllStringFunc(rendered, func(pad string) string {
+	return trailingPad.ReplaceAllStringFunc(rendered, func(pad string) string {
 		if strings.Contains(pad, "\x1b") {
 			return "\x1b[m"
 		}
 		return ""
-	})
-	_, err = io.WriteString(w, strings.Trim(rendered, "\n")+"\n")
-
-	return err
+	}), err
 }

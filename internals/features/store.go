@@ -25,7 +25,7 @@ var (
 )
 
 func Stores() ([]string, error) {
-	return config.ResolveListKey(config.RuntimeKey("features", "stores"), "")
+	return config.Load().List("features.stores", "")
 }
 
 func HasStores() bool {

@@ -50,7 +50,7 @@ func TestPrinters(t *testing.T) {
 		"Warning":        {func(b *bytes.Buffer) { PrintWarning(b, "Careful") }, "⚠ Careful\n"},
 		"Text":           {func(b *bytes.Buffer) { PrintText(b, "a\n\nb") }, "  a\n\n  b\n"},
 		"Code":           {func(b *bytes.Buffer) { PrintCode(b, "a: 1  \n\nb: 2\n", "", 9) }, "   9 │ a: 1\n  10 │\n  11 │ b: 2\n"},
-		"MarkdownEmpty":  {func(b *bytes.Buffer) { assert.NilError(t, RenderMarkdown(b, "   \n\n")) }, ""},
+		"MarkdownEmpty":  {func(b *bytes.Buffer) { PrintMarkdown(b, "   \n\n") }, ""},
 	}
 
 	for name, tc := range cases {
@@ -58,18 +58,18 @@ func TestPrinters(t *testing.T) {
 	}
 }
 
-func TestRenderMarkdown(t *testing.T) {
-	got := plain(func(b *bytes.Buffer) { assert.NilError(t, RenderMarkdown(b, "Accepts a **space-delimited** list.")) })
+func TestPrintMarkdown(t *testing.T) {
+	got := plain(func(b *bytes.Buffer) { PrintMarkdown(b, "Accepts a **space-delimited** list.") })
 
 	assert.Assert(t, strings.Contains(got, "space-delimited"))
 	assert.Assert(t, !strings.Contains(got, " \n"))
 }
 
-func TestRenderMarkdownKeepsTrailingReset(t *testing.T) {
+func TestPrintMarkdownKeepsTrailingReset(t *testing.T) {
 	t.Setenv("CLICOLOR_FORCE", "1")
 
 	var buf bytes.Buffer
-	assert.NilError(t, RenderMarkdown(NewWriter(&buf), "Port on which the web server listens."))
+	PrintMarkdown(NewWriter(&buf), "Port on which the web server listens.")
 
 	got := strings.TrimRight(buf.String(), "\n")
 	assert.Assert(t, strings.HasSuffix(got, "m") && strings.Contains(got[strings.LastIndex(got, "listens."):], "\x1b["), "%q", got)

@@ -35,7 +35,7 @@ func TestSessionSocketPath(t *testing.T) {
 	}
 }
 
-func TestSendEnvelopeResolvesViaRegistry(t *testing.T) {
+func TestSendResolvesViaRegistry(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_DATA_HOME", "")
@@ -61,14 +61,14 @@ func TestSendEnvelopeResolvesViaRegistry(t *testing.T) {
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	}))
 
-	got, err := net.SendEnvelope("/workspace/a.go", map[string]any{"type": "editorList"})
+	got, err := net.Call[map[string]bool]("/workspace/a.go", "editorList", nil, net.AnswerWait, "the reply")
 	assert.NilError(t, err)
-	assert.Equal(t, string(got), `{"ok":true}`)
+	assert.DeepEqual(t, got, map[string]bool{"ok": true})
 	assert.Equal(t, resolvedFilePath, "/workspace/a.go")
 	assert.Equal(t, gotType, "editorList")
 }
 
-func TestSendEnvelopePrefersHook(t *testing.T) {
+func TestSendPrefersHook(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	pipe := filepath.Join(t.TempDir(), "hook.sock")
 	t.Setenv("VSCODE_IPC_HOOK_CLI", pipe)
@@ -77,16 +77,28 @@ func TestSendEnvelopePrefersHook(t *testing.T) {
 		_, _ = w.Write([]byte("[]"))
 	}))
 
-	got, err := net.SendEnvelope("", map[string]any{"type": "editorList"})
-	assert.NilError(t, err)
-	assert.Equal(t, string(got), "[]")
+	assert.NilError(t, net.Send("", "editorList", nil, net.AnswerWait))
 }
 
-func TestSendEnvelopeNoEditorIsFriendly(t *testing.T) {
+func TestSendNoEditorIsFriendly(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", "")
 	t.Setenv("VSCODE_IPC_HOOK_CLI", "")
 
-	_, err := net.SendEnvelope("", map[string]any{"type": "editorList"})
-	assert.ErrorContains(t, err, "workspace editor")
+	assert.ErrorContains(t, net.Send("", "editorList", nil, net.AnswerWait), "workspace editor")
+}
+
+func TestCallReadsEveryAnswerShape(t *testing.T) {
+	for body, want := range map[string]string{"": "", "null": "", ` "text"`: "text"} {
+		testutil.StartIPC(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, body) }))
+
+		got, err := net.Call[string]("", "clipboardRead", nil, net.AnswerWait, "the clipboard")
+		assert.NilError(t, err)
+		assert.Equal(t, got, want)
+	}
+
+	testutil.StartIPC(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "{") }))
+
+	_, err := net.Call[string]("", "clipboardRead", nil, net.AnswerWait, "the clipboard")
+	assert.ErrorContains(t, err, "error reading the clipboard")
 }

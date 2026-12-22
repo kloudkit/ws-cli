@@ -2,7 +2,6 @@ package editor
 
 import (
 	"archive/zip"
-	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/cmd/clitest"
 	"github.com/kloudkit/ws-cli/internals/config"
 	editoripc "github.com/kloudkit/ws-cli/internals/editor"
@@ -46,15 +46,16 @@ func TestNotifyValidation(t *testing.T) {
 		"{not json":                     "invalid JSON on stdin",
 		`{"detail": "no message here"}`: `requires a JSON payload with a "message"`,
 	} {
-		notifyCmd.SetIn(strings.NewReader(payload))
-		assert.ErrorContains(t, notifyCmd.RunE(notifyCmd, nil), want)
+		_, err := clitest.Run(notifyCmd, payload)
+		assert.ErrorContains(t, err, want)
 	}
 }
 
-func TestPersistentPreRunEBlocksSSH(t *testing.T) {
+func TestEditorIsBlockedOverSSH(t *testing.T) {
 	t.Setenv("SSH_CONNECTION", "1.2.3.4 51000 5.6.7.8 22")
 
-	assert.ErrorContains(t, EditorCmd.PersistentPreRunE(EditorCmd, nil), "SSH")
+	_, err := clitest.Run(Group, "", "list")
+	assert.ErrorContains(t, err, "SSH")
 }
 
 func TestParseSelection(t *testing.T) {
@@ -78,7 +79,7 @@ func TestPathCommandsRejectMissingPath(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "absent.iso")
 
 	for _, command := range []string{"download", "reveal"} {
-		_, err := clitest.Run(EditorCmd, "", command, missing)
+		_, err := clitest.Run(Group, "", command, missing)
 		assert.ErrorContains(t, err, missing+": no such file or directory")
 	}
 }
@@ -89,7 +90,7 @@ func TestTerminalNeedsDirectory(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "file.txt")
 	assert.NilError(t, os.WriteFile(file, nil, 0o600))
 
-	_, err := clitest.Run(EditorCmd, "", "terminal", "--cwd", file)
+	_, err := clitest.Run(Group, "", "terminal", "--cwd", file)
 	assert.ErrorContains(t, err, file+": not a directory")
 }
 
@@ -97,7 +98,7 @@ func TestOpenModalExcludesTabFlags(t *testing.T) {
 	testutil.FakeWorkspace(t)
 
 	for _, other := range []string{"--new-window", "--reuse-window", "--preview"} {
-		_, err := clitest.Run(EditorCmd, "", "open", "README.md", "--modal", other)
+		_, err := clitest.Run(Group, "", "open", "README.md", "--modal", other)
 		assert.ErrorContains(t, err, "none of the others can be")
 	}
 }
@@ -112,13 +113,13 @@ func TestTimeoutBoundsTheWaitForTheEditor(t *testing.T) {
 	dir := t.TempDir()
 
 	for _, args := range [][]string{{"open", "README.md"}, {"reveal", dir}, {"terminal", "--cwd", dir}} {
-		_, err := clitest.Run(EditorCmd, "", append(args, "--timeout", "100ms")...)
+		_, err := clitest.Run(Group, "", append(args, "--timeout", "100ms")...)
 		assert.Error(t, err, "the workspace editor did not answer within 100ms", args[0])
 
-		_, err = clitest.Run(EditorCmd, "", append(args, "--timeout", "2s")...)
+		_, err = clitest.Run(Group, "", append(args, "--timeout", "2s")...)
 		assert.NilError(t, err, args[0])
 
-		_, err = clitest.Run(EditorCmd, "", append(args, "--timeout", "0s")...)
+		_, err = clitest.Run(Group, "", append(args, "--timeout", "0s")...)
 		assert.Error(t, err, "--timeout must be positive, got 0s", args[0])
 	}
 }
@@ -128,20 +129,12 @@ const waiting = "  Waiting for you to confirm the download in the editor…\n"
 func runEditor(t *testing.T, stdin string, args ...string) (stdout, stderr string, code int, err error) {
 	t.Helper()
 
-	original := osExit
-	osExit = func(c int) { code = c }
-	t.Cleanup(func() { osExit = original })
+	stdout, stderr, err = clitest.Split(Group, stdin, args...)
+	if code = cli.ExitCode(err); errors.As(err, new(cli.ExitError)) {
+		err = nil
+	}
 
-	testutil.ResetCommandFlags(EditorCmd)
-
-	var out, errOut bytes.Buffer
-	EditorCmd.SetIn(strings.NewReader(stdin))
-	EditorCmd.SetOut(&out)
-	EditorCmd.SetErr(&errOut)
-	EditorCmd.SetArgs(args)
-	err = EditorCmd.Execute()
-
-	return testutil.StripAnsi(out.String()), testutil.StripAnsi(errOut.String()), code, err
+	return stdout, stderr, code, err
 }
 
 type fakeEditor struct {
@@ -290,7 +283,7 @@ func TestDownloadRemovesTheZipWhenTheDownloadDoesNotStart(t *testing.T) {
 			testutil.StartIPC(t, answer)
 			reaped := handedOff(t)
 
-			_, err := clitest.Run(EditorCmd, "", "download", "--zip", buildFolder(t))
+			_, err := clitest.Run(Group, "", "download", "--zip", buildFolder(t))
 
 			assert.Assert(t, err != nil)
 			assert.Equal(t, len(leftFolders(t, tmp)), 0)
@@ -306,7 +299,7 @@ func TestDownloadRemovesTheZipWhenTheWaitRunsOut(t *testing.T) {
 	t.Cleanup(func() { editoripc.DownloadWait = original })
 	testutil.StartIPC(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 
-	_, err := clitest.Run(EditorCmd, "", "download", "--zip", buildFolder(t))
+	_, err := clitest.Run(Group, "", "download", "--zip", buildFolder(t))
 
 	assert.Error(t, err, "the workspace editor did not answer within 200ms")
 	assert.Equal(t, len(leftFolders(t, tmp)), 0)
@@ -371,7 +364,7 @@ func TestDownloadSweepsOldZips(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "big.iso")
 	assert.NilError(t, os.WriteFile(file, nil, 0o600))
 
-	_, err := clitest.Run(EditorCmd, "", "download", file)
+	_, err := clitest.Run(Group, "", "download", file)
 
 	assert.NilError(t, err)
 	assert.DeepEqual(t, leftFolders(t, tmp), []string{fresh})
@@ -392,7 +385,7 @@ func TestDownloadNamesTheZip(t *testing.T) {
 			editor := editorAnswering(t, `{"downloaded":true}`)
 			handedOff(t)
 
-			_, err := clitest.Run(EditorCmd, "", append([]string{"download", "--zip", buildFolder(t)}, c.args...)...)
+			_, err := clitest.Run(Group, "", append([]string{"download", "--zip", buildFolder(t)}, c.args...)...)
 
 			assert.NilError(t, err)
 			assert.Equal(t, len(editor.paths), 1)
@@ -408,10 +401,10 @@ func TestDownloadNameOnlyAppliesToFolders(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "big.iso")
 	assert.NilError(t, os.WriteFile(file, nil, 0o600))
 
-	_, err := clitest.Run(EditorCmd, "", "download", "--name", "other", file)
+	_, err := clitest.Run(Group, "", "download", "--name", "other", file)
 	assert.Error(t, err, "not a folder: --name only applies to folders")
 
-	_, err = clitest.Run(EditorCmd, "", "download", "--name", "other", "/dev/zero")
+	_, err = clitest.Run(Group, "", "download", "--name", "other", "/dev/zero")
 	assert.Error(t, err, "not a regular file: /dev/zero")
 
 	assert.Equal(t, len(editor.paths), 0)
@@ -421,7 +414,7 @@ func TestDownloadRefusesANameThatIsAPath(t *testing.T) {
 	tmp := downloadWorkspace(t, "")
 	editor := editorAnswering(t, `{"downloaded":true}`)
 
-	_, err := clitest.Run(EditorCmd, "", "download", "--zip", "--name", "../escape", buildFolder(t))
+	_, err := clitest.Run(Group, "", "download", "--zip", "--name", "../escape", buildFolder(t))
 
 	assert.ErrorContains(t, err, `"../escape.zip" is not a file name`)
 	assert.Equal(t, len(editor.paths), 0)
@@ -442,7 +435,7 @@ func TestDownloadRefusesWhatIsNotARegularFile(t *testing.T) {
 		fifo:        "not a regular file: " + fifo,
 		dangling:    dangling + ": no such file or directory",
 	} {
-		_, err := clitest.Run(EditorCmd, "", "download", path)
+		_, err := clitest.Run(Group, "", "download", path)
 		assert.Error(t, err, want)
 	}
 
@@ -459,7 +452,7 @@ func TestDownloadRemovesTheZipWhenZippingFails(t *testing.T) {
 	folder := buildFolder(t)
 	assert.NilError(t, os.WriteFile(filepath.Join(folder, "secret"), []byte("x"), 0o000))
 
-	_, err := clitest.Run(EditorCmd, "", "download", "--zip", folder)
+	_, err := clitest.Run(Group, "", "download", "--zip", folder)
 
 	assert.ErrorContains(t, err, "cannot zip "+folder)
 	assert.Equal(t, len(editor.paths), 0)
@@ -496,9 +489,9 @@ func TestDownloadRawWithAZip(t *testing.T) {
 
 			stdout, _, _, err := runEditor(t, "", "download", "--raw", "--zip", buildFolder(t))
 
-			assert.Equal(t, strings.SplitN(stdout, "\n", 2)[0], c.body)
 			if c.downloaded {
 				assert.NilError(t, err)
+				assert.Equal(t, stdout, c.body+"\n")
 				assert.DeepEqual(t, *reaped, editor.paths)
 				assert.DeepEqual(t, leftZips(t, tmp), editor.paths)
 			} else {
@@ -539,7 +532,7 @@ func TestDownloadRoutesAFolderByTheFolder(t *testing.T) {
 	}))
 
 	folder := buildFolder(t)
-	_, err := clitest.Run(EditorCmd, "", "download", "--zip", folder)
+	_, err := clitest.Run(Group, "", "download", "--zip", folder)
 
 	assert.NilError(t, err)
 	assert.Equal(t, routedBy, folder)
@@ -559,7 +552,7 @@ func TestReapDownloadRemovesAReadZipAndItsFolder(t *testing.T) {
 	assert.NilError(t, err)
 	assert.NilError(t, os.Chtimes(file.Name(), info.ModTime().Add(time.Second), info.ModTime()))
 
-	_, err = clitest.Run(EditorCmd, "", "reap-download", file.Name())
+	_, err = clitest.Run(Group, "", "reap-download", file.Name())
 
 	assert.NilError(t, err)
 	assert.Equal(t, len(leftFolders(t, tmp)), 0)
@@ -613,8 +606,9 @@ func TestDownloadHelperProcess(t *testing.T) {
 	}
 
 	config.DefaultManifestPath = os.Getenv(helperManifestEnv)
-	EditorCmd.SetArgs(strings.Split(args, "\x1f"))
-	_ = EditorCmd.Execute()
+	cmd := Group.Build()
+	cmd.SetArgs(strings.Split(args, "\x1f"))
+	_ = cmd.Execute()
 	os.Exit(0)
 }
 
@@ -628,7 +622,7 @@ func TestDownloadRefusedWhenFileDownloadsDisabled(t *testing.T) {
 			assert.NilError(t, os.WriteFile(file, nil, 0o600))
 
 			for _, target := range []string{file, buildFolder(t), filepath.Join(t.TempDir(), "absent.iso")} {
-				_, err := clitest.Run(EditorCmd, "", "download", "--zip", target)
+				_, err := clitest.Run(Group, "", "download", "--zip", target)
 
 				assert.Error(t, err, "file downloads are disabled in this workspace (WS_EDITOR_FILE_DOWNLOADS_DISABLE)", target)
 			}
@@ -647,7 +641,7 @@ func TestDownloadRefusedWhenFileDownloadsDisableIsInvalid(t *testing.T) {
 			file := filepath.Join(t.TempDir(), "big.iso")
 			assert.NilError(t, os.WriteFile(file, nil, 0o600))
 
-			_, err := clitest.Run(EditorCmd, "", "download", file)
+			_, err := clitest.Run(Group, "", "download", file)
 
 			assert.ErrorContains(t, err, "not a boolean")
 			assert.Equal(t, len(editor.paths), 0)
@@ -664,7 +658,7 @@ func TestDownloadSendsAFile(t *testing.T) {
 			file := filepath.Join(t.TempDir(), "big.iso")
 			assert.NilError(t, os.WriteFile(file, nil, 0o600))
 
-			out, err := clitest.Run(EditorCmd, "", "download", file)
+			out, err := clitest.Run(Group, "", "download", file)
 
 			assert.NilError(t, err)
 			assert.Assert(t, strings.Contains(out, "Download started"), out)
@@ -680,7 +674,7 @@ func TestDownloadAnsweredFalse(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "big.iso")
 	assert.NilError(t, os.WriteFile(file, nil, 0o600))
 
-	_, err := clitest.Run(EditorCmd, "", "download", file)
+	_, err := clitest.Run(Group, "", "download", file)
 
 	assert.Error(t, err, "the download was cancelled or timed out in the editor")
 }

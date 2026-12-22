@@ -32,10 +32,12 @@ func (c Condition) String() string {
 }
 
 func Holds(conditions []Condition) (bool, error) {
-	for _, condition := range conditions {
-		key := RuntimeKey(condition.Group, condition.Prop)
+	settings := Load()
 
-		prop, declared, err := LookupProperty(key)
+	for _, condition := range conditions {
+		key := condition.Group + "." + condition.Prop
+
+		prop, declared, err := settings.Property(key)
 		if err != nil {
 			return false, err
 		}
@@ -44,7 +46,7 @@ func Holds(conditions []Condition) (bool, error) {
 			return false, nil
 		}
 
-		value, err := ResolveKey(key)
+		value, err := settings.String(key)
 		if err != nil {
 			return false, nil
 		}
