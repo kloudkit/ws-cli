@@ -2,34 +2,28 @@ package port
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/kloudkit/ws-cli/internals/config"
 	wsnet "github.com/kloudkit/ws-cli/internals/net"
+	"github.com/kloudkit/ws-cli/internals/procfs"
 )
 
 var (
-	ProcNetFiles = []string{"/proc/net/tcp", "/proc/net/tcp6"}
-	ProcDir      = "/proc"
-	EditorDir    = "/usr/lib/workspace"
-	EditorPort   = func() int {
+	EditorDir  = "/usr/lib/workspace"
+	EditorPort = func() int {
 		port, _ := config.Load().Int("server.port")
 		return port
 	}
 )
-
-const listenState = "0A"
 
 type Listener struct {
 	Port      int
@@ -94,38 +88,28 @@ func ParsePort(raw string) (int, error) {
 	return port, nil
 }
 
-func Listeners(files ...string) ([]Listener, error) {
-	if len(files) == 0 {
-		files = ProcNetFiles
-	}
-
+func Listeners() ([]Listener, error) {
 	byPort := map[int][]string{}
 	inodes := map[int][]string{}
 	read := 0
 
-	for _, file := range files {
-		data, err := os.ReadFile(file)
+	for _, table := range []string{"tcp", "tcp6"} {
+		sockets, err := procfs.Sockets(table)
 		if err != nil {
 			continue
 		}
 		read++
 
-		lines := strings.Split(string(data), "\n")
-		for _, line := range lines[1:] {
-			fields := strings.Fields(line)
-			if len(fields) < 10 || fields[3] != listenState {
-				continue
-			}
-
-			address, port, ok := decodeAddress(fields[1])
-			if !ok {
+		for _, socket := range sockets {
+			address, port, ok := socket.Address()
+			if !ok || socket.State != procfs.Listen {
 				continue
 			}
 
 			if !slices.Contains(byPort[port], address) {
 				byPort[port] = append(byPort[port], address)
 			}
-			inodes[port] = append(inodes[port], fields[9])
+			inodes[port] = append(inodes[port], socket.Inode)
 		}
 	}
 
@@ -159,27 +143,14 @@ func allEditor(inodes []string, editorSockets map[string]bool) bool {
 
 func editorSockets() map[string]bool {
 	sockets := map[string]bool{}
+	processes, _ := procfs.Processes()
 
-	entries, err := os.ReadDir(ProcDir)
-	if err != nil {
-		return sockets
-	}
-
-	root := strings.TrimSuffix(EditorDir, "/") + "/"
-
-	for _, entry := range entries {
-		if _, err := strconv.Atoi(entry.Name()); err != nil {
+	for _, process := range processes {
+		if !strings.HasPrefix(process.Executable(), strings.TrimSuffix(EditorDir, "/")+"/") {
 			continue
 		}
 
-		process := filepath.Join(ProcDir, entry.Name())
-		if exe, err := os.Readlink(filepath.Join(process, "exe")); err != nil || !strings.HasPrefix(exe, root) {
-			continue
-		}
-
-		fds, _ := os.ReadDir(filepath.Join(process, "fd"))
-		for _, fd := range fds {
-			target, _ := os.Readlink(filepath.Join(process, "fd", fd.Name()))
+		for target := range process.OpenFiles() {
 			if inode, ok := strings.CutPrefix(target, "socket:["); ok {
 				sockets[strings.TrimSuffix(inode, "]")] = true
 			}
@@ -187,29 +158,6 @@ func editorSockets() map[string]bool {
 	}
 
 	return sockets
-}
-
-func decodeAddress(raw string) (string, int, bool) {
-	hostHex, portHex, found := strings.Cut(raw, ":")
-	if !found {
-		return "", 0, false
-	}
-
-	port, err := strconv.ParseUint(portHex, 16, 16)
-	if err != nil {
-		return "", 0, false
-	}
-
-	bytes, err := hex.DecodeString(hostHex)
-	if err != nil || (len(bytes) != net.IPv4len && len(bytes) != net.IPv6len) {
-		return "", 0, false
-	}
-
-	for word := 0; word < len(bytes); word += 4 {
-		slices.Reverse(bytes[word : word+4])
-	}
-
-	return net.IP(bytes).String(), int(port), true
 }
 
 func List() (Listing, error) {

@@ -1,7 +1,6 @@
 package metrics
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"runtime"
@@ -9,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/kloudkit/ws-cli/internals/procfs"
 )
 
 var CgroupRoot = "/sys/fs/cgroup"
@@ -157,7 +158,7 @@ func GetMemoryStats() (*MemoryStats, error) {
 }
 
 func rssFromStatus() uint64 {
-	return readProcProperty("/proc/self/status", "VmRSS:", 1) * 1024
+	return readProcProperty(procfs.Path("self", "status"), "VmRSS:", 1) * 1024
 }
 
 func GetPIDStats() (*PIDStats, error) {
@@ -191,7 +192,7 @@ func GetIOStats() (*IOStats, error) {
 		"wios":   &stats.WriteOpsTotal,
 	}
 
-	err := scanFields(CgroupRoot+"/io.stat", 0, func(fields []string) {
+	err := procfs.Scan(CgroupRoot+"/io.stat", 0, func(fields []string) {
 		for _, field := range fields[1:] {
 			key, value, _ := strings.Cut(field, "=")
 			if counter, ok := counters[key]; ok {
@@ -204,7 +205,7 @@ func GetIOStats() (*IOStats, error) {
 }
 
 func parseBlkIO(path string, read, write *uint64) {
-	_ = scanFields(path, 0, func(fields []string) {
+	_ = procfs.Scan(path, 0, func(fields []string) {
 		if len(fields) != 3 {
 			return
 		}
@@ -234,7 +235,7 @@ func IsPressureAvailable() bool {
 }
 
 func parsePressure(path string) (some, full float64) {
-	_ = scanFields(path, 0, func(fields []string) {
+	_ = procfs.Scan(path, 0, func(fields []string) {
 		var total float64
 		for _, field := range fields[1:] {
 			if value, found := strings.CutPrefix(field, "total="); found {
@@ -273,7 +274,7 @@ func readUint(path string) uint64 {
 
 func parseKVStats(path string) (map[string]uint64, error) {
 	stats := make(map[string]uint64)
-	err := scanFields(path, 0, func(fields []string) {
+	err := procfs.Scan(path, 0, func(fields []string) {
 		if len(fields) >= 2 {
 			if val, err := strconv.ParseUint(fields[1], 10, 64); err == nil {
 				stats[fields[0]] = val
@@ -281,22 +282,6 @@ func parseKVStats(path string) (map[string]uint64, error) {
 		}
 	})
 	return stats, err
-}
-
-func scanFields(path string, skip int, handler func(fields []string)) error {
-	file, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-
-	scanner := bufio.NewScanner(file)
-	for i := 0; scanner.Scan(); i++ {
-		if fields := strings.Fields(scanner.Text()); i >= skip && len(fields) > 0 {
-			handler(fields)
-		}
-	}
-	return scanner.Err()
 }
 
 func atoi(s string) uint64 {
@@ -311,7 +296,7 @@ func atof(s string) float64 {
 
 func readProcProperty(path, prefix string, fieldIndex int) uint64 {
 	var result uint64
-	_ = scanFields(path, 0, func(fields []string) {
+	_ = procfs.Scan(path, 0, func(fields []string) {
 		if strings.HasPrefix(strings.Join(fields, " "), prefix) && len(fields) > fieldIndex {
 			result = atoi(fields[fieldIndex])
 		}

@@ -6,10 +6,12 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/kloudkit/ws-cli/internals/procfs"
 )
 
 func GetNodeIP() (string, error) {
-	data, err := os.ReadFile("/proc/net/route")
+	data, err := os.ReadFile(procfs.Path("net", "route"))
 	if err != nil {
 		return "", err
 	}

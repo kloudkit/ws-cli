@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/kloudkit/ws-cli/internals/proc"
+	"github.com/kloudkit/ws-cli/internals/procfs"
 )
 
 type Kind struct {
@@ -188,11 +189,13 @@ func wasRead(path string) bool {
 }
 
 func isOpen(path string) bool {
-	links, _ := filepath.Glob("/proc/[0-9]*/fd/*")
+	processes, _ := procfs.Processes()
 
-	for _, link := range links {
-		if target, err := os.Readlink(link); err == nil && target == path {
-			return true
+	for _, process := range processes {
+		for target := range process.OpenFiles() {
+			if target == path {
+				return true
+			}
 		}
 	}
 

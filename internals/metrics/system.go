@@ -2,16 +2,14 @@ package metrics
 
 import (
 	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/proc"
+	"github.com/kloudkit/ws-cli/internals/procfs"
 )
 
 type DiskStats struct {
@@ -60,8 +58,6 @@ type WorkspaceSummary struct {
 	FDLimit     uint64    `json:"fileDescriptorsLimit"`
 	GPU         *GPUStats `json:"gpu,omitempty"`
 }
-
-var procRoot = "/proc"
 
 func GetWorkspaceSummary(includeGPU bool) (*WorkspaceSummary, error) {
 	cpuUsage, cpu, err := GetCPUUsagePercent()
@@ -120,23 +116,23 @@ func GetDiskStats() (*DiskStats, error) {
 }
 
 func GetFileDescriptorStats() (*FileDescriptorStats, error) {
-	dirs, err := filepath.Glob(filepath.Join(procRoot, "[0-9]*", "fd"))
+	processes, err := procfs.Processes()
 	if err != nil {
-		return nil, fmt.Errorf("failed to list %s: %w", procRoot, err)
+		return nil, fmt.Errorf("failed to list %s: %w", procfs.Root, err)
 	}
 
-	stats := &FileDescriptorStats{Limit: readProcProperty(filepath.Join(procRoot, "self", "limits"), "Max open files", 3)}
+	stats := &FileDescriptorStats{Limit: readProcProperty(procfs.Path("self", "limits"), "Max open files", 3)}
 
 	readable := 0
-	for _, dir := range dirs {
-		if entries, err := os.ReadDir(dir); err == nil {
+	for _, process := range processes {
+		if descriptors, err := process.Descriptors(); err == nil {
 			readable++
-			stats.Open += uint64(len(entries))
+			stats.Open += uint64(len(descriptors))
 		}
 	}
 
 	if readable == 0 {
-		return nil, fmt.Errorf("no readable file descriptor tables under %s", procRoot)
+		return nil, fmt.Errorf("no readable file descriptor tables under %s", procfs.Root)
 	}
 
 	return stats, nil
@@ -183,7 +179,7 @@ func parseGPUStats(out string) *GPUStats {
 func GetNetworkStats() (*NetworkStats, error) {
 	stats := &NetworkStats{}
 
-	err := scanFields(filepath.Join(procRoot, "self", "net", "dev"), 2, func(fields []string) {
+	err := procfs.Scan(procfs.Path("self", "net", "dev"), 2, func(fields []string) {
 		_, counters, found := strings.Cut(strings.Join(fields, " "), ":")
 		if fields = strings.Fields(counters); !found || len(fields) < 16 {
 			return
@@ -203,24 +199,19 @@ func GetNetworkStats() (*NetworkStats, error) {
 func GetSocketStats() (*SocketStats, error) {
 	stats := &SocketStats{}
 
-	for _, name := range []string{"tcp", "tcp6", "udp", "udp6"} {
-		_ = scanFields(filepath.Join(procRoot, "self", "net", name), 1, func(fields []string) {
-			if strings.HasPrefix(name, "udp") {
+	for _, table := range []string{"tcp", "tcp6", "udp", "udp6"} {
+		sockets, _ := procfs.Sockets(table)
+
+		for _, socket := range sockets {
+			switch {
+			case strings.HasPrefix(table, "udp"):
 				stats.UDP++
-				return
-			}
-
-			if len(fields) < 4 {
-				return
-			}
-
-			switch state, _ := strconv.ParseUint(fields[3], 16, 8); state {
-			case 1:
+			case socket.State == procfs.Established:
 				stats.TCPEstablished++
-			case 10:
+			case socket.State == procfs.Listen:
 				stats.TCPListen++
 			}
-		})
+		}
 	}
 
 	return stats, nil
