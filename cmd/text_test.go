@@ -147,48 +147,43 @@ func resolveCall(t *testing.T, where, call string, complete bool) {
 	}
 }
 
+func resolveCalls(t *testing.T, where, line string) {
+	t.Helper()
+
+	for _, call := range strings.Split(line, "ws-cli ")[1:] {
+		resolveCall(t, where, "ws-cli "+call, true)
+	}
+}
+
 func TestEveryCommandNamedInTextExists(t *testing.T) {
 	testutil.UseEnvFixture(t)
 
 	eachCommand(func(c *cobra.Command) {
+		where := c.CommandPath()
+
 		for line := range strings.Lines(c.Example) {
 			if strings.HasPrefix(line, "#") {
 				continue
 			}
 
-			calls := strings.Split(line, "ws-cli ")[1:]
-			assert.Assert(t, strings.TrimSpace(line) == "" || len(calls) > 0, "the example %q of %q runs no ws-cli command", line, c.CommandPath())
-
-			for _, call := range calls {
-				resolveCall(t, c.CommandPath(), "ws-cli "+call, true)
-			}
+			assert.Assert(t, strings.TrimSpace(line) == "" || strings.Contains(line, "ws-cli "), "the example %q of %q runs no ws-cli command", line, where)
+			resolveCalls(t, where, line)
 		}
-	})
 
-	eachCommand(func(c *cobra.Command) {
 		c.LocalFlags().VisitAll(func(f *pflag.Flag) {
 			for _, call := range bareCall.FindAllString(f.Usage, -1) {
-				found, _, err := cmd.RootCmd().Find(strings.Fields(call)[1:])
-				assert.NilError(t, err, "--%s of %q", f.Name, c.CommandPath())
-				assert.Assert(t, !found.HasSubCommands(), "--%s of %q names %q, which is no command", f.Name, c.CommandPath(), call)
+				resolveCall(t, where+" --"+f.Name, call, false)
 			}
 		})
-	})
-
-	eachCommand(func(c *cobra.Command) {
-		where := "the guide of " + c.CommandPath()
 
 		for i, block := range strings.Split(c.Annotations["guide"], "```") {
-			for line := range strings.Lines(block) {
-				switch {
-				case i%2 == 0:
-					for _, match := range quotedCall.FindAllStringSubmatch(line, -1) {
-						resolveCall(t, where, match[1], false)
-					}
-				case strings.HasPrefix(block, "sh\n"):
-					for _, call := range strings.Split(line, "ws-cli ")[1:] {
-						resolveCall(t, where, "ws-cli "+call, true)
-					}
+			if i%2 == 0 {
+				for _, match := range quotedCall.FindAllStringSubmatch(block, -1) {
+					resolveCall(t, where, match[1], false)
+				}
+			} else if script, found := strings.CutPrefix(block, "sh\n"); found {
+				for line := range strings.Lines(script) {
+					resolveCalls(t, where, line)
 				}
 			}
 		}

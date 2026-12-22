@@ -101,8 +101,18 @@ func TestSettingReadsMatchTheRecordedBehavior(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("testdata", "parity.json"))
 	assert.NilError(t, err)
 
-	var recorded map[string]outcome
-	assert.NilError(t, json.Unmarshal(raw, &recorded))
+	var groups []struct {
+		Runs []string `json:"runs"`
+		outcome
+	}
+	assert.NilError(t, json.Unmarshal(raw, &groups))
+
+	recorded := map[string]outcome{}
+	for _, group := range groups {
+		for _, run := range group.Runs {
+			recorded[run] = group.outcome
+		}
+	}
 	assert.Equal(t, len(recorded), len(parityStates(ws.dir))*len(parityForms))
 
 	for _, state := range parityStates(ws.dir) {
