@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -20,6 +21,7 @@ type Command struct {
 	Since      string
 	Short      string
 	Long       string
+	Guide      string
 	Aliases    []string
 	SuggestFor []string
 	Examples   Examples
@@ -43,7 +45,7 @@ func (c Command) Build() *cobra.Command {
 		Aliases:     c.Aliases,
 		SuggestFor:  c.SuggestFor,
 		Example:     c.Examples.String(),
-		Annotations: since(c.Since),
+		Annotations: notes(c.Since, c.Guide),
 		Hidden:      c.Hidden,
 		Args:        c.Args,
 	}
@@ -111,6 +113,7 @@ type Group struct {
 	Since      string
 	Short      string
 	Long       string
+	Guide      string
 	Aliases    []string
 	SuggestFor []string
 	Examples   Examples
@@ -129,7 +132,7 @@ func (g Group) Build() *cobra.Command {
 		Aliases:                    g.Aliases,
 		SuggestFor:                 g.SuggestFor,
 		Example:                    g.Examples.String(),
-		Annotations:                since(g.Since),
+		Annotations:                notes(g.Since, g.Guide),
 		SuggestionsMinimumDistance: 2,
 		Args:                       groupArgs,
 		RunE:                       func(*cobra.Command, []string) error { return nil },
@@ -203,10 +206,9 @@ func argsFor(use string) cobra.PositionalArgs {
 	return cobra.NoArgs
 }
 
-func since(version string) map[string]string {
-	if version == "" {
-		return nil
-	}
+func notes(since, guide string) map[string]string {
+	notes := map[string]string{"since": since, "guide": guide}
+	maps.DeleteFunc(notes, func(_, value string) bool { return value == "" })
 
-	return map[string]string{"since": version}
+	return notes
 }

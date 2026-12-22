@@ -9,6 +9,12 @@ import (
 
 	"charm.land/glamour/v2"
 	"charm.land/glamour/v2/ansi"
+	"github.com/kloudkit/ws-cli/internals/terminal"
+)
+
+const (
+	guideWidth = 80
+	guidePad   = 6
 )
 
 var trailingPad = regexp.MustCompile(`(?m)(?:\x1b\[[\d;]*m|[ \t])+$`)
@@ -101,8 +107,27 @@ func PrintMarkdown(w io.Writer, src string) {
 	fmt.Fprintln(w, strings.Trim(rendered, "\n"))
 }
 
-func renderMarkdown(src string) (string, error) {
-	renderer, err := glamour.NewTermRenderer(glamour.WithStyles(MarkdownStyle))
+func Guide(src string) string {
+	style := MarkdownStyle
+	style.Document.Margin = nil
+	style.CodeBlock.Margin = new(uint(1))
+	style.H2 = prefix("")
+
+	width := guideWidth
+	if terminal.Width() > 0 {
+		width = max(20, min(width, terminal.Width()-guidePad))
+	}
+
+	rendered, err := renderMarkdown(src, glamour.WithWordWrap(width))
+	if err != nil {
+		return strings.TrimSpace(src)
+	}
+
+	return strings.Trim(rendered, "\n")
+}
+
+func renderMarkdown(src string, options ...glamour.TermRendererOption) (string, error) {
+	renderer, err := glamour.NewTermRenderer(append(options, glamour.WithStyles(MarkdownStyle))...)
 	if err != nil {
 		return "", err
 	}

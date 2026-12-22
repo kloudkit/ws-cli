@@ -44,7 +44,7 @@ func TestPrompts(t *testing.T) {
 
 		code, _ := terminal.Wait()
 		assert.Equal(t, code, 0, terminal.Screen())
-		assert.Assert(t, strings.Contains(testutil.StripAnsi(terminal.Screen()), "WS_AI_MCP_TOOLS"), terminal.Screen())
+		assert.Assert(t, strings.Contains(testutil.StripAnsi(terminal.Screen()), "WS_AI_MCP_ENABLE"), terminal.Screen())
 	})
 
 	for name, answer := range map[string]struct {

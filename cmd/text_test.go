@@ -1,6 +1,7 @@
 package cmd_test
 
 import (
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -38,7 +39,7 @@ func eachCommand(visit func(c *cobra.Command)) {
 }
 
 func helpTexts(c *cobra.Command) []string {
-	texts := []string{c.Short, c.Long, c.Example}
+	texts := []string{c.Short, c.Long, c.Example, c.Annotations["guide"]}
 	c.LocalFlags().VisitAll(func(f *pflag.Flag) { texts = append(texts, f.Usage) })
 
 	return texts
@@ -127,7 +128,12 @@ func resolveCall(t *testing.T, where, call string, complete bool) {
 	}
 
 	assert.Assert(t, found.HasParent(), "%s names %q, which is no command", where, call)
-	assert.NilError(t, found.ParseFlags(rest), "%s names %q", where, call)
+
+	err = found.ParseFlags(rest)
+	if errors.Is(err, pflag.ErrHelp) {
+		return
+	}
+	assert.NilError(t, err, "%s names %q", where, call)
 
 	args := found.Flags().Args()
 	if found.HasSubCommands() {
@@ -167,6 +173,25 @@ func TestEveryCommandNamedInTextExists(t *testing.T) {
 				assert.Assert(t, !found.HasSubCommands(), "--%s of %q names %q, which is no command", f.Name, c.CommandPath(), call)
 			}
 		})
+	})
+
+	eachCommand(func(c *cobra.Command) {
+		where := "the guide of " + c.CommandPath()
+
+		for i, block := range strings.Split(c.Annotations["guide"], "```") {
+			for line := range strings.Lines(block) {
+				switch {
+				case i%2 == 0:
+					for _, match := range quotedCall.FindAllStringSubmatch(line, -1) {
+						resolveCall(t, where, match[1], false)
+					}
+				case strings.HasPrefix(block, "sh\n"):
+					for _, call := range strings.Split(line, "ws-cli ")[1:] {
+						resolveCall(t, where, "ws-cli "+call, true)
+					}
+				}
+			}
+		}
 	})
 
 	for path, literals := range sourceLiterals(t) {

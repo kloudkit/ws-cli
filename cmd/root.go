@@ -59,12 +59,22 @@ func RootCmd() *cobra.Command {
 	return root
 }
 
+func guide(command *cobra.Command) []fang.HelpSection {
+	text := command.Annotations["guide"]
+	if text == "" {
+		return nil
+	}
+
+	return []fang.HelpSection{{Title: "guide", Text: styles.Guide(text)}}
+}
+
 func Execute() {
 	err := cli.Execute(func() error {
 		return fang.Execute(context.Background(), RootCmd(),
 			fang.WithColorSchemeFunc(styles.FrappeColorScheme),
 			fang.WithVersion(info.Version()),
 			fang.WithoutManpage(),
+			fang.WithHelpSections(guide),
 		)
 	})
 

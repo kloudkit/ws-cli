@@ -1,6 +1,7 @@
 package port
 
 import (
+	_ "embed"
 	"fmt"
 	"io"
 	"strconv"
@@ -45,11 +46,15 @@ func PrintEnded(out io.Writer, port int, by string, shared bool) {
 	styles.PrintWarning(out, fmt.Sprintf("Port %d is private again: unshared by %s", port, by))
 }
 
+//go:embed share.md
+var shareGuide string
+
 var shareCmd = cli.Command{
 	Use:      "share <port>",
 	Since:    "0.6.2",
 	Short:    "Make a forwarded port public until you stop",
 	Long:     "Make a port answer on its proxy-domain host without the workspace sign-in, and keep it public while this command runs. Prints the public URLs; Ctrl+C, or `ws-cli port unshare` from any terminal, makes the port private again. Needs WS_SERVER_PROXY_ALLOW_PUBLIC and WS_SERVER_PROXY_DOMAIN. The /proxy/<port>/ path always needs sign-in.",
+	Guide:    shareGuide,
 	Complete: listening,
 	Ask:      "Which port do you want to share?",
 	Run: func(ctx *cli.Context) error {

@@ -1,0 +1,8 @@
+
+  dotnet ─────────────────────────────────────────────────────────
+
+  Install the .NET SDK
+
+  Options
+  skip_extensions  false
+  version          10.0

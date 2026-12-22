@@ -1,6 +1,7 @@
 package config
 
 import (
+	_ "embed"
 	"fmt"
 	"slices"
 	"strings"
@@ -77,11 +78,15 @@ func abort(ctx *cli.Context, message any) error {
 	return cli.Exit(2)
 }
 
+//go:embed config.md
+var configGuide string
+
 var Group = cli.Group{
 	Use:        "config",
 	Since:      "0.8.0",
 	Short:      "Read the settings of the workspace",
 	Long:       "Look up the settings of the workspace by their dotted key, such as `server.port` for `WS_SERVER_PORT`. Use `show` and `list` to read them yourself, and `get` and `check` in scripts.",
+	Guide:      configGuide,
 	SuggestFor: []string{"show"},
 	Examples: cli.Examples{
 		{Note: "List every setting with its value", Line: "ws-cli config list"},

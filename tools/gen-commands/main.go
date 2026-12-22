@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	data, err := docs.Serialize(cmd.RootCmd())
+	data, err := docs.Serialize(cmd.RootCmd(), os.DirFS("cmd/testdata/output"))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

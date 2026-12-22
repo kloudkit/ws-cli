@@ -3,6 +3,7 @@ package docs
 import (
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/mcp"
@@ -18,7 +19,7 @@ func serialize(t *testing.T, root *cobra.Command, children ...*cobra.Command) st
 	t.Helper()
 	root.AddCommand(children...)
 
-	out, err := Serialize(root)
+	out, err := Serialize(root, fstest.MapFS{})
 	assert.NilError(t, err)
 
 	return string(out)

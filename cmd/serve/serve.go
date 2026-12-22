@@ -2,6 +2,7 @@ package serve
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -146,11 +147,15 @@ var metricsCmd = cli.Command{
 	},
 }
 
+//go:embed mcp.md
+var mcpGuide string
+
 var mcpCmd = cli.Command{
 	Use:   "mcp",
 	Since: "0.6.2",
 	Short: "Serve the workspace tools to AI agents over MCP",
 	Long:  "Run a Model Context Protocol server for the AI agents in the workspace: one shared server over streamable HTTP on 127.0.0.1 by default, or with --stdio a server on stdin and stdout for a single agent to start. Its tools are the ws-cli commands that opt in: read-only ones by default, the ones that act on the workspace too with WS_AI_MCP_ALLOW_WRITE, narrowed to the groups or tools named in WS_AI_MCP_TOOLS.",
+	Guide: mcpGuide,
 	Args:  noArgs,
 	Flags: cli.Flags{
 		portFlag(mcp.DefaultPort(), "Port to serve MCP on 127.0.0.1"),

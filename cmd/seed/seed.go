@@ -1,6 +1,7 @@
 package seed
 
 import (
+	_ "embed"
 	"fmt"
 	"io"
 	"strings"
@@ -21,11 +22,15 @@ func sourceOf(ctx *cli.Context) (string, error) {
 	return seed.ResolveSource(ctx.String("source"), ctx.Changed("source"))
 }
 
+//go:embed apply.md
+var applyGuide string
+
 var applyCmd = cli.Command{
 	Use:   "apply [dest...]",
 	Since: "0.5.0",
 	Short: "Project seed content onto the filesystem",
 	Long:  "Apply the seed source to the filesystem: mirror bare files and run the .seed.yaml operations. Writes only where the destination is missing unless --force; pass destinations to limit the run to those paths.",
+	Guide: applyGuide,
 	Flags: cli.Flags{
 		cli.Force("Overwrite existing destinations"),
 		cli.Master("Master key or path to key file"),

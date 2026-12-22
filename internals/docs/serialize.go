@@ -1,7 +1,9 @@
 package docs
 
 import (
+	"io/fs"
 	"path/filepath"
+	"strings"
 
 	"github.com/kloudkit/ws-cli/internals/mcp"
 	"github.com/spf13/cobra"
@@ -32,16 +34,29 @@ type Command struct {
 	Usage       string    `yaml:"usage,omitempty"`
 	Aliases     []string  `yaml:"aliases,omitempty"`
 	Example     string    `yaml:"example,omitempty"`
+	Guide       string    `yaml:"guide,omitempty"`
+	Output      string    `yaml:"output,omitempty"`
 	MCP         *MCP      `yaml:"mcp,omitempty"`
 	Options     []Option  `yaml:"options,omitempty"`
 	Commands    []Command `yaml:"commands,omitempty"`
 }
 
-func Serialize(root *cobra.Command) ([]byte, error) {
-	return yaml.Marshal(walk(root))
+func Serialize(root *cobra.Command, outputs fs.FS) ([]byte, error) {
+	return yaml.Marshal(walk(root, outputs))
 }
 
-func walk(c *cobra.Command) Command {
+func outputOf(c *cobra.Command, outputs fs.FS) string {
+	_, path, _ := strings.Cut(c.CommandPath(), " ")
+
+	output, err := fs.ReadFile(outputs, strings.ReplaceAll(path, " ", "-")+".txt")
+	if err != nil {
+		return ""
+	}
+
+	return strings.Trim(string(output), "\n") + "\n"
+}
+
+func walk(c *cobra.Command, outputs fs.FS) Command {
 	command := Command{
 		Name:        c.CommandPath(),
 		Since:       c.Annotations["since"],
@@ -50,6 +65,8 @@ func walk(c *cobra.Command) Command {
 		Description: c.Long,
 		Aliases:     c.Aliases,
 		Example:     c.Example,
+		Guide:       c.Annotations["guide"],
+		Output:      outputOf(c, outputs),
 	}
 
 	if command.Deprecated != "" {
@@ -90,7 +107,7 @@ func walk(c *cobra.Command) Command {
 			continue
 		}
 
-		command.Commands = append(command.Commands, walk(child))
+		command.Commands = append(command.Commands, walk(child, outputs))
 	}
 
 	return command

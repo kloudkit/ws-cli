@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/kloudkit/ws-cli/cmd"
 	"github.com/kloudkit/ws-cli/cmd/editor"
@@ -32,8 +33,39 @@ func TestCommandsManifestMatchesCommittedFile(t *testing.T) {
 	assert.Equal(t, string(got), string(want))
 }
 
+func TestManifestCarriesGuidesAndOutput(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "commands.yaml"))
+	assert.NilError(t, err)
+
+	var root docs.Command
+	assert.NilError(t, yaml.Unmarshal(data, &root))
+
+	guides, outputs := []string{}, []string{}
+
+	var visit func(docs.Command)
+	visit = func(c docs.Command) {
+		if c.Guide != "" {
+			guides = append(guides, c.Name)
+		}
+		if c.Output != "" {
+			outputs = append(outputs, c.Name)
+			assert.Assert(t, !strings.Contains(c.Output, "<tmp>"), c.Name)
+		}
+		for _, child := range c.Commands {
+			visit(child)
+		}
+	}
+	visit(root)
+
+	assert.DeepEqual(t, guides, []string{
+		"ws-cli config", "ws-cli feature install", "ws-cli port share",
+		"ws-cli secrets encrypt", "ws-cli seed apply", "ws-cli serve mcp",
+	})
+	assert.Assert(t, slices.Contains(outputs, "ws-cli feature show"), outputs)
+}
+
 func TestEveryCommandCarriesVersion(t *testing.T) {
-	out, err := docs.Serialize(cmd.RootCmd())
+	out, err := docs.Serialize(cmd.RootCmd(), fstest.MapFS{})
 	assert.NilError(t, err)
 
 	var root docs.Command
@@ -59,7 +91,7 @@ func TestExampleSerializesIntoManifest(t *testing.T) {
 		Run:     func(*cobra.Command, []string) {},
 	})
 
-	out, err := docs.Serialize(root)
+	out, err := docs.Serialize(root, fstest.MapFS{})
 	assert.NilError(t, err)
 
 	var parsed docs.Command
@@ -71,7 +103,7 @@ func TestExampleSerializesIntoManifest(t *testing.T) {
 	bare := &cobra.Command{Use: "root"}
 	bare.AddCommand(&cobra.Command{Use: "child", Run: func(*cobra.Command, []string) {}})
 
-	bareOut, err := docs.Serialize(bare)
+	bareOut, err := docs.Serialize(bare, fstest.MapFS{})
 	assert.NilError(t, err)
 
 	assert.Assert(t, !strings.Contains(string(bareOut), "example:"),
@@ -79,7 +111,7 @@ func TestExampleSerializesIntoManifest(t *testing.T) {
 }
 
 func TestExamplesAreTrimmedAndNonEmpty(t *testing.T) {
-	out, err := docs.Serialize(cmd.RootCmd())
+	out, err := docs.Serialize(cmd.RootCmd(), fstest.MapFS{})
 	assert.NilError(t, err)
 
 	var root docs.Command

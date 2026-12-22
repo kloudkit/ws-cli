@@ -1,0 +1,9 @@
+
+  Features Available ─────────────────────────────────────────── 2
+
+  • dotnet — Install the .NET SDK
+  • php    — Install PHP
+
+  Quick actions
+    ws-cli feature install <name>  Install a feature
+    ws-cli feature show <name>     View feature details

@@ -48,6 +48,64 @@ commands:
 
         # Read a value in a script
         port=$(ws-cli config get server.port)
+      guide: |
+        ## Keys
+
+        A setting has a dotted key and a variable. The first `_` after `WS_` becomes the dot:
+
+        | Key | Variable |
+        | --- | --- |
+        | `server.port` | `WS_SERVER_PORT` |
+        | `auth.password` | `WS_AUTH_PASSWORD` |
+
+        ## Read a setting yourself
+
+        `show` prints the value, where it comes from and what the setting does. It never prints a secret:
+
+        ```sh
+        ws-cli config show server.port
+        ```
+
+        `list` prints every setting. It also names the `WS_*` variables that no setting declares, which is how you find a typo.
+
+        ## Read a setting in a script
+
+        `get` prints the bare value, secrets included:
+
+        ```sh
+        port=$(ws-cli config get server.port)
+        ```
+
+        Use `--as bool` to branch. It prints nothing:
+
+        ```sh
+        if ws-cli config get auth.sudo_disable --as bool; then
+          echo "sudo is off"
+        fi
+        ```
+
+        Use `--as list` to read one item per line:
+
+        ```sh
+        ws-cli config get apt.additional_packages --as list
+        ```
+
+        Use `check` when the value does not matter, only that someone set it:
+
+        ```sh
+        ws-cli config check server.port && echo "set"
+        ```
+
+        ## Exit codes
+
+        | Code | Meaning |
+        | --- | --- |
+        | 0 | The value was printed, is true or is set |
+        | 1 | The value is false or not set |
+        | 2 | The key, the flags or the value are wrong |
+        | 3 | `--validate` rejected an item |
+
+        Treat 2 as an error, not as false.
       commands:
         - name: ws-cli config check
           since: 0.8.0
@@ -74,6 +132,8 @@ commands:
 
             # Branch on a boolean
             if ws-cli config get auth.sudo_disable --as bool; then echo "no sudo"; fi
+          output: |
+            8443
           options:
             - name: as
               usage: Read the value as this type (bool, int, list)
@@ -103,6 +163,13 @@ commands:
           synopsis: Show a setting with its source and description
           description: Show the value of a setting, where the value comes from and what the setting does. Find the keys with `ws-cli config list`. The value of a secret is redacted.
           usage: ws-cli config show <key> [flags]
+          output: |2
+              server.port ───────────────────────────────────── WS_SERVER_PORT
+
+              Port on which the web server listens.
+
+              Value   8443
+              Source  process
           mcp:
             name: config_show
             access: read
@@ -270,6 +337,62 @@ commands:
           synopsis: Install additional pre-configured features
           description: Run a feature's playbook to install it. A name with no local playbook installs from a ws-feature-<name> package in the feature stores. Pass variables with --opt KEY=VAL, and skip parts you do not want with --skip-extensions, --skip-completion, or --skip-repository.
           usage: ws-cli feature install <name> [flags]
+          guide: |
+            ## Find a feature
+
+            List the features, then read the options of one:
+
+            ```sh
+            ws-cli feature list
+            ws-cli feature show dotnet
+            ```
+
+            ## Install it
+
+            ```sh
+            ws-cli feature install dotnet
+            ```
+
+            Set an option with `--opt`, as often as you need:
+
+            ```sh
+            ws-cli feature install dotnet --opt version=11.0
+            ```
+
+            Skip the parts you do not want:
+
+            ```sh
+            ws-cli feature install dotnet --skip-extensions --skip-completion
+            ```
+
+            ## Keep it after a recreate
+
+            A feature installs into the container, not onto a volume. List the features you always need in `WS_FEATURES_ADDITIONAL`, and every new container installs them:
+
+            ```sh
+            WS_FEATURES_ADDITIONAL="dotnet jupyter"
+            ```
+
+            Set the options of a feature at boot with `WS_FEATURES_<NAME>_OPTS`, such as `version=11.0;skip_extensions=true`.
+
+            ## Write your own
+
+            Start from the boilerplate, edit it, then install it by name:
+
+            ```sh
+            ws-cli feature new redis > ~/.ws/features.d/redis.yaml
+            ws-cli feature install redis
+            ```
+
+            Your playbook wins over a shipped feature with the same name.
+
+            ## Install from a store
+
+            When no local playbook has the name, the command looks for a `ws-feature-<name>` package in the stores of `WS_FEATURES_STORES`. See what they offer:
+
+            ```sh
+            ws-cli feature list --store
+            ```
           options:
             - name: opt
               default: '[]'
@@ -292,6 +415,15 @@ commands:
           usage: ws-cli feature list [flags]
           aliases:
             - ls
+          output: |2
+              Features Available ─────────────────────────────────────────── 2
+
+              • dotnet — Install the .NET SDK
+              • php    — Install PHP
+
+              Quick actions
+                ws-cli feature install <name>  Install a feature
+                ws-cli feature show <name>     View feature details
           mcp:
             name: feature_list
             access: read
@@ -319,6 +451,14 @@ commands:
           synopsis: Show detailed information about a feature
           description: Show a feature's description and the options it accepts, each with its default.
           usage: ws-cli feature show <name> [flags]
+          output: |2
+              dotnet ─────────────────────────────────────────────────────────
+
+              Install the .NET SDK
+
+              Options
+              skip_extensions  false
+              version          10.0
           mcp:
             name: feature_show
             access: read
@@ -447,6 +587,10 @@ commands:
               synopsis: Show the path of the workspace root
               description: Show the folder the editor opens, which `WS_SERVER_ROOT` sets.
               usage: ws-cli info path home [flags]
+              output: |2
+                  Workspace Home Path ────────────────────────────────────────────
+
+                  Path  /workspace
               mcp:
                 name: info_path_home
                 access: read
@@ -571,6 +715,8 @@ commands:
           synopsis: Log information messages
           description: Emit a log line at info level in the workspace style, the same formatting the startup scripts use. --indent nests it under a preceding line, --stamp prefixes a timestamp.
           usage: ws-cli log info message [flags]
+          output: |
+            info    - hello
           options:
             - name: indent
               default: "0"
@@ -680,6 +826,49 @@ commands:
           synopsis: Make a forwarded port public until you stop
           description: Make a port answer on its proxy-domain host without the workspace sign-in, and keep it public while this command runs. Prints the public URLs; Ctrl+C, or `ws-cli port unshare` from any terminal, makes the port private again. Needs WS_SERVER_PROXY_ALLOW_PUBLIC and WS_SERVER_PROXY_DOMAIN. The /proxy/<port>/ path always needs sign-in.
           usage: ws-cli port share <port>
+          guide: |
+            ## Allow public ports
+
+            A port can be public only when the workspace allows it and has a proxy domain. Set both before the container starts:
+
+            - `WS_SERVER_PROXY_ALLOW_PUBLIC=true`
+            - `WS_SERVER_PROXY_DOMAIN=ws.example.com`
+
+            ## Share a port
+
+            Listen on `0.0.0.0`. The proxy cannot reach a server that listens only on `127.0.0.1`.
+
+            ```sh
+            npx vite --host 0.0.0.0 --port 8000
+            ```
+
+            Then share it from another terminal:
+
+            ```sh
+            ws-cli port share 8000
+            ```
+
+            The command prints the public URL, such as `https://8000.ws.example.com`. The port stays public while the command runs.
+
+            ## Stop sharing
+
+            Press Ctrl+C, or end the share from any terminal:
+
+            ```sh
+            ws-cli port unshare 8000
+            ```
+
+            Every port is private again when the workspace restarts.
+
+            ## Share with a few people
+
+            Anyone with the URL can open a public port. To ask for a token too, serve a folder with one:
+
+            ```sh
+            ws-cli serve dir ./dist --share --token
+            ```
+
+            The printed URL carries the token. A request without it gets `401`.
         - name: ws-cli port unshare
           since: 0.6.2
           synopsis: Make a public port private
@@ -722,6 +911,50 @@ commands:
           synopsis: Encrypt a plaintext value
           description: Encrypt a value under the master key. Reads the plaintext from the argument or stdin (-); writes the ciphertext to stdout, or a file with --output.
           usage: ws-cli secrets encrypt <plaintext|-> [flags]
+          guide: |
+            ## Create a master key
+
+            You need one key to encrypt and decrypt. Create it once and keep it safe:
+
+            ```sh
+            ws-cli secrets new-key --output ~/.ws/master.key
+            ```
+
+            The file is readable only by you. A value encrypted under a lost key cannot be recovered.
+
+            ## Encrypt a value
+
+            Pass `-` to read the value from stdin, which keeps it out of your shell history:
+
+            ```sh
+            ws-cli secrets encrypt - --master ~/.ws/master.key < token.txt
+            ```
+
+            Write the result to a file with `--output`:
+
+            ```sh
+            ws-cli secrets encrypt - --master ~/.ws/master.key --output token.enc < token.txt
+            ```
+
+            ## Where the key comes from
+
+            The first of these wins:
+
+            1. `--master`, a path to a key file or the key itself
+            2. `WS_SECRETS_MASTER_KEY`, the key or `file:<path>`
+            3. The file `/run/secrets/workspace/secrets/master_key`
+
+            Check the path you pass to `--master`. When no file exists there, the path itself becomes the key.
+
+            ## Use it in a seed
+
+            Store the encrypted value in the `secrets:` map of `.seed.yaml`. Read `ws-cli seed apply --help` to put it in a file.
+
+            ## Read it back
+
+            ```sh
+            ws-cli secrets decrypt - --master ~/.ws/master.key --raw < token.enc
+            ```
           options:
             - name: force
               default: "false"
@@ -800,6 +1033,74 @@ commands:
           synopsis: Project seed content onto the filesystem
           description: 'Apply the seed source to the filesystem: mirror bare files and run the .seed.yaml operations. Writes only where the destination is missing unless --force; pass destinations to limit the run to those paths.'
           usage: ws-cli seed apply [dest...] [flags]
+          guide: |
+            ## Seed a file
+
+            The path below the source is the path on disk. Put a file in `~/.ws/seed.d`, then apply it:
+
+            ```sh
+            mkdir -p ~/.ws/seed.d/home/kloud/.ssh
+            cp ~/.ssh/config ~/.ws/seed.d/home/kloud/.ssh/config
+            ws-cli seed apply
+            ```
+
+            Every new container applies the same source at boot. Keep `~/.ws` on a volume.
+
+            ## Merge, append and add lines
+
+            Describe anything other than a plain copy in `~/.ws/seed.d/.seed.yaml`, by destination:
+
+            ```yaml
+            version: v1
+
+            seeds:
+              ~/.zshenv:
+                op: lineinfile
+                content: "export EDITOR=vim\n"
+
+              ~/.config/app/settings.json:
+                op: merge
+                force: true
+                content: '{"telemetry": false}'
+            ```
+
+            | Operation | What it does |
+            | --- | --- |
+            | `copy` | Writes the content as it is |
+            | `merge` | Merges JSON, YAML or TOML into the file |
+            | `append`, `prepend` | Adds the content at the end or the start |
+            | `block` | Keeps one marked block up to date |
+            | `lineinfile` | Keeps one line in place |
+
+            ## Add a secret
+
+            Encrypt the value, store the result under `secrets:`, and use it in a template:
+
+            ```yaml
+            version: v1
+
+            secrets:
+              TOKEN: file:/home/kloud/.ws/token.enc
+
+            seeds:
+              ~/.config/app/token:
+                template: true
+                content: "${secrets.TOKEN}"
+            ```
+
+            ## Preview and overwrite
+
+            See what would be written, without writing it:
+
+            ```sh
+            ws-cli seed list
+            ```
+
+            An existing destination is kept. Overwrite one with `--force`:
+
+            ```sh
+            ws-cli seed apply ~/.config/app/settings.json --force
+            ```
           options:
             - name: force
               default: "false"
@@ -813,6 +1114,10 @@ commands:
           synopsis: List seed destinations and their behaviors
           description: 'List what apply would write, without touching the filesystem: each destination with its operation and whether it carries a secret or a template.'
           usage: ws-cli seed list [flags]
+          output: |2
+              Seed Entries ───────────────────────────────────────────────── 1
+
+              • /etc/a.conf — copy
           mcp:
             name: seed_list
             access: read
@@ -878,6 +1183,36 @@ commands:
           synopsis: Serve the workspace tools to AI agents over MCP
           description: 'Run a Model Context Protocol server for the AI agents in the workspace: one shared server over streamable HTTP on 127.0.0.1 by default, or with --stdio a server on stdin and stdout for a single agent to start. Its tools are the ws-cli commands that opt in: read-only ones by default, the ones that act on the workspace too with WS_AI_MCP_ALLOW_WRITE, narrowed to the groups or tools named in WS_AI_MCP_TOOLS.'
           usage: ws-cli serve mcp [flags]
+          guide: |
+            ## Serve one agent
+
+            The agent starts its own server and talks to it on stdin and stdout. It opens no port and needs no token:
+
+            ```sh
+            claude mcp add --scope user ws -- ws-cli serve mcp --stdio
+            ```
+
+            Any MCP client that can start a command works the same way.
+
+            ## Serve every agent
+
+            Set `WS_AI_MCP_ENABLE=true`, and the workspace starts one shared server at boot. To run one yourself, start it with a token:
+
+            ```sh
+            ws-cli serve mcp --token=file:/run/workspace/mcp-token
+            ```
+
+            Point each agent at `http://127.0.0.1:7180/`, with the token as a bearer header. Write `127.0.0.1`, because `localhost` can resolve to an address the server does not listen on.
+
+            ## Choose the tools
+
+            Each tool runs one command and is named after it. `ws-cli port list` is the tool `port_list`.
+
+            - Agents get the tools that only read.
+            - Set `WS_AI_MCP_ALLOW_WRITE=true` to add the ones that act on the workspace.
+            - Set `WS_AI_MCP_TOOLS` to keep only some groups or tools, such as `editor port_list`.
+
+            Most tools that read take a `json` argument and then answer with JSON. No tool returns the value of a secret.
           options:
             - name: port
               default: "7180"
@@ -939,6 +1274,18 @@ commands:
           usage: ws-cli template list [flags]
           aliases:
             - ls
+          output: |2
+              Templates Available ────────────────────────────────────────── 4
+
+              • ansible      — /etc/ansible/ansible.cfg
+              • markdownlint — /etc/markdownlint/config
+              • ruff         — ~/.config/ruff/ruff.toml
+              • yamllint     — /etc/yamllint/config
+
+              Quick actions
+                ws-cli template apply <name>         Apply a template
+                ws-cli template show <name>          View template contents
+                ws-cli template show --local <name>  View applied template
           mcp:
             name: template_list
             access: read

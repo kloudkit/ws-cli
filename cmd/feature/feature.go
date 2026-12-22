@@ -2,6 +2,7 @@ package feature
 
 import (
 	"cmp"
+	_ "embed"
 	"fmt"
 	"io"
 	"slices"
@@ -64,11 +65,15 @@ func installFlags() cli.Flags {
 	return flags
 }
 
+//go:embed install.md
+var installGuide string
+
 var installCmd = cli.Command{
 	Use:      "install <name>",
 	Since:    "0.2.0",
 	Short:    "Install additional pre-configured features",
 	Long:     "Run a feature's playbook to install it. A name with no local playbook installs from a ws-feature-<name> package in the feature stores. Pass variables with --opt KEY=VAL, and skip parts you do not want with --skip-extensions, --skip-completion, or --skip-repository.",
+	Guide:    installGuide,
 	Flags:    installFlags(),
 	Complete: names,
 	Ask:      "Which feature do you want to install?",

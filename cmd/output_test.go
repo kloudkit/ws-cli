@@ -43,7 +43,7 @@ const serializeEnv = "CLI_TEST_SERIALIZE_COMMANDS"
 
 func TestMain(m *testing.M) {
 	if os.Getenv(serializeEnv) != "" {
-		data, err := docs.Serialize(cmd.RootCmd())
+		data, err := docs.Serialize(cmd.RootCmd(), os.DirFS(filepath.Join("testdata", "output")))
 		if err != nil {
 			os.Exit(1)
 		}
@@ -90,6 +90,15 @@ func installWorkspace(t *testing.T) *workspace {
 	assert.NilError(t, os.MkdirAll(filepath.Join(seed, "etc"), 0o755))
 	assert.NilError(t, os.WriteFile(filepath.Join(seed, "etc", "a.conf"), []byte("a"), 0o644))
 
+	features := filepath.Join(dir, "features")
+	assert.NilError(t, os.MkdirAll(features, 0o755))
+	for name, playbook := range map[string]string{
+		"dotnet": "- name: Install the .NET SDK\n  hosts: workspace\n  vars:\n    version: \"10.0\"\n    skip_extensions: false\n",
+		"php":    "- name: Install PHP\n  hosts: workspace\n",
+	} {
+		assert.NilError(t, os.WriteFile(filepath.Join(features, name+".yaml"), []byte(playbook), 0o644))
+	}
+
 	home := filepath.Join(dir, "home")
 	assert.NilError(t, os.MkdirAll(home, 0o755))
 
@@ -103,6 +112,7 @@ func installWorkspace(t *testing.T) *workspace {
 			"CLI_TEST_HELPER_STATE=" + state,
 			"WS__INTERNAL_ENV_REFERENCE=" + testutil.EnvFixture,
 			"WS_LOGGING_DIR=" + logs,
+			"WS_FEATURES_DIR=" + features,
 		},
 	}
 }
@@ -227,7 +237,10 @@ func TestOutputGolden(t *testing.T) {
 	ws := installWorkspace(t)
 
 	cases := map[string][]string{
+		"config-get":      {"config", "get", "server.port"},
 		"config-show":     {"config", "show", "server.port"},
+		"feature-list":    {"feature", "list"},
+		"feature-show":    {"feature", "show", "dotnet"},
 		"info-path-home":  {"info", "path", "home"},
 		"template-list":   {"template", "list"},
 		"seed-list":       {"seed", "list", "--source", ws.seed},

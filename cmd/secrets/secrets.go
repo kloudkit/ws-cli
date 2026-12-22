@@ -2,6 +2,7 @@ package secrets
 
 import (
 	"crypto/rand"
+	_ "embed"
 	"encoding/base64"
 	"fmt"
 	"io"
@@ -78,11 +79,15 @@ func transform(ctx *cli.Context, end, title, done string, apply func(input strin
 	})
 }
 
+//go:embed encrypt.md
+var encryptGuide string
+
 var encryptCmd = cli.Command{
 	Use:   "encrypt <plaintext|->",
 	Since: "0.2.0",
 	Short: "Encrypt a plaintext value",
 	Long:  "Encrypt a value under the master key. Reads the plaintext from the argument or stdin (-); writes the ciphertext to stdout, or a file with --output.",
+	Guide: encryptGuide,
 	Flags: slices.Concat(cli.Flags{cli.Master("Master key or path to key file")}, outputFlags),
 	Raw:   true,
 	Result: func(ctx *cli.Context) (cli.Result, error) {
