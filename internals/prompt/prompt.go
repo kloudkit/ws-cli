@@ -17,15 +17,13 @@ var ErrAborted = errors.New("cancelled")
 const visibleChoices = 12
 
 var (
-	Allowed     = func() bool { return terminal.Is(os.Stdin) && terminal.Is(os.Stderr) }
+	Allowed     = func() bool { return terminal.Is(os.Stdin) && terminal.Draws(os.Stderr) }
 	Choose      = choose
 	Confirm     = confirm
 	NewPassword = newPassword
 )
 
 func ask(fields ...huh.Field) error {
-	accessible := os.Getenv("TERM") == "dumb" || os.Getenv("ACCESSIBLE") != ""
-
 	groups := make([]*huh.Group, len(fields))
 	for i, field := range fields {
 		groups[i] = huh.NewGroup(field)
@@ -34,11 +32,10 @@ func ask(fields ...huh.Field) error {
 	form := huh.NewForm(groups...).
 		WithInput(os.Stdin).
 		WithOutput(os.Stderr).
-		WithTheme(huh.ThemeFunc(theme)).
-		WithAccessible(accessible)
+		WithTheme(huh.ThemeFunc(theme))
 
 	err := form.Run()
-	if errors.Is(err, huh.ErrUserAborted) || err == nil && !accessible && form.State != huh.StateCompleted {
+	if errors.Is(err, huh.ErrUserAborted) || err == nil && form.State != huh.StateCompleted {
 		return ErrAborted
 	}
 

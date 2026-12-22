@@ -99,7 +99,7 @@ func PrintMarkdown(w io.Writer, src string) {
 		return
 	}
 
-	rendered, err := renderMarkdown(src)
+	rendered, err := renderMarkdown(src, MarkdownStyle)
 	if err != nil {
 		rendered = src
 	}
@@ -118,7 +118,7 @@ func Guide(src string) string {
 		width = max(20, min(width, terminal.Width()-guidePad))
 	}
 
-	rendered, err := renderMarkdown(src, glamour.WithWordWrap(width))
+	rendered, err := renderMarkdown(src, style, glamour.WithWordWrap(width))
 	if err != nil {
 		return strings.TrimSpace(src)
 	}
@@ -126,8 +126,8 @@ func Guide(src string) string {
 	return strings.Trim(rendered, "\n")
 }
 
-func renderMarkdown(src string, options ...glamour.TermRendererOption) (string, error) {
-	renderer, err := glamour.NewTermRenderer(append(options, glamour.WithStyles(MarkdownStyle))...)
+func renderMarkdown(src string, style ansi.StyleConfig, options ...glamour.TermRendererOption) (string, error) {
+	renderer, err := glamour.NewTermRenderer(append(options, glamour.WithStyles(style))...)
 	if err != nil {
 		return "", err
 	}

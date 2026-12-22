@@ -35,6 +35,10 @@ func deliver(ctx *cli.Context, value, end, done string, text func(io.Writer)) (c
 		return cli.Result{Raw: value + end, Data: product{Value: value}, Text: text}, nil
 	}
 
+	if _, err := internalIO.ParseFileMode(ctx.String("mode")); err != nil {
+		return cli.Result{}, cli.Usage(err)
+	}
+
 	write := func(force bool) error {
 		return internalIO.WriteSecureFile(file, []byte(value+"\n"), ctx.String("mode"), force)
 	}

@@ -8,6 +8,8 @@ import (
 
 var Is = func(file *os.File) bool { return term.IsTerminal(int(file.Fd())) }
 
+func Draws(file *os.File) bool { return Is(file) && os.Getenv("TERM") != "dumb" }
+
 func Width() int {
 	if !Is(os.Stdout) {
 		return 0

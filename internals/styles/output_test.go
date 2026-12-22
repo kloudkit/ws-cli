@@ -65,6 +65,12 @@ func TestPrintMarkdown(t *testing.T) {
 	assert.Assert(t, !strings.Contains(got, " \n"))
 }
 
+func TestGuideDrawsHeadingsAndKeepsCode(t *testing.T) {
+	got := ansi.Strip(Guide("## Share a port\n\nRun it:\n\n```sh\nws-cli port share 8000\n```\n"))
+	assert.Assert(t, strings.HasPrefix(got, "Share a port") && !strings.Contains(got, "#"), got)
+	assert.Assert(t, strings.Contains(got, "\n ws-cli port share 8000"), got)
+}
+
 func TestPrintMarkdownKeepsTrailingReset(t *testing.T) {
 	t.Setenv("CLICOLOR_FORCE", "1")
 

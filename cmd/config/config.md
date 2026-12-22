@@ -51,7 +51,7 @@ ws-cli config check server.port && echo "set"
 | --- | --- |
 | 0 | The value was printed, is true or is set |
 | 1 | The value is false, not set or not valid |
-| 2 | The key or a flag is wrong, or a bool is not valid |
+| 2 | The key or a flag is wrong, a bool is not valid, or the old variable is set too |
 | 3 | `--validate` rejected an item |
 
-Treat 2 as an error, not as false.
+Treat 2 as an error, not as false. `check` does not look the key up, so a mistyped key exits 1.

@@ -37,6 +37,7 @@ func TestPrompts(t *testing.T) {
 		t.Parallel()
 
 		ws := installWorkspace(t)
+		ws.env = append(ws.env, "ACCESSIBLE=1")
 		terminal := testutil.StartInTerminal(t, ws.command("config", "show"))
 		terminal.Await(t, "Which setting do you want to see?")
 		terminal.Type(down)
@@ -97,6 +98,33 @@ func TestPrompts(t *testing.T) {
 		assert.Assert(t, strings.Contains(screen, "$argon2id$") && !strings.Contains(screen, "hunter"), screen)
 	})
 
+	for command, question := range map[string]string{
+		"feature show":  "Which feature do you want to see?",
+		"info path log": "Which log do you want the path of?",
+	} {
+		t.Run("Offers_"+command, func(t *testing.T) {
+			t.Parallel()
+
+			terminal := testutil.StartInTerminal(t, installWorkspace(t).command(strings.Fields(command)...))
+			terminal.Await(t, question)
+			terminal.Type(enter)
+
+			code, _ := terminal.Wait()
+			assert.Equal(t, code, 0, terminal.Screen())
+		})
+	}
+
+	t.Run("BasicTerminalNeverAsks", func(t *testing.T) {
+		t.Parallel()
+
+		ws := installWorkspace(t)
+		ws.env = append(ws.env, "TERM=dumb")
+		for _, args := range [][]string{{"config", "show"}, {"feature", "install"}, {"secrets", "hash-password"}} {
+			code, _ := testutil.StartInTerminal(t, ws.command(args...)).Wait()
+			assert.Equal(t, code, 2, args)
+		}
+	})
+
 	t.Run("NoInputNeverAsks", func(t *testing.T) {
 		t.Parallel()
 
@@ -115,7 +143,7 @@ func TestWatchRefreshesUntilStopped(t *testing.T) {
 
 	got := ws.capture(t, nil, "info", "metrics", "--watch")
 	assert.Equal(t, got.Code, 1)
-	assert.Assert(t, strings.Contains(got.Stderr, "atch needs a terminal"), got.Stderr)
+	assert.Assert(t, strings.Contains(got.Stderr, "--watch needs a terminal"), got.Stderr)
 
 	terminal := testutil.StartInTerminal(t, ws.command("info", "metrics", "--watch"))
 	terminal.Await(t, "Press q to stop")

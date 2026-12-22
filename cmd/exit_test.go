@@ -44,6 +44,14 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 		"Missing argument":      {args: []string{"port", "share"}, has: []string{"ccepts 1 arg(s), received 0"}, code: 2},
 		"Outside a workspace":   {args: []string{"info", "version"}, env: []string{"CLI_TEST_HELPER_MANIFEST=/nonexistent"}, has: []string{"requires a running Kloud Workspace"}, code: 2},
 		"Unreadable settings":   {args: []string{"log", "info", "x"}, env: []string{"WS__INTERNAL_ENV_REFERENCE=/nonexistent"}, has: []string{"annot read [/nonexistent]"}, code: 2},
+		"Typo in help":          {args: []string{"help", "infoo"}, has: []string{`nknown command "infoo" for "ws-cli"`, "info"}, code: 2},
+		"Typo in a help topic":  {args: []string{"help", "log", "infoo"}, has: []string{`nknown command "infoo" for "ws-cli log"`}, code: 2},
+		"Wrong port":            {args: []string{"port", "share", "abc"}, has: []string{`nvalid port "abc"`}, code: 2},
+		"Wrong mode":            {args: []string{"secrets", "new-key", "--output", "/nonexistent/key", "--mode", "999x"}, has: []string{"nvalid file mode [999x]"}, code: 2},
+		"Wrong token":           {args: []string{"serve", "metrics", "--token=file:"}, has: []string{"--token=file: requires a path"}, code: 2},
+		"Wrong log":             {args: []string{"info", "path", "log", "nope"}, has: []string{`nknown log "nope"`}, code: 2},
+		"Flag starts the error": {args: []string{"secrets", "new-key", "--length", "0"}, has: []string{"--length must be positive"}, code: 2},
+		"Path starts the error": {args: []string{"serve", "dir", "/No/Such"}, has: []string{"/No/Such: no such file"}, code: 1},
 		"Failure of the work":   {args: []string{"template", "show", "nope"}, has: []string{"not found"}, code: 1},
 		"Editor over SSH":       {args: []string{"editor", "list"}, env: []string{"SSH_TTY=/dev/pts/0"}, has: []string{"do not work over SSH"}, code: 1},
 		"Metrics unreadable":    {args: []string{"info", "metrics"}, env: []string{"CLI_TEST_HELPER_CGROUPS=/nonexistent"}, has: []string{"annot read the workspace metrics", "/nonexistent"}, code: 1},
@@ -68,6 +76,12 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEverySuggestionIsMadeOnce(t *testing.T) {
+	got := installWorkspace(t).capture(t, nil, "seed", "ls")
+	assert.Equal(t, got.Code, 2)
+	assert.Equal(t, strings.Count(got.Stderr, "list"), 1, got.Stderr)
 }
 
 func TestSettingsAreReadOnce(t *testing.T) {

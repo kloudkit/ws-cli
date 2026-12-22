@@ -29,7 +29,7 @@ func listen(ctx *cli.Context, bind string, handler http.Handler) (*service, erro
 
 		token, err := server.ResolveToken(value)
 		if err != nil {
-			return nil, err
+			return nil, cli.Usage(err)
 		}
 
 		if s.handler = server.Gate(handler, token); value == "auto" {

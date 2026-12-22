@@ -2,7 +2,9 @@ package cmd
 
 import (
 	"context"
+	"io"
 	"os"
+	"regexp"
 
 	"charm.land/fang/v2"
 	"github.com/kloudkit/ws-cli/cmd/cli"
@@ -65,13 +67,25 @@ func guide(command *cobra.Command) []fang.HelpSection {
 	return []fang.HelpSection{{Title: "guide", Text: styles.Guide(text)}}
 }
 
+var plainWord = regexp.MustCompile(`^[a-z]+:?( |$)`)
+
+func printError(w io.Writer, theme fang.Styles, err error) {
+	if !plainWord.MatchString(err.Error()) {
+		theme.ErrorText = theme.ErrorText.UnsetTransform()
+	}
+
+	fang.DefaultErrorHandler(w, theme, err)
+}
+
 func Execute() {
 	err := cli.Execute(func() error {
 		root := RootCmd()
+		cli.CheckHelpTopics(root)
 		cli.AddCompletion(root, "Print the tab completion script of a shell")
 
 		return fang.Execute(context.Background(), root,
 			fang.WithColorSchemeFunc(styles.FrappeColorScheme),
+			fang.WithErrorHandler(printError),
 			fang.WithVersion(info.Version()),
 			fang.WithoutManpage(),
 			fang.WithHelpSections(guide),

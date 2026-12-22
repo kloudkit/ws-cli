@@ -41,7 +41,7 @@ func StartInTerminal(t *testing.T, command *exec.Cmd) *Terminal {
 	assert.NilError(t, err)
 	defer tty.Close()
 
-	command.Env = append(command.Env, "TERM=xterm-256color")
+	command.Env = append([]string{"TERM=xterm-256color"}, command.Env...)
 	command.Stdin, command.Stdout, command.Stderr = tty, tty, tty
 	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
 

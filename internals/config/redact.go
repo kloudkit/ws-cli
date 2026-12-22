@@ -17,21 +17,6 @@ func (p Property) Display(value string) string {
 	return MaskCredentials(value)
 }
 
-func (r *EnvReference) Display(key, value string) string {
-	seen := map[string]bool{}
-	for r.Deprecations[key].Use != "" && !seen[key] {
-		seen[key] = true
-		key = r.Deprecations[key].Use
-	}
-
-	property, declared := r.Properties[key]
-	if !declared {
-		return "(undeclared)"
-	}
-
-	return property.Display(value)
-}
-
 func MaskCredentials(value string) string {
 	parts := strings.SplitAfter(value, "://")
 	for i := 1; i < len(parts); i++ {

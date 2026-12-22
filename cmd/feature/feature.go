@@ -185,6 +185,7 @@ var showCmd = cli.Command{
 	Flags:      cli.Flags{rootFlag, storeFlag},
 	MCP:        cli.ReadTool(),
 	Complete:   names,
+	Ask:        "Which feature do you want to see?",
 	Busy:       "Reading the feature",
 	Result: func(ctx *cli.Context) (cli.Result, error) {
 		var warnings []string
@@ -250,11 +251,12 @@ var storesCmd = cli.Command{
 
 		stores, items := make([]store, len(channels)), make([]styles.DescriptionItem, len(channels))
 		for i, channel := range channels {
-			stores[i] = store{URL: channel, Reachable: true}
-			items[i] = styles.DescriptionItem{Name: channel, Description: styles.Dot(styles.Success, "answers")}
+			shown := config.MaskCredentials(channel)
+			stores[i] = store{URL: shown, Reachable: true}
+			items[i] = styles.DescriptionItem{Name: shown, Description: styles.Dot(styles.Success, "answers")}
 
 			if err := features.Probe(channel); err != nil {
-				stores[i] = store{URL: channel, Error: err.Error()}
+				stores[i] = store{URL: shown, Error: err.Error()}
 				items[i].Description = styles.Dot(styles.Error, "unreachable "+styles.Aside(err.Error()))
 			}
 		}

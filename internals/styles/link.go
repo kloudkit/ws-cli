@@ -11,7 +11,7 @@ import (
 func Link(url string) string { return linkTo(url, url) }
 
 func linkTo(url, text string) string {
-	if !terminal.Is(os.Stdout) || os.Getenv("TERM") == "dumb" {
+	if !terminal.Draws(os.Stdout) {
 		return text
 	}
 

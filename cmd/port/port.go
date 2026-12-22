@@ -60,7 +60,7 @@ var shareCmd = cli.Command{
 	Run: func(ctx *cli.Context) error {
 		number, err := port.ParsePort(ctx.Arg(0))
 		if err != nil {
-			return err
+			return cli.Usage(err)
 		}
 
 		signals, stop := cli.SignalContext()
@@ -92,7 +92,7 @@ var unshareCmd = cli.Command{
 	Run: func(ctx *cli.Context) error {
 		number, err := port.ParsePort(ctx.Arg(0))
 		if err != nil {
-			return err
+			return cli.Usage(err)
 		}
 
 		if err := port.Unshare(number); err != nil {

@@ -108,6 +108,8 @@ func TestMcpToolsNeverLeakSecrets(t *testing.T) {
 		"auth.key":      "canary-from-the-convention-path",
 	}
 
+	const storeCanary = "canary-from-a-store-url"
+
 	tokenFile := filepath.Join(ws.dir, "token")
 	assert.NilError(t, os.WriteFile(tokenFile, []byte(canaries["auth.token"]+"\n"), 0o600))
 
@@ -117,7 +119,7 @@ func TestMcpToolsNeverLeakSecrets(t *testing.T) {
 
 	session := ws.connect(t, "",
 		"WS_AI_MCP_ALLOW_WRITE=true",
-		"WS_FEATURES_STORES=oci://127.0.0.1:1/kloudkit",
+		"WS_FEATURES_STORES=oci://user:"+storeCanary+"@127.0.0.1:1/kloudkit",
 		"WS_SERVER_ROOT="+ws.dir,
 		"WS_AUTH_PASSWORD="+canaries["auth.password"],
 		"WS_AUTH_TOKEN=file:"+tokenFile,
@@ -132,6 +134,7 @@ func TestMcpToolsNeverLeakSecrets(t *testing.T) {
 		for _, canary := range canaries {
 			assert.Assert(t, !strings.Contains(text, canary), "secret value in %q", text)
 		}
+		assert.Assert(t, !strings.Contains(text, storeCanary), "store credential in %q", text)
 
 		assert.Assert(t, !strings.Contains(text, "\x1b"), "escape in %q", text)
 	}

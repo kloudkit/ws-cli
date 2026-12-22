@@ -30,6 +30,14 @@ type usageError struct{ error }
 
 func Usagef(format string, args ...any) error { return usageError{fmt.Errorf(format, args...)} }
 
+func Usage(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return usageError{err}
+}
+
 type failure struct{ error }
 
 func (f failure) Unwrap() error { return f.error }

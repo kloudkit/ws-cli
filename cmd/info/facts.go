@@ -2,6 +2,7 @@ package info
 
 import (
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
@@ -57,7 +58,12 @@ var logPathCmd = cli.Command{
 	Raw:      true,
 	MCP:      cli.ReadTool(),
 	Complete: func(*cli.Context) []string { return logger.Names() },
+	Ask:      "Which log do you want the path of?",
 	Result: func(ctx *cli.Context) (cli.Result, error) {
+		if !slices.Contains(logger.Names(), ctx.Arg(0)) {
+			return cli.Result{}, cli.Usagef("unknown log %q (valid: %s)", ctx.Arg(0), strings.Join(logger.Names(), ", "))
+		}
+
 		file, err := logger.Path(ctx.Arg(0))
 		return fact("Log Path", ctx.Arg(0), "Path", file), err
 	},

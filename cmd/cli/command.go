@@ -183,6 +183,19 @@ func AddCompletion(root *cobra.Command, short string) {
 	}
 }
 
+func CheckHelpTopics(root *cobra.Command) {
+	root.InitDefaultHelpCmd()
+
+	help, _, _ := root.Find([]string{"help"})
+	help.Args = func(_ *cobra.Command, topic []string) error {
+		if found, rest, _ := root.Find(topic); found.HasSubCommands() && len(rest) > 0 {
+			return unknownCommand(found, rest[0])
+		}
+
+		return nil
+	}
+}
+
 func groupArgs(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
 		return pflag.ErrHelp
@@ -193,7 +206,7 @@ func groupArgs(cmd *cobra.Command, args []string) error {
 
 func unknownCommand(cmd *cobra.Command, name string) error {
 	hint := ""
-	if suggestions := cmd.SuggestionsFor(name); len(suggestions) > 0 {
+	if suggestions := slices.Compact(cmd.SuggestionsFor(name)); len(suggestions) > 0 {
 		hint = "\n\nDid you mean this?\n\t" + strings.Join(suggestions, "\n\t")
 	}
 
