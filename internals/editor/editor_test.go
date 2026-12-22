@@ -11,9 +11,16 @@ import (
 	"time"
 
 	"github.com/kloudkit/ws-cli/internals/editor"
+	"github.com/kloudkit/ws-cli/internals/net"
 	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
+
+func answer[T any](value T, err error) (string, error) {
+	data, _ := json.Marshal(value)
+
+	return string(data), err
+}
 
 func envelopeOf(t *testing.T, r *http.Request) map[string]any {
 	t.Helper()
@@ -33,48 +40,48 @@ func TestEnvelopes(t *testing.T) {
 	cases := []struct {
 		name     string
 		response string
-		call     func() ([]byte, error)
+		call     func() (string, error)
 		want     map[string]any
 		absent   []string
 		body     string
 	}{
-		{"DiagnosticsURI", `[{"uri":"x"}]`, func() ([]byte, error) { return editor.FetchDiagnostics("file:///workspace/main.go") },
-			map[string]any{"type": "diagnostics", "uri": "file:///workspace/main.go"}, nil, `[{"uri":"x"}]`},
-		{"DiagnosticsAll", "[]", func() ([]byte, error) { return editor.FetchDiagnostics("") },
+		{"DiagnosticsURI", `[{"uri":"x"}]`, func() (string, error) { return answer(editor.Diagnostics("file:///workspace/main.go")) },
+			map[string]any{"type": "diagnostics", "uri": "file:///workspace/main.go"}, nil, `[{"uri":"x","items":null}]`},
+		{"DiagnosticsAll", "[]", func() (string, error) { return answer(editor.Diagnostics("")) },
 			map[string]any{"type": "diagnostics"}, []string{"uri"}, "[]"},
-		{"Editors", "[]", editor.FetchEditors, map[string]any{"type": "editorList"}, nil, "[]"},
-		{"Selection", `{"path":"a"}`, editor.FetchSelection, map[string]any{"type": "editorSelection"}, nil, `{"path":"a"}`},
-		{"SelectionNull", "null", editor.FetchSelection, map[string]any{"type": "editorSelection"}, nil, ""},
-		{"Open", `{"opened":true}`, func() ([]byte, error) {
-			return nil, editor.Open(editor.OpenRequest{Path: "/workspace/main.go", NewWindow: true, Selection: &editor.Range{End: editor.Position{Line: 2, Character: 5}}}, editor.AnswerWait)
+		{"Editors", "[]", func() (string, error) { return answer(editor.Tabs()) }, map[string]any{"type": "editorList"}, nil, "[]"},
+		{"Selection", `{"path":"a"}`, func() (string, error) { return answer(editor.Selected()) }, map[string]any{"type": "editorSelection"}, nil, `{"path":"a","text":"","range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}}}`},
+		{"SelectionNull", "null", func() (string, error) { return answer(editor.Selected()) }, map[string]any{"type": "editorSelection"}, nil, "null"},
+		{"Open", `{"opened":true}`, func() (string, error) {
+			return "", editor.Open(editor.OpenRequest{Path: "/workspace/main.go", NewWindow: true, Selection: &editor.Range{End: editor.Position{Line: 2, Character: 5}}}, net.AnswerWait)
 		}, map[string]any{"type": "editorOpen", "path": "/workspace/main.go", "newWindow": true, "selection": map[string]any{
 			"start": map[string]any{"line": float64(0), "character": float64(0)},
 			"end":   map[string]any{"line": float64(2), "character": float64(5)},
 		}}, nil, ""},
-		{"OpenTab", `{"opened":true}`, func() ([]byte, error) {
-			return nil, editor.Open(editor.OpenRequest{Path: "/workspace/a.md"}, editor.AnswerWait)
+		{"OpenTab", `{"opened":true}`, func() (string, error) {
+			return "", editor.Open(editor.OpenRequest{Path: "/workspace/a.md"}, net.AnswerWait)
 		},
 			map[string]any{"type": "editorOpen", "newWindow": false, "preview": false}, []string{"modal", "selection"}, ""},
-		{"OpenModal", `{"opened":true}`, func() ([]byte, error) {
-			return nil, editor.Open(editor.OpenRequest{Path: "/workspace/a.md", Modal: true}, editor.AnswerWait)
+		{"OpenModal", `{"opened":true}`, func() (string, error) {
+			return "", editor.Open(editor.OpenRequest{Path: "/workspace/a.md", Modal: true}, net.AnswerWait)
 		},
 			map[string]any{"type": "editorOpen", "path": "/workspace/a.md", "modal": true}, nil, ""},
-		{"Reveal", "null", func() ([]byte, error) { return nil, editor.Reveal("/workspace/src", editor.AnswerWait) },
+		{"Reveal", "null", func() (string, error) { return "", editor.Reveal("/workspace/src", net.AnswerWait) },
 			map[string]any{"type": "editorReveal", "path": "/workspace/src"}, nil, ""},
-		{"Terminal", "null", func() ([]byte, error) {
-			return nil, editor.OpenTerminal(editor.TerminalRequest{Cwd: "/workspace", Name: "tests", Command: "go test ./..."}, editor.AnswerWait)
+		{"Terminal", "null", func() (string, error) {
+			return "", editor.OpenTerminal(editor.TerminalRequest{Cwd: "/workspace", Name: "tests", Command: "go test ./..."}, net.AnswerWait)
 		}, map[string]any{"type": "editorTerminal", "cwd": "/workspace", "name": "tests", "command": "go test ./..."}, nil, ""},
-		{"TerminalMinimal", "null", func() ([]byte, error) {
-			return nil, editor.OpenTerminal(editor.TerminalRequest{Cwd: "/workspace"}, editor.AnswerWait)
+		{"TerminalMinimal", "null", func() (string, error) {
+			return "", editor.OpenTerminal(editor.TerminalRequest{Cwd: "/workspace"}, net.AnswerWait)
 		},
 			map[string]any{"type": "editorTerminal", "cwd": "/workspace"}, []string{"name", "command"}, ""},
-		{"Download", `{"downloaded":true}`, func() ([]byte, error) { return editor.Download("/workspace/big.iso", "/workspace/big.iso") },
+		{"Download", `{"downloaded":true}`, func() (string, error) { return answer(editor.Download("/workspace/big.iso", "/workspace/big.iso")) },
 			map[string]any{"type": "editorDownload", "path": "/workspace/big.iso"}, nil, `{"downloaded":true}`},
-		{"Notify", `{"action":"Yes","timedOut":false}`, func() ([]byte, error) {
-			return editor.Notify(editor.NotifyRequest{Message: "Deploy now?", Actions: []any{"Yes", "No"}, Timeout: new(5000)})
+		{"Notify", `{"action":"Yes","timedOut":false}`, func() (string, error) {
+			return answer(editor.Notify(editor.NotifyRequest{Message: "Deploy now?", Actions: []any{"Yes", "No"}, Timeout: new(5000)}))
 		}, map[string]any{"type": "notify", "message": "Deploy now?", "actions": []any{"Yes", "No"}, "timeout": float64(5000)}, nil, `{"action":"Yes","timedOut":false}`},
-		{"NotifyMinimal", "null", func() ([]byte, error) { return editor.Notify(editor.NotifyRequest{Message: "hi"}) },
-			map[string]any{"type": "notify", "message": "hi"}, []string{"detail", "actions", "timeout", "modal", "severity"}, ""},
+		{"NotifyMinimal", "null", func() (string, error) { return answer(editor.Notify(editor.NotifyRequest{Message: "hi"})) },
+			map[string]any{"type": "notify", "message": "hi"}, []string{"detail", "actions", "timeout", "modal", "severity"}, "null"},
 	}
 
 	for _, c := range cases {
@@ -88,7 +95,7 @@ func TestEnvelopes(t *testing.T) {
 
 			body, err := c.call()
 			assert.NilError(t, err)
-			assert.Equal(t, string(body), c.body)
+			assert.Equal(t, body, c.body)
 
 			for key, want := range c.want {
 				assert.DeepEqual(t, envelope[key], want)
@@ -108,7 +115,7 @@ func TestErrorResponseSurfacesBody(t *testing.T) {
 		_, _ = w.Write([]byte("kernel exploded"))
 	}))
 
-	_, err := editor.FetchEditors()
+	_, err := editor.Tabs()
 	assert.ErrorContains(t, err, "500")
 	assert.ErrorContains(t, err, "kernel exploded")
 }
@@ -141,7 +148,7 @@ func TestDownloadGivesUpWhenTheEditorNeverAnswers(t *testing.T) {
 func TestServerDownIsFriendly(t *testing.T) {
 	t.Setenv("VSCODE_IPC_HOOK_CLI", filepath.Join(t.TempDir(), "absent.sock"))
 
-	_, err := editor.FetchEditors()
+	_, err := editor.Tabs()
 	assert.ErrorContains(t, err, "workspace editor")
 }
 
@@ -179,12 +186,20 @@ func TestNormalizePath(t *testing.T) {
 	}
 }
 
-func TestDecodeNormalizesPaths(t *testing.T) {
-	tabs, err := editor.DecodeTabs([]byte(`[{"path":"\\workspace\\go.work","active":true},{"path":"/etc/hosts"}]`))
+func TestAnswersHoldNormalizedPaths(t *testing.T) {
+	answers := map[string]string{
+		"editorList":      `[{"path":"\\workspace\\go.work","active":true},{"path":"/etc/hosts"}]`,
+		"editorSelection": `{"path":"\\workspace\\main.go","text":"x"}`,
+	}
+	testutil.StartIPC(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, answers[envelopeOf(t, r)["type"].(string)])
+	}))
+
+	tabs, err := editor.Tabs()
 	assert.NilError(t, err)
 	assert.DeepEqual(t, []string{tabs[0].Path, tabs[1].Path}, []string{"/workspace/go.work", "/etc/hosts"})
 
-	selection, err := editor.DecodeSelection([]byte(`{"path":"\\workspace\\main.go","text":"x"}`))
+	selection, err := editor.Selected()
 	assert.NilError(t, err)
 	assert.DeepEqual(t, *selection, editor.Selection{Path: "/workspace/main.go", Text: "x"})
 }

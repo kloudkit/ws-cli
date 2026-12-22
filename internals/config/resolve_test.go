@@ -20,8 +20,9 @@ func _installFixture(t *testing.T) {
 func _captureWarnings(t *testing.T) *bytes.Buffer {
 	t.Helper()
 	buf := &bytes.Buffer{}
-	original := SetDeprecationWriter(buf)
-	t.Cleanup(func() { SetDeprecationWriter(original) })
+	original := DeprecationWriter
+	DeprecationWriter = buf
+	t.Cleanup(func() { DeprecationWriter = original })
 	ResetWarnedAliases()
 	return buf
 }
@@ -46,6 +47,10 @@ type resolveCase struct {
 	warn    string
 }
 
+func _dotted(variable string) string {
+	return strings.Replace(strings.ToLower(strings.TrimPrefix(variable, "WS_")), "_", ".", 1)
+}
+
 func _runResolve(t *testing.T, c resolveCase, fn func(key string) (string, ResolveSource, error)) {
 	t.Helper()
 	_installFixture(t)
@@ -64,7 +69,7 @@ func _runResolve(t *testing.T, c resolveCase, fn func(key string) (string, Resol
 		t.Setenv(key, expand(value))
 	}
 
-	value, source, err := fn(c.key)
+	value, source, err := fn(_dotted(c.key))
 	if c.err != "" {
 		assert.ErrorContains(t, err, c.err)
 		return
@@ -75,7 +80,7 @@ func _runResolve(t *testing.T, c resolveCase, fn func(key string) (string, Resol
 	assert.Equal(t, c.warn, warnings.String())
 }
 
-func TestResolveKeyWithSource(t *testing.T) {
+func TestSettingsResolve(t *testing.T) {
 	cases := []resolveCase{
 		{name: "EnvWinsOverDefault", env: _env{"WS_SERVER_ROOT": "/custom"}, key: "WS_SERVER_ROOT", want: "/custom", source: SourceEnv},
 		{name: "UnsetReturnsDefault", key: "WS_SERVER_ROOT", want: "/workspace", source: SourceDefault},
@@ -116,11 +121,13 @@ func TestResolveKeyWithSource(t *testing.T) {
 		{name: "MissingReferencePassesEnvThrough", missing: true, env: _env{"WS_AUTH_PASSWORD": "file:/tmp/x"}, key: "WS_AUTH_PASSWORD", want: "file:/tmp/x", source: SourceEnv},
 	}
 	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) { _runResolve(t, c, ResolveKeyWithSource) })
+		t.Run(c.name, func(t *testing.T) {
+			_runResolve(t, c, func(key string) (string, ResolveSource, error) { return Load().Resolve(key) })
+		})
 	}
 }
 
-func TestResolveListKey(t *testing.T) {
+func TestSettingsList(t *testing.T) {
 	cases := []struct {
 		resolveCase
 		delim string
@@ -135,52 +142,45 @@ func TestResolveListKey(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			_runResolve(t, c.resolveCase, func(key string) (string, ResolveSource, error) {
-				items, err := ResolveListKey(key, c.delim)
+				items, err := Load().List(key, c.delim)
 				if err == nil {
 					assert.DeepEqual(t, c.items, items)
 				}
-				return "", 0, err
+				return "", "", err
 			})
 		})
 	}
 }
 
-func TestResolve_DeprecatedWarnEmittedOnce(t *testing.T) {
+func TestSettingsWarnOncePerAlias(t *testing.T) {
 	_installFixture(t)
 	buf := _captureWarnings(t)
 	t.Setenv("WS_PORT", "8888")
 	for range 3 {
-		v, err := Resolve("server", "port")
+		v, err := Load().String("server.port")
 		assert.NilError(t, err)
 		assert.Equal(t, "8888", v)
 	}
 	assert.Equal(t, 1, bytes.Count(buf.Bytes(), []byte("Deprecated:")))
 }
 
-func TestResolveInt_FallsBackToReferenceDefault(t *testing.T) {
+func TestSettingsIntFallsBackToTheDefault(t *testing.T) {
 	_installFixture(t)
-	got, err := ResolveInt("metrics", "port")
+	got, err := Load().Int("metrics.port")
 	assert.NilError(t, err)
-	assert.Equal(t, int64(9100), got)
+	assert.Equal(t, 9100, got)
 }
 
-func TestLookupProperty(t *testing.T) {
+func TestSettingsProperty(t *testing.T) {
 	_installFixture(t)
-	for key, want := range map[string]bool{"WS_SERVER_ROOT": true, "WS_NOT_DECLARED": false, "WS__INTERNAL_ENV_REFERENCE": false} {
-		prop, ok, err := LookupProperty(key)
+	for key, want := range map[string]bool{"server.root": true, "not.declared": false, "server": false, "server.root.x": false} {
+		prop, ok, err := Load().Property(key)
 		assert.NilError(t, err)
 		assert.Equal(t, want, ok, key)
 		if want {
 			assert.Equal(t, "path", prop.Type)
 		}
 	}
-}
-
-func TestResolveSourceLabel(t *testing.T) {
-	assert.DeepEqual(t,
-		[]string{"process", "alias", "declared", "file", "mount", ""},
-		[]string{SourceEnv.Label(), SourceDeprecatedAlias.Label(), SourceDefault.Label(), SourceEnvFile.Label(), SourceSecretFileDefault.Label(), ResolveSource(99).Label()},
-	)
 }
 
 func TestSecretConventionPath(t *testing.T) {
@@ -191,7 +191,7 @@ func TestSecretConventionPath(t *testing.T) {
 	for _, key := range []string{"WS_AUTH_PASSWORD", "WS_AUTH_GITHUB_TOKEN", "WS_SECRETS_MASTER_KEY", "WS_SERVER_SSL_CERT", "WS_SERVER_SSL_KEY"} {
 		prop := ref.Properties[key]
 		want := "/run/secrets/workspace/" + strings.ToLower(strings.Replace(strings.TrimPrefix(key, "WS_"), "_", "/", 1))
-		assert.Equal(t, want, SecretConventionPath(prop.Group, prop.Name), key)
+		assert.Equal(t, want, SecretConventionPath(prop.Key), key)
 	}
 }
 

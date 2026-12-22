@@ -29,6 +29,9 @@ func Run(ctx context.Context, args []string) (text string, failed bool) {
 		return fmt.Sprintf("cannot run the command: %v", err), true
 	}
 
+	flags, _, _ := strings.Cut(strings.Join(args, "\x00"), "\x00--\x00")
+	structured := slices.Contains(strings.Split(flags, "\x00"), "--json=true")
+
 	stdout, stderr := &tail{limit: outputLimit}, &tail{limit: outputLimit}
 
 	err = proc.Cmd{Path: path, Args: args, Env: scrubEnv(), Stdout: stdout, Stderr: stderr, Timeout: timeout}.Run(ctx)
@@ -48,6 +51,14 @@ func Run(ctx context.Context, args []string) (text string, failed bool) {
 		note = fmt.Sprintf("cannot run the command: %v", err)
 	case clean(string(stderr.bytes())) == "":
 		note = fmt.Sprintf("exit code %d", exit.ExitCode())
+	}
+
+	if structured && err == nil {
+		if stdout.size() > outputLimit {
+			return fmt.Sprintf("the JSON answer has %d bytes, more than the limit of %d; call the tool without json", stdout.size(), outputLimit), true
+		}
+
+		return strings.TrimSpace(string(stdout.bytes())), false
 	}
 
 	if text = render(outputLimit, note, stdout, stderr); text == "" {

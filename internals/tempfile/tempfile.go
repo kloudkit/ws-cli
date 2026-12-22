@@ -6,10 +6,12 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/kloudkit/ws-cli/internals/proc"
+	"github.com/kloudkit/ws-cli/internals/procfs"
 )
 
 type Kind struct {
@@ -129,22 +131,10 @@ func (k Kind) Reap(path string, limit time.Duration) error {
 }
 
 func (k Kind) ownsFolder(folder string) bool {
-	if filepath.Dir(folder) != tempDir() {
-		return false
-	}
+	var stat syscall.Stat_t
 
-	if matched, _ := filepath.Match(k.Prefix+"*", filepath.Base(folder)); !matched {
-		return false
-	}
-
-	info, err := os.Lstat(folder)
-	if err != nil || !info.IsDir() {
-		return false
-	}
-
-	stat, ok := info.Sys().(*syscall.Stat_t)
-
-	return ok && int(stat.Uid) == currentUID()
+	return filepath.Dir(folder) == tempDir() && strings.HasPrefix(filepath.Base(folder), k.Prefix) &&
+		syscall.Lstat(folder, &stat) == nil && stat.Mode&syscall.S_IFMT == syscall.S_IFDIR && int(stat.Uid) == currentUID()
 }
 
 func (k Kind) refusal(action, path string) error {
@@ -177,22 +167,19 @@ func Detach(args ...string) error {
 }
 
 func wasRead(path string) bool {
-	info, err := os.Lstat(path)
-	if err != nil {
-		return false
-	}
+	var stat syscall.Stat_t
 
-	stat, ok := info.Sys().(*syscall.Stat_t)
-
-	return ok && time.Unix(stat.Atim.Unix()).After(time.Unix(stat.Mtim.Unix()))
+	return syscall.Lstat(path, &stat) == nil && time.Unix(stat.Atim.Unix()).After(time.Unix(stat.Mtim.Unix()))
 }
 
 func isOpen(path string) bool {
-	links, _ := filepath.Glob("/proc/[0-9]*/fd/*")
+	processes, _ := procfs.Processes()
 
-	for _, link := range links {
-		if target, err := os.Readlink(link); err == nil && target == path {
-			return true
+	for _, process := range processes {
+		for target := range process.OpenFiles() {
+			if target == path {
+				return true
+			}
 		}
 	}
 

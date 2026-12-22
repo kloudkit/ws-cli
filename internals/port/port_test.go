@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kloudkit/ws-cli/internals/port"
+	"github.com/kloudkit/ws-cli/internals/procfs"
 	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
@@ -27,26 +28,21 @@ const procNetTCP6 = `  sl  local_address                         remote_address 
    1: 00000000000000000000000001000000:0BB8 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 5 1 0000000000000000 100 0 0 10 0
 `
 
-func writeFile(t *testing.T, name, content string) string {
-	t.Helper()
-
-	path := filepath.Join(t.TempDir(), name)
-	assert.NilError(t, os.WriteFile(path, []byte(content), 0o644))
-
-	return path
-}
-
 func fakeEditor(t *testing.T, serverPort int, processes map[string]string, sockets map[string][]string) {
 	t.Helper()
 
-	procDir, procDirBefore, editorPortBefore := t.TempDir(), port.ProcDir, port.EditorPort
-	port.ProcDir, port.EditorPort = procDir, func() int { return serverPort }
-	t.Cleanup(func() { port.ProcDir, port.EditorPort = procDirBefore, editorPortBefore })
+	rootBefore, editorPortBefore := procfs.Root, port.EditorPort
+	procfs.Root, port.EditorPort = t.TempDir(), func() int { return serverPort }
+	t.Cleanup(func() { procfs.Root, port.EditorPort = rootBefore, editorPortBefore })
+
+	assert.NilError(t, os.MkdirAll(procfs.Path("self", "net"), 0o755))
+	assert.NilError(t, os.WriteFile(procfs.Path("self", "net", "tcp"), []byte(procNetTCP), 0o644))
+	assert.NilError(t, os.WriteFile(procfs.Path("self", "net", "tcp6"), []byte(procNetTCP6), 0o644))
 
 	for pid, exe := range processes {
-		fd := filepath.Join(procDir, pid, "fd")
+		fd := procfs.Path(pid, "fd")
 		assert.NilError(t, os.MkdirAll(fd, 0o755))
-		assert.NilError(t, os.Symlink(exe, filepath.Join(procDir, pid, "exe")))
+		assert.NilError(t, os.Symlink(exe, procfs.Path(pid, "exe")))
 
 		for i, inode := range sockets[pid] {
 			assert.NilError(t, os.Symlink("socket:["+inode+"]", filepath.Join(fd, strconv.Itoa(i+3))))
@@ -57,7 +53,7 @@ func fakeEditor(t *testing.T, serverPort int, processes map[string]string, socke
 func TestListenersReadsOnlyListeningSocketsFromBothTables(t *testing.T) {
 	fakeEditor(t, 0, nil, nil)
 
-	listeners, err := port.Listeners(writeFile(t, "tcp", procNetTCP), writeFile(t, "tcp6", procNetTCP6))
+	listeners, err := port.Listeners()
 
 	assert.NilError(t, err)
 	assert.DeepEqual(t, listeners, []port.Listener{
@@ -77,9 +73,8 @@ func TestListenersMarksTheEditorsOwnPorts(t *testing.T) {
 		"200": {"1"},
 		"300": {"2"},
 	})
-	assert.NilError(t, os.MkdirAll(filepath.Join(port.ProcDir, "self"), 0o755))
 
-	listeners, err := port.Listeners(writeFile(t, "tcp", procNetTCP), writeFile(t, "tcp6", procNetTCP6))
+	listeners, err := port.Listeners()
 
 	assert.NilError(t, err)
 	assert.DeepEqual(t, listeners, []port.Listener{
@@ -92,7 +87,7 @@ func TestListenersMarksTheEditorsOwnPorts(t *testing.T) {
 func TestListenersTellsTheEditorBySocketsWhenTheServerPortIsUnknown(t *testing.T) {
 	fakeEditor(t, 0, map[string]string{"100": port.EditorDir + "/server/node", "200": "/usr/bin/python3"}, map[string][]string{"100": {"2"}, "200": {"5"}})
 
-	listeners, err := port.Listeners(writeFile(t, "tcp", procNetTCP), writeFile(t, "tcp6", procNetTCP6))
+	listeners, err := port.Listeners()
 
 	assert.NilError(t, err)
 	assert.DeepEqual(t, listeners, []port.Listener{
@@ -103,7 +98,10 @@ func TestListenersTellsTheEditorBySocketsWhenTheServerPortIsUnknown(t *testing.T
 }
 
 func TestListenersFailsWhenNoTableIsReadable(t *testing.T) {
-	_, err := port.Listeners(filepath.Join(t.TempDir(), "missing"))
+	fakeEditor(t, 0, nil, nil)
+	procfs.Root = t.TempDir()
+
+	_, err := port.Listeners()
 
 	assert.ErrorContains(t, err, "/proc/net/tcp")
 }
@@ -124,7 +122,7 @@ func TestHoldAnnouncesTheURLsAndReleasesWhenStopped(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	var announced port.Event
-	by, err := port.Hold(ctx, 8000, func(shared port.Event) {
+	by, _, err := port.Hold(ctx, 8000, func(shared port.Event) {
 		announced = shared
 		cancel()
 	})
@@ -154,7 +152,7 @@ func TestHoldPassesARefusalThrough(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			testutil.ServeRefusal(t, http.StatusForbidden, refusal)
 
-			_, err := port.Hold(context.Background(), 8000, func(port.Event) { t.Fatal("announced a refused share") })
+			_, _, err := port.Hold(context.Background(), 8000, func(port.Event) { t.Fatal("announced a refused share") })
 
 			assert.Error(t, err, refusal)
 		})
@@ -164,7 +162,7 @@ func TestHoldPassesARefusalThrough(t *testing.T) {
 func TestAnOldServerNeedsANewerImage(t *testing.T) {
 	testutil.ServeRefusal(t, http.StatusNotFound, "not found")
 
-	_, holdErr := port.Hold(context.Background(), 8000, func(port.Event) {})
+	_, _, holdErr := port.Hold(context.Background(), 8000, func(port.Event) {})
 	_, listErr := port.List()
 	unshareErr := port.Unshare(8000)
 
@@ -180,7 +178,7 @@ func TestListReturnsNothingFromAMistypedAnswer(t *testing.T) {
 
 	listing, err := port.List()
 
-	assert.ErrorContains(t, err, "error reading the public ports")
+	assert.ErrorContains(t, err, "cannot read the public ports")
 	assert.DeepEqual(t, listing, port.Listing{})
 }
 
@@ -268,7 +266,7 @@ func TestHoldEndOfStream(t *testing.T) {
 			streamingServer(t, tc.lines, tc.abort)
 
 			announced := false
-			by, err := port.Hold(context.Background(), 8000, func(port.Event) { announced = true })
+			by, _, err := port.Hold(context.Background(), 8000, func(port.Event) { announced = true })
 
 			if tc.err != "" {
 				assert.ErrorContains(t, err, tc.err)

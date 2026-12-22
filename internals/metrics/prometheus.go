@@ -113,11 +113,11 @@ func collectorGroups() []collectorGroup {
 		&group[float64]{static(initializedUnix), []metric[float64]{
 			{"workspace.session", newDesc("session", "initialized_timestamp_seconds", "Unix timestamp when workspace was initialized"), gauge, self},
 		}},
-		&group[time.Duration]{pointer(config.GetUptime), []metric[time.Duration]{
-			{"workspace.session", newDesc("session", "uptime_seconds", "Seconds since workspace was initialized"), gauge, func(d *time.Duration) float64 { return d.Seconds() }},
+		&group[time.Time]{pointer(config.GetInitializedTime), []metric[time.Time]{
+			{"workspace.session", newDesc("session", "uptime_seconds", "Seconds since workspace was initialized"), gauge, func(started *time.Time) float64 { return time.Since(*started).Seconds() }},
 		}},
-		&group[int]{pointer(config.GetExtensionCount), []metric[int]{
-			{"workspace.extensions", newDesc("", "extensions_installed_total", "Number of VS Code extensions installed"), gauge, func(n *int) float64 { return float64(*n) }},
+		&group[[]config.Extension]{pointer(config.GetExtensions), []metric[[]config.Extension]{
+			{"workspace.extensions", newDesc("", "extensions_installed_total", "Number of VS Code extensions installed"), gauge, func(installed *[]config.Extension) float64 { return float64(len(*installed)) }},
 		}},
 		&group[CPUStats]{GetCPUStats, []metric[CPUStats]{
 			{"container.cpu", container("cpu_usage_seconds_total", "Total CPU time consumed by the container"), counter, func(s *CPUStats) float64 { return s.UsageSeconds }},
@@ -193,7 +193,6 @@ func collectorGroups() []collectorGroup {
 type RegistryResult struct {
 	Registry *prometheus.Registry
 	Expanded []string
-	Invalid  []string
 	Warnings []string
 }
 
@@ -201,7 +200,9 @@ func BuildRegistry(collectors []string) (*RegistryResult, error) {
 	result := &RegistryResult{}
 	groups := collectorGroups()
 
-	var leaves, validated []string
+	covers := func(c, leaf string) bool { return leaf == c || strings.HasPrefix(leaf, c+".") }
+
+	var leaves, validated, invalid []string
 	for _, g := range groups {
 		leaves = append(leaves, g.leaves()...)
 	}
@@ -214,19 +215,20 @@ func BuildRegistry(collectors []string) (*RegistryResult, error) {
 			validated = []string{"*"}
 			break
 		}
-		if slices.ContainsFunc(leaves, func(leaf string) bool { return leaf == c || strings.HasPrefix(leaf, c+".") }) {
+		if slices.ContainsFunc(leaves, func(leaf string) bool { return covers(c, leaf) }) {
 			validated = append(validated, c)
 		} else {
-			result.Invalid = append(result.Invalid, c)
+			invalid = append(invalid, c)
+			result.Warnings = append(result.Warnings, fmt.Sprintf("Skipping the unknown collector [%s]", c))
 		}
 	}
 
-	if len(validated) == 0 && len(result.Invalid) > 0 {
-		return nil, fmt.Errorf("no valid collectors in %v", result.Invalid)
+	if len(validated) == 0 && len(invalid) > 0 {
+		return nil, fmt.Errorf("no valid collectors in %v", invalid)
 	}
 
 	hasPressure, hasGPU := IsPressureAvailable(), IsGPUAvailable()
-	isPressure := func(c string) bool { return c == "pressure" || strings.HasPrefix(c, "pressure.") }
+	isPressure := func(c string) bool { return covers("pressure", c) }
 
 	if !hasPressure && slices.ContainsFunc(validated, isPressure) {
 		result.Warnings = append(result.Warnings, "PSI pressure metrics not available (cgroup v2 only), skipping pressure collector")
@@ -236,7 +238,9 @@ func BuildRegistry(collectors []string) (*RegistryResult, error) {
 	}
 
 	enabled := func(leaf string) bool {
-		return isCollectorEnabled(leaf, validated) && (hasPressure || !isPressure(leaf)) && (hasGPU || leaf != "gpu")
+		selected := len(validated) == 0 || validated[0] == "*" || slices.ContainsFunc(validated, func(c string) bool { return covers(c, leaf) })
+
+		return selected && (hasPressure || !isPressure(leaf)) && (hasGPU || leaf != "gpu")
 	}
 
 	result.Registry = prometheus.NewRegistry()
@@ -254,31 +258,4 @@ func BuildRegistry(collectors []string) (*RegistryResult, error) {
 	}
 
 	return result, nil
-}
-
-func DefaultPort() int {
-	port, err := config.ResolveInt("metrics", "port")
-	if err != nil {
-		return 9100
-	}
-	return int(port)
-}
-
-func DefaultCollectors() []string {
-	envCollectors, _ := config.Resolve("metrics", "collectors")
-	return strings.Fields(envCollectors)
-}
-
-func isCollectorEnabled(name string, collectors []string) bool {
-	if len(collectors) == 0 || slices.Contains(collectors, "*") {
-		return true
-	}
-
-	for _, c := range collectors {
-		if c == name || strings.HasPrefix(name, c+".") || strings.HasPrefix(c, name+".") {
-			return true
-		}
-	}
-
-	return false
 }

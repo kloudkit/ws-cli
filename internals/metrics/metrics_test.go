@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/kloudkit/ws-cli/internals/testutil"
+	"github.com/kloudkit/ws-cli/internals/procfs"
 	"gotest.tools/v3/assert"
 )
 
@@ -34,15 +34,6 @@ func TestParseKVStats(t *testing.T) {
 	assert.DeepEqual(t, stats, map[string]uint64{"key1": 100, "key2": 200})
 }
 
-func TestScanFieldsSkipsHeaderAndBlankLines(t *testing.T) {
-	var lines [][]string
-	err := scanFields(write(t, filepath.Join(t.TempDir(), "lines"), "header\na  b\n\nc\n"), 1, func(fields []string) {
-		lines = append(lines, fields)
-	})
-	assert.NilError(t, err)
-	assert.DeepEqual(t, lines, [][]string{{"a", "b"}, {"c"}})
-}
-
 func TestParseGPUStatsReadsFirstGPU(t *testing.T) {
 	stats := parseGPUStats("45, 1024, 8192, 61, 120.5\n10, 1, 2, 3, 4\n")
 
@@ -59,8 +50,8 @@ func TestParseGPUStatsReadsFirstGPU(t *testing.T) {
 
 func TestProcStatsFromProcRoot(t *testing.T) {
 	root := t.TempDir()
-	t.Cleanup(func() { procRoot = "/proc" })
-	procRoot = root
+	t.Cleanup(func() { procfs.Root = "/proc" })
+	procfs.Root = root
 
 	for pid, count := range map[string]int{"1": 3, "42": 5, "self": 2} {
 		for i := range count {
@@ -93,8 +84,8 @@ func TestProcStatsFromProcRoot(t *testing.T) {
 }
 
 func TestGetFileDescriptorStatsWithoutReadableProcesses(t *testing.T) {
-	t.Cleanup(func() { procRoot = "/proc" })
-	procRoot = t.TempDir()
+	t.Cleanup(func() { procfs.Root = "/proc" })
+	procfs.Root = t.TempDir()
 
 	_, err := GetFileDescriptorStats()
 	assert.ErrorContains(t, err, "no readable file descriptor tables")
@@ -103,11 +94,4 @@ func TestGetFileDescriptorStatsWithoutReadableProcesses(t *testing.T) {
 func TestBuildRegistryRejectsOnlyInvalidCollectors(t *testing.T) {
 	_, err := BuildRegistry([]string{"bogus"})
 	assert.ErrorContains(t, err, "no valid collectors in [bogus]")
-}
-
-func TestDefaultCollectorsSplitsOnWhitespace(t *testing.T) {
-	testutil.UseEnvFixture(t)
-	t.Setenv("WS_METRICS_COLLECTORS", " workspace  gpu,container.cpu ")
-
-	assert.DeepEqual(t, DefaultCollectors(), []string{"workspace", "gpu,container.cpu"})
 }

@@ -21,13 +21,13 @@ func TestSharePrintsTheURLsAndExitsWhenUnsharedElsewhere(t *testing.T) {
 		server := testutil.ServeShares(t, loginRequired)
 		server.Unshare <- "ws-cli pid 77"
 
-		out, err := clitest.Run(PortCmd, "", "share", "8000")
+		out, err := clitest.Run(Group, "", "share", "8000")
 
 		assert.NilError(t, err)
 		assert.Assert(t, strings.Contains(out, "https://8000.ws.example"), out)
 		assert.Assert(t, strings.Contains(out, "Press Ctrl+C"), out)
 		assert.Assert(t, strings.Contains(out, "Port 8000 is private again: unshared by ws-cli pid 77"), out)
-		assert.Equal(t, strings.Contains(out, "every forwarded port is already open"), !loginRequired, out)
+		assert.Equal(t, strings.Contains(out, "Sign-in is off"), !loginRequired, out)
 	}
 }
 
@@ -43,7 +43,7 @@ func TestShareEndsCleanlyOnASignal(t *testing.T) {
 				_ = syscall.Kill(os.Getpid(), received)
 			}()
 
-			out, err := clitest.Run(PortCmd, "", "share", "8000")
+			out, err := clitest.Run(Group, "", "share", "8000")
 
 			assert.NilError(t, err)
 			assert.Assert(t, strings.HasSuffix(out, "Press Ctrl+C to stop\n\n✓ Port 8000 is private again\n"), out)
@@ -71,7 +71,7 @@ func TestShareStoppedBeforeConfirmationClaimsNothing(t *testing.T) {
 		_ = syscall.Kill(os.Getpid(), syscall.SIGINT)
 	}()
 
-	out, err := clitest.Run(PortCmd, "", "share", "8000")
+	out, err := clitest.Run(Group, "", "share", "8000")
 
 	assert.NilError(t, err)
 	assert.Assert(t, !strings.Contains(out, "private again"), out)
@@ -80,21 +80,29 @@ func TestShareStoppedBeforeConfirmationClaimsNothing(t *testing.T) {
 
 func TestShareAndUnshareRefuseABadPort(t *testing.T) {
 	for _, args := range [][]string{{"share", "http"}, {"unshare", "70000"}} {
-		_, err := clitest.Run(PortCmd, "", args...)
+		_, err := clitest.Run(Group, "", args...)
 		assert.ErrorContains(t, err, "invalid port", args[0])
 	}
 
-	_, err := clitest.Run(PortCmd, "", "share")
+	_, err := clitest.Run(Group, "", "share")
 	assert.ErrorContains(t, err, "accepts 1 arg(s)")
 }
 
 func TestUnsharePrintsThePortPrivate(t *testing.T) {
 	testutil.ServeSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, `{"ok":true}`) }))
 
-	out, err := clitest.Run(PortCmd, "", "unshare", "8000")
+	out, err := clitest.Run(Group, "", "unshare", "8000")
 
 	assert.NilError(t, err)
 	assert.Assert(t, strings.Contains(out, "Port 8000 is private"), out)
+}
+
+func show(found survey) string {
+	var out strings.Builder
+	result := found.result()
+	result.Text(&out)
+
+	return testutil.StripAnsi(out.String()) + strings.Join(result.Warnings, "\n")
 }
 
 func TestRenderListShowsVisibilityURLsAndTabState(t *testing.T) {
@@ -105,9 +113,7 @@ func TestRenderListShowsVisibilityURLsAndTabState(t *testing.T) {
 	}}
 	tab := []port.TabPort{{Port: 8000, Privacy: "public", Forwarded: true, Running: &running}, {Port: 3000, Privacy: "private"}}
 
-	var out strings.Builder
-	renderList(&out, []port.Listener{{Port: 3000, Addresses: []string{"::1"}}, {Port: 8000, Addresses: []string{"0.0.0.0"}}}, listing, nil, tab, nil)
-	text := testutil.StripAnsi(out.String())
+	text := show(survey{listeners: []port.Listener{{Port: 3000, Addresses: []string{"::1"}}, {Port: 8000, Addresses: []string{"0.0.0.0"}}}, listing: listing, tab: tab})
 
 	for _, want := range []string{"public (ws-cli pid 9)", "https://8000.ws.example", "forwarded, public, unused", "detected", "public (the editor)", "not listening", "private"} {
 		assert.Assert(t, strings.Contains(text, want), "missing %q in\n%s", want, text)
@@ -123,9 +129,7 @@ func TestRenderListHidesTheEditorsOwnPorts(t *testing.T) {
 		{Port: 10489, Addresses: []string{"127.0.0.1"}, Editor: true},
 	}
 
-	var out strings.Builder
-	renderList(&out, listeners, listing, nil, tab, nil)
-	text := testutil.StripAnsi(out.String())
+	text := show(survey{listeners: listeners, listing: listing, tab: tab})
 
 	assert.Assert(t, strings.Contains(text, "3000"), text)
 	for _, hidden := range []string{"8080", "10489", "not listening"} {
@@ -134,21 +138,19 @@ func TestRenderListHidesTheEditorsOwnPorts(t *testing.T) {
 }
 
 func TestRenderListSaysWhenSharingIsOffOrTheTabIsUnknown(t *testing.T) {
-	var out strings.Builder
-	renderList(&out, []port.Listener{{Port: 3000, Addresses: []string{"::1"}}}, port.Listing{}, nil, nil, io.ErrUnexpectedEOF)
-	text := testutil.StripAnsi(out.String())
+	text := show(survey{listeners: []port.Listener{{Port: 3000, Addresses: []string{"::1"}}}, listing: port.Listing{}, tabErr: io.ErrUnexpectedEOF})
 
 	assert.Assert(t, strings.Contains(text, "WS_SERVER_PROXY_ALLOW_PUBLIC"), text)
 	assert.Assert(t, strings.Contains(text, "unknown"), text)
 }
 
-func TestClearReportsTheClosedPorts(t *testing.T) {
+func TestPruneReportsTheClosedPorts(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 
 	for body, want := range map[string]string{`{"closed":[3000,8000]}`: "3000, 8000", `{"closed":[]}`: "No unused ports"} {
 		testutil.StartIPC(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, body) }))
 
-		out, err := clitest.Run(PortCmd, "", "clear")
+		out, err := clitest.Run(Group, "", "prune")
 
 		assert.NilError(t, err)
 		assert.Assert(t, strings.Contains(out, want), out)
@@ -156,11 +158,9 @@ func TestClearReportsTheClosedPorts(t *testing.T) {
 }
 
 func TestRenderListShowsTheListenersWhenThePublicPortsAreUnknown(t *testing.T) {
-	var out strings.Builder
-	renderList(&out, []port.Listener{{Port: 3000, Addresses: []string{"::1"}}}, port.Listing{}, errors.New("needs a newer workspace image"), nil, io.ErrUnexpectedEOF)
-	text := testutil.StripAnsi(out.String())
+	text := show(survey{listeners: []port.Listener{{Port: 3000, Addresses: []string{"::1"}}}, listing: port.Listing{}, listErr: errors.New("needs a newer workspace image"), tabErr: io.ErrUnexpectedEOF})
 
-	for _, want := range []string{"3000", "::1", "Public ports unknown: needs a newer workspace image"} {
+	for _, want := range []string{"3000", "::1", "Cannot read the public ports: needs a newer workspace image"} {
 		assert.Assert(t, strings.Contains(text, want), "missing %q in\n%s", want, text)
 	}
 	assert.Assert(t, !strings.Contains(text, "WS_SERVER_PROXY_ALLOW_PUBLIC"), text)
@@ -170,9 +170,7 @@ func TestRenderListShowsForwardedPortsThatStoppedListening(t *testing.T) {
 	stopped := false
 	tab := []port.TabPort{{Port: 5000, Privacy: "private", Forwarded: true, Running: &stopped}, {Port: 6000, Privacy: "private"}}
 
-	var out strings.Builder
-	renderList(&out, nil, port.Listing{Enabled: true, LoginRequired: true}, nil, tab, nil)
-	text := testutil.StripAnsi(out.String())
+	text := show(survey{listing: port.Listing{Enabled: true, LoginRequired: true}, tab: tab})
 
 	assert.Assert(t, strings.Contains(text, "5000"), text)
 	assert.Assert(t, strings.Contains(text, "not listening"), text)

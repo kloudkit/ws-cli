@@ -144,12 +144,12 @@ func mergeContent(existing, fragment []byte, dest string) ([]byte, error) {
 
 	dst, err := c.decode(existing)
 	if err != nil {
-		return nil, fmt.Errorf("failed to decode existing %q", dest)
+		return nil, fmt.Errorf("cannot decode existing %q", dest)
 	}
 
 	src, err := c.decode(fragment)
 	if err != nil {
-		return nil, fmt.Errorf("failed to decode fragment for %q", dest)
+		return nil, fmt.Errorf("cannot decode fragment for %q", dest)
 	}
 
 	if err := deepMerge(dst, src); err != nil {

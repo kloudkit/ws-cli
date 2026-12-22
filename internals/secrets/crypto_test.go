@@ -23,8 +23,8 @@ func TestEncryptDecrypt(t *testing.T) {
 	for input, want := range map[string]string{
 		encrypted:  "message authentication failed",
 		"invalid":  "invalid encrypted format",
-		"!!$AAAA":  "failed to decode salt",
-		"AAAA$!!":  "failed to decode ciphertext",
+		"!!$AAAA":  "cannot decode salt",
+		"AAAA$!!":  "cannot decode ciphertext",
 		"AAAA$AAA": "ciphertext too short",
 	} {
 		other := []byte("22345678901234567890123456789012")
@@ -48,14 +48,13 @@ func TestResolveEncryptedValue(t *testing.T) {
 	}
 
 	_, err := ResolveEncryptedValue("file:" + path + ".missing")
-	assert.ErrorContains(t, err, "failed to read encrypted file")
+	assert.ErrorContains(t, err, "cannot read encrypted file")
 }
 
 func TestHashPasswordForWorkspace(t *testing.T) {
-	hash, err := HashPasswordForWorkspace("testpassword123")
-	assert.NilError(t, err)
+	hash := HashPasswordForWorkspace("testpassword123")
 	assert.Assert(t, strings.HasPrefix(hash, "$argon2id$v=19$m=65536,t=3,p=4$"))
 
-	hash2, _ := HashPasswordForWorkspace("testpassword123")
+	hash2 := HashPasswordForWorkspace("testpassword123")
 	assert.Assert(t, hash != hash2)
 }

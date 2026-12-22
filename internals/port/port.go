@@ -2,34 +2,28 @@ package port
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/kloudkit/ws-cli/internals/config"
 	wsnet "github.com/kloudkit/ws-cli/internals/net"
+	"github.com/kloudkit/ws-cli/internals/procfs"
 )
 
 var (
-	ProcNetFiles = []string{"/proc/net/tcp", "/proc/net/tcp6"}
-	ProcDir      = "/proc"
-	EditorDir    = "/usr/lib/workspace"
-	EditorPort   = func() int {
-		port, _ := config.ResolveInt("server", "port")
-		return int(port)
+	EditorDir  = "/usr/lib/workspace"
+	EditorPort = func() int {
+		port, _ := config.Load().Int("server.port")
+		return port
 	}
 )
-
-const listenState = "0A"
 
 type Listener struct {
 	Port      int
@@ -94,38 +88,28 @@ func ParsePort(raw string) (int, error) {
 	return port, nil
 }
 
-func Listeners(files ...string) ([]Listener, error) {
-	if len(files) == 0 {
-		files = ProcNetFiles
-	}
-
+func Listeners() ([]Listener, error) {
 	byPort := map[int][]string{}
 	inodes := map[int][]string{}
 	read := 0
 
-	for _, file := range files {
-		data, err := os.ReadFile(file)
+	for _, table := range []string{"tcp", "tcp6"} {
+		sockets, err := procfs.Sockets(table)
 		if err != nil {
 			continue
 		}
 		read++
 
-		lines := strings.Split(string(data), "\n")
-		for _, line := range lines[1:] {
-			fields := strings.Fields(line)
-			if len(fields) < 10 || fields[3] != listenState {
-				continue
-			}
-
-			address, port, ok := decodeAddress(fields[1])
-			if !ok {
+		for _, socket := range sockets {
+			address, port, ok := socket.Address()
+			if !ok || socket.State != procfs.Listen {
 				continue
 			}
 
 			if !slices.Contains(byPort[port], address) {
 				byPort[port] = append(byPort[port], address)
 			}
-			inodes[port] = append(inodes[port], fields[9])
+			inodes[port] = append(inodes[port], socket.Inode)
 		}
 	}
 
@@ -138,7 +122,7 @@ func Listeners(files ...string) ([]Listener, error) {
 	listeners := make([]Listener, 0, len(byPort))
 	for port, addresses := range byPort {
 		slices.Sort(addresses)
-		editor := port == editorPort || allEditor(inodes[port], editorSockets)
+		editor := port == editorPort || !slices.ContainsFunc(inodes[port], func(inode string) bool { return !editorSockets[inode] })
 		listeners = append(listeners, Listener{Port: port, Addresses: addresses, Editor: editor})
 	}
 
@@ -147,39 +131,16 @@ func Listeners(files ...string) ([]Listener, error) {
 	return listeners, nil
 }
 
-func allEditor(inodes []string, editorSockets map[string]bool) bool {
-	for _, inode := range inodes {
-		if !editorSockets[inode] {
-			return false
-		}
-	}
-
-	return true
-}
-
 func editorSockets() map[string]bool {
 	sockets := map[string]bool{}
+	processes, _ := procfs.Processes()
 
-	entries, err := os.ReadDir(ProcDir)
-	if err != nil {
-		return sockets
-	}
-
-	root := strings.TrimSuffix(EditorDir, "/") + "/"
-
-	for _, entry := range entries {
-		if _, err := strconv.Atoi(entry.Name()); err != nil {
+	for _, process := range processes {
+		if !strings.HasPrefix(process.Executable(), strings.TrimSuffix(EditorDir, "/")+"/") {
 			continue
 		}
 
-		process := filepath.Join(ProcDir, entry.Name())
-		if exe, err := os.Readlink(filepath.Join(process, "exe")); err != nil || !strings.HasPrefix(exe, root) {
-			continue
-		}
-
-		fds, _ := os.ReadDir(filepath.Join(process, "fd"))
-		for _, fd := range fds {
-			target, _ := os.Readlink(filepath.Join(process, "fd", fd.Name()))
+		for target := range process.OpenFiles() {
 			if inode, ok := strings.CutPrefix(target, "socket:["); ok {
 				sockets[strings.TrimSuffix(inode, "]")] = true
 			}
@@ -189,56 +150,19 @@ func editorSockets() map[string]bool {
 	return sockets
 }
 
-func decodeAddress(raw string) (string, int, bool) {
-	hostHex, portHex, found := strings.Cut(raw, ":")
-	if !found {
-		return "", 0, false
-	}
-
-	port, err := strconv.ParseUint(portHex, 16, 16)
-	if err != nil {
-		return "", 0, false
-	}
-
-	bytes, err := hex.DecodeString(hostHex)
-	if err != nil || (len(bytes) != net.IPv4len && len(bytes) != net.IPv6len) {
-		return "", 0, false
-	}
-
-	for word := 0; word < len(bytes); word += 4 {
-		slices.Reverse(bytes[word : word+4])
-	}
-
-	return net.IP(bytes).String(), int(port), true
-}
-
-func decode[T any](body []byte, err error, what string) (T, error) {
-	var zero, value T
-	if err != nil {
-		return zero, err
-	}
-
-	if err := json.Unmarshal(body, &value); err != nil {
-		return zero, fmt.Errorf("error reading %s: %w", what, err)
-	}
-
-	return value, nil
-}
-
 func List() (Listing, error) {
-	body, err := wsnet.SessionCall(http.MethodGet, "/ports", nil)
-	return decode[Listing](body, err, "the public ports")
+	return wsnet.SessionCall[Listing](http.MethodGet, "/ports", nil, "the public ports")
 }
 
 func Unshare(port int) error {
-	_, err := wsnet.SessionCall(http.MethodPost, "/ports/unshare", map[string]any{"port": port, "source": Self()})
+	_, err := wsnet.SessionCall[json.RawMessage](http.MethodPost, "/ports/unshare", map[string]any{"port": port, "source": Self()}, "the workspace server's answer")
 	return err
 }
 
-func Hold(ctx context.Context, port int, onShared func(Event)) (string, error) {
+func Hold(ctx context.Context, port int, onShared func(Event)) (by string, shared bool, err error) {
 	body, err := wsnet.SessionStream("/ports/share", map[string]any{"port": port, "source": Self()})
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	defer body.Close()
 
@@ -246,19 +170,18 @@ func Hold(ctx context.Context, port int, onShared func(Event)) (string, error) {
 	defer stop()
 
 	decoder := json.NewDecoder(body)
-	shared := false
 	for {
 		var next Event
 		if err := decoder.Decode(&next); err != nil {
 			switch {
 			case ctx.Err() != nil:
-				return "", nil
+				return "", shared, nil
 			case shared:
-				return "the workspace server", nil
+				return "the workspace server", true, nil
 			case errors.Is(err, io.EOF):
-				return "", fmt.Errorf("the workspace server ended the share of port %d before confirming it", port)
+				return "", false, fmt.Errorf("the workspace server ended the share of port %d before confirming it", port)
 			default:
-				return "", fmt.Errorf("lost the workspace server while sharing port %d: %w", port, err)
+				return "", false, fmt.Errorf("lost the workspace server while sharing port %d: %w", port, err)
 			}
 		}
 
@@ -267,17 +190,15 @@ func Hold(ctx context.Context, port int, onShared func(Event)) (string, error) {
 			shared = true
 			onShared(next)
 		case "unshared":
-			return next.By, nil
+			return next.By, shared, nil
 		}
 	}
 }
 
 func Tab() ([]TabPort, error) {
-	body, err := wsnet.SendEnvelope("", map[string]any{"type": "portList"})
-	return decode[[]TabPort](body, err, "the editor's Ports tab")
+	return wsnet.Call[[]TabPort]("", "portList", nil, wsnet.AnswerWait, "the Ports view")
 }
 
 func Clear() (Cleared, error) {
-	body, err := wsnet.SendEnvelope("", map[string]any{"type": "portClear"})
-	return decode[Cleared](body, err, "the editor's answer")
+	return wsnet.Call[Cleared]("", "portClear", nil, wsnet.AnswerWait, "the editor's answer")
 }

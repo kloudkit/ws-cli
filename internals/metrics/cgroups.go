@@ -1,7 +1,6 @@
 package metrics
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"runtime"
@@ -9,9 +8,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/kloudkit/ws-cli/internals/procfs"
 )
 
-const cgroupRoot = "/sys/fs/cgroup"
+var CgroupRoot = "/sys/fs/cgroup"
 
 type CPUStats struct {
 	UsageSeconds     float64
@@ -60,9 +61,9 @@ type PressureStats struct {
 
 func GetCPUStats() (*CPUStats, error) {
 	if cgroupsV2() {
-		kv, err := parseKVStats(cgroupRoot + "/cpu.stat")
+		kv, err := parseKVStats(CgroupRoot + "/cpu.stat")
 		if err != nil {
-			return nil, fmt.Errorf("failed to read cpu.stat: %w", err)
+			return nil, fmt.Errorf("cannot read cpu.stat: %w", err)
 		}
 
 		return &CPUStats{
@@ -76,7 +77,7 @@ func GetCPUStats() (*CPUStats, error) {
 	}
 
 	var err error
-	for _, dir := range []string{cgroupRoot + "/cpu", cgroupRoot + "/cpuacct"} {
+	for _, dir := range []string{CgroupRoot + "/cpu", CgroupRoot + "/cpuacct"} {
 		var usage uint64
 		if usage, err = readUint64FromFile(dir + "/cpuacct.usage"); err == nil {
 			kv, _ := parseKVStats(dir + "/cpuacct.stat")
@@ -89,7 +90,7 @@ func GetCPUStats() (*CPUStats, error) {
 		}
 	}
 
-	return nil, fmt.Errorf("failed to read cpuacct.usage: %w", err)
+	return nil, fmt.Errorf("cannot read cpuacct.usage: %w", err)
 }
 
 func GetCPUUsagePercent() (float64, *CPUStats, error) {
@@ -113,37 +114,37 @@ func GetCPUUsagePercent() (float64, *CPUStats, error) {
 
 func GetMemoryStats() (*MemoryStats, error) {
 	if !cgroupsV2() {
-		usage, err := readUint64FromFile(cgroupRoot + "/memory/memory.usage_in_bytes")
+		usage, err := readUint64FromFile(CgroupRoot + "/memory/memory.usage_in_bytes")
 		if err != nil {
-			return nil, fmt.Errorf("failed to read memory.usage_in_bytes: %w", err)
+			return nil, fmt.Errorf("cannot read memory.usage_in_bytes: %w", err)
 		}
 
 		stats := &MemoryStats{UsageBytes: usage, RSSBytes: rssFromStatus()}
-		if limit := readUint(cgroupRoot + "/memory/memory.limit_in_bytes"); limit < 1<<62 {
+		if limit := readUint(CgroupRoot + "/memory/memory.limit_in_bytes"); limit < 1<<62 {
 			stats.LimitBytes = limit
 		}
 
 		return stats, nil
 	}
 
-	usage, err := readUint64FromFile(cgroupRoot + "/memory.current")
+	usage, err := readUint64FromFile(CgroupRoot + "/memory.current")
 	if err != nil {
-		return nil, fmt.Errorf("failed to read memory.current: %w", err)
+		return nil, fmt.Errorf("cannot read memory.current: %w", err)
 	}
 
-	kv, _ := parseKVStats(cgroupRoot + "/memory.stat")
-	events, _ := parseKVStats(cgroupRoot + "/memory.events")
+	kv, _ := parseKVStats(CgroupRoot + "/memory.stat")
+	events, _ := parseKVStats(CgroupRoot + "/memory.events")
 
 	stats := &MemoryStats{
 		UsageBytes:     usage,
-		LimitBytes:     readUint(cgroupRoot + "/memory.max"),
+		LimitBytes:     readUint(CgroupRoot + "/memory.max"),
 		RSSBytes:       kv["anon"],
 		AnonBytes:      kv["anon"],
 		CacheBytes:     kv["file"],
 		KernelBytes:    kv["kernel"],
 		SlabBytes:      kv["slab"],
-		SwapBytes:      readUint(cgroupRoot + "/memory.swap.current"),
-		SwapLimitBytes: readUint(cgroupRoot + "/memory.swap.max"),
+		SwapBytes:      readUint(CgroupRoot + "/memory.swap.current"),
+		SwapLimitBytes: readUint(CgroupRoot + "/memory.swap.max"),
 		OOMEvents:      events["oom"],
 		OOMKillEvents:  events["oom_kill"],
 		MaxEvents:      events["max"],
@@ -157,18 +158,18 @@ func GetMemoryStats() (*MemoryStats, error) {
 }
 
 func rssFromStatus() uint64 {
-	return readProcProperty("/proc/self/status", "VmRSS:", 1) * 1024
+	return readProcProperty(procfs.Path("self", "status"), "VmRSS:", 1) * 1024
 }
 
 func GetPIDStats() (*PIDStats, error) {
-	dir := cgroupRoot + "/pids"
+	dir := CgroupRoot + "/pids"
 	if cgroupsV2() {
-		dir = cgroupRoot
+		dir = CgroupRoot
 	}
 
 	current, err := readUint64FromFile(dir + "/pids.current")
 	if err != nil {
-		return nil, fmt.Errorf("failed to read pids.current: %w", err)
+		return nil, fmt.Errorf("cannot read pids.current: %w", err)
 	}
 
 	return &PIDStats{Current: current, Limit: readUint(dir + "/pids.max")}, nil
@@ -178,8 +179,8 @@ func GetIOStats() (*IOStats, error) {
 	stats := &IOStats{}
 
 	if !cgroupsV2() {
-		parseBlkIO(cgroupRoot+"/blkio/blkio.throttle.io_service_bytes", &stats.ReadBytesTotal, &stats.WriteBytesTotal)
-		parseBlkIO(cgroupRoot+"/blkio/blkio.throttle.io_serviced", &stats.ReadOpsTotal, &stats.WriteOpsTotal)
+		parseBlkIO(CgroupRoot+"/blkio/blkio.throttle.io_service_bytes", &stats.ReadBytesTotal, &stats.WriteBytesTotal)
+		parseBlkIO(CgroupRoot+"/blkio/blkio.throttle.io_serviced", &stats.ReadOpsTotal, &stats.WriteOpsTotal)
 
 		return stats, nil
 	}
@@ -191,7 +192,7 @@ func GetIOStats() (*IOStats, error) {
 		"wios":   &stats.WriteOpsTotal,
 	}
 
-	err := scanFields(cgroupRoot+"/io.stat", 0, func(fields []string) {
+	err := procfs.Scan(CgroupRoot+"/io.stat", 0, func(fields []string) {
 		for _, field := range fields[1:] {
 			key, value, _ := strings.Cut(field, "=")
 			if counter, ok := counters[key]; ok {
@@ -204,7 +205,7 @@ func GetIOStats() (*IOStats, error) {
 }
 
 func parseBlkIO(path string, read, write *uint64) {
-	_ = scanFields(path, 0, func(fields []string) {
+	_ = procfs.Scan(path, 0, func(fields []string) {
 		if len(fields) != 3 {
 			return
 		}
@@ -221,20 +222,20 @@ func parseBlkIO(path string, read, write *uint64) {
 func GetPressureStats() (*PressureStats, error) {
 	stats := &PressureStats{}
 
-	stats.CPUWaitingSeconds, stats.CPUStalledSeconds = parsePressure(cgroupRoot + "/cpu.pressure")
-	stats.MemoryWaitingSeconds, stats.MemoryStalledSeconds = parsePressure(cgroupRoot + "/memory.pressure")
-	stats.IOWaitingSeconds, stats.IOStalledSeconds = parsePressure(cgroupRoot + "/io.pressure")
+	stats.CPUWaitingSeconds, stats.CPUStalledSeconds = parsePressure(CgroupRoot + "/cpu.pressure")
+	stats.MemoryWaitingSeconds, stats.MemoryStalledSeconds = parsePressure(CgroupRoot + "/memory.pressure")
+	stats.IOWaitingSeconds, stats.IOStalledSeconds = parsePressure(CgroupRoot + "/io.pressure")
 
 	return stats, nil
 }
 
 func IsPressureAvailable() bool {
-	_, err := os.Stat(cgroupRoot + "/cpu.pressure")
+	_, err := os.Stat(CgroupRoot + "/cpu.pressure")
 	return err == nil
 }
 
 func parsePressure(path string) (some, full float64) {
-	_ = scanFields(path, 0, func(fields []string) {
+	_ = procfs.Scan(path, 0, func(fields []string) {
 		var total float64
 		for _, field := range fields[1:] {
 			if value, found := strings.CutPrefix(field, "total="); found {
@@ -254,7 +255,7 @@ func parsePressure(path string) (some, full float64) {
 }
 
 var cgroupsV2 = sync.OnceValue(func() bool {
-	_, err := os.Stat(cgroupRoot + "/cgroup.controllers")
+	_, err := os.Stat(CgroupRoot + "/cgroup.controllers")
 	return err == nil
 })
 
@@ -273,7 +274,7 @@ func readUint(path string) uint64 {
 
 func parseKVStats(path string) (map[string]uint64, error) {
 	stats := make(map[string]uint64)
-	err := scanFields(path, 0, func(fields []string) {
+	err := procfs.Scan(path, 0, func(fields []string) {
 		if len(fields) >= 2 {
 			if val, err := strconv.ParseUint(fields[1], 10, 64); err == nil {
 				stats[fields[0]] = val
@@ -281,22 +282,6 @@ func parseKVStats(path string) (map[string]uint64, error) {
 		}
 	})
 	return stats, err
-}
-
-func scanFields(path string, skip int, handler func(fields []string)) error {
-	file, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-
-	scanner := bufio.NewScanner(file)
-	for i := 0; scanner.Scan(); i++ {
-		if fields := strings.Fields(scanner.Text()); i >= skip && len(fields) > 0 {
-			handler(fields)
-		}
-	}
-	return scanner.Err()
 }
 
 func atoi(s string) uint64 {
@@ -311,7 +296,7 @@ func atof(s string) float64 {
 
 func readProcProperty(path, prefix string, fieldIndex int) uint64 {
 	var result uint64
-	_ = scanFields(path, 0, func(fields []string) {
+	_ = procfs.Scan(path, 0, func(fields []string) {
 		if strings.HasPrefix(strings.Join(fields, " "), prefix) && len(fields) > fieldIndex {
 			result = atoi(fields[fieldIndex])
 		}

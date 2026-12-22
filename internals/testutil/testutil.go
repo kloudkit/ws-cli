@@ -15,24 +15,11 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/kloudkit/ws-cli/internals/config"
 	wsnet "github.com/kloudkit/ws-cli/internals/net"
-	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 	"gotest.tools/v3/assert"
 )
 
 func StripAnsi(s string) string {
 	return ansi.Strip(s)
-}
-
-func ResetCommandFlags(cmd *cobra.Command) {
-	cmd.Flags().VisitAll(func(flag *pflag.Flag) {
-		flag.Value.Set(flag.DefValue)
-		flag.Changed = false
-	})
-
-	for _, c := range cmd.Commands() {
-		ResetCommandFlags(c)
-	}
 }
 
 func StartIPC(t *testing.T, handler http.Handler) {

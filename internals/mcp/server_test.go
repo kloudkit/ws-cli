@@ -288,6 +288,6 @@ func TestServerOverStdio(t *testing.T) {
 
 		assert.NilError(t, err)
 		assert.Assert(t, strings.Contains(replies["1"], `"result"`))
-		assert.Equal(t, replies["2"], "")
+		assert.Assert(t, !strings.Contains(replies["2"], `"result"`), replies["2"])
 	})
 }

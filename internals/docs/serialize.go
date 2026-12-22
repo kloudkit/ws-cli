@@ -1,8 +1,9 @@
 package docs
 
 import (
-	"fmt"
+	"io/fs"
 	"path/filepath"
+	"strings"
 
 	"github.com/kloudkit/ws-cli/internals/mcp"
 	"github.com/spf13/cobra"
@@ -33,21 +34,29 @@ type Command struct {
 	Usage       string    `yaml:"usage,omitempty"`
 	Aliases     []string  `yaml:"aliases,omitempty"`
 	Example     string    `yaml:"example,omitempty"`
+	Guide       string    `yaml:"guide,omitempty"`
+	Output      string    `yaml:"output,omitempty"`
 	MCP         *MCP      `yaml:"mcp,omitempty"`
 	Options     []Option  `yaml:"options,omitempty"`
 	Commands    []Command `yaml:"commands,omitempty"`
 }
 
-func Serialize(root *cobra.Command) ([]byte, error) {
-	command, err := walk(root)
-	if err != nil {
-		return nil, err
-	}
-
-	return yaml.Marshal(command)
+func Serialize(root *cobra.Command, outputs fs.FS) ([]byte, error) {
+	return yaml.Marshal(walk(root, outputs))
 }
 
-func walk(c *cobra.Command) (Command, error) {
+func outputOf(c *cobra.Command, outputs fs.FS) string {
+	_, path, _ := strings.Cut(c.CommandPath(), " ")
+
+	output, err := fs.ReadFile(outputs, strings.ReplaceAll(path, " ", "-")+".txt")
+	if err != nil {
+		return ""
+	}
+
+	return strings.Trim(string(output), "\n") + "\n"
+}
+
+func walk(c *cobra.Command, outputs fs.FS) Command {
 	command := Command{
 		Name:        c.CommandPath(),
 		Since:       c.Annotations["since"],
@@ -56,26 +65,20 @@ func walk(c *cobra.Command) (Command, error) {
 		Description: c.Long,
 		Aliases:     c.Aliases,
 		Example:     c.Example,
+		Guide:       c.Annotations["guide"],
+		Output:      outputOf(c, outputs),
 	}
 
 	if command.Deprecated != "" {
 		command.Since = ""
 	}
 
-	spec, annotated, err := mcp.ParseSpec(c.Annotations)
-	if err != nil {
-		return Command{}, fmt.Errorf("%s: %w", c.CommandPath(), err)
-	}
-
-	if c.Runnable() {
+	if !c.HasSubCommands() && c.Runnable() {
 		command.Usage = c.UseLine()
 	}
 
-	if annotated && c.Runnable() {
-		command.MCP = &MCP{Name: mcp.ToolName(c), Access: string(spec.Access), Flags: spec.Flags}
-		for _, term := range spec.When {
-			command.MCP.When = append(command.MCP.When, term.String())
-		}
+	if spec, exposed := mcp.SpecOf(c); exposed {
+		command.MCP = &MCP{Name: mcp.ToolName(c), Access: string(spec.Access), When: spec.When, Flags: spec.Flags}
 	}
 
 	c.NonInheritedFlags().VisitAll(func(f *pflag.Flag) {
@@ -101,13 +104,8 @@ func walk(c *cobra.Command) (Command, error) {
 			continue
 		}
 
-		nested, err := walk(child)
-		if err != nil {
-			return Command{}, err
-		}
-
-		command.Commands = append(command.Commands, nested)
+		command.Commands = append(command.Commands, walk(child, outputs))
 	}
 
-	return command, nil
+	return command
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/alecthomas/chroma/v3/lexers"
 	chromastyles "github.com/alecthomas/chroma/v3/styles"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/kloudkit/ws-cli/internals/terminal"
 )
 
 const indent = "  "
@@ -19,16 +20,6 @@ const indent = "  "
 type Pair struct {
 	Key   string
 	Value string
-}
-
-type DescriptionItem struct {
-	Name        string
-	Description string
-}
-
-type Hint struct {
-	Command     string
-	Description string
 }
 
 func Check(value bool) string {
@@ -47,10 +38,10 @@ func pad(text string, width int) string {
 	return text + strings.Repeat(" ", width-ansi.StringWidth(text))
 }
 
-func widest[T any](items []T, key func(T) string) int {
+func widest(pairs []Pair) int {
 	width := 0
-	for _, item := range items {
-		width = max(width, ansi.StringWidth(key(item)))
+	for _, pair := range pairs {
+		width = max(width, ansi.StringWidth(pair.Key))
 	}
 
 	return width
@@ -60,8 +51,8 @@ const titleWidth = 64
 
 func PrintTitle(w io.Writer, title string, extras ...any) {
 	width := titleWidth
-	if terminal := TerminalWidth(); terminal > 0 {
-		width = min(width, terminal-2*len(indent))
+	if columns := terminal.Width(); columns > 0 {
+		width = min(width, columns-2*len(indent))
 	}
 
 	printTitle(w, width, title, extras)
@@ -125,11 +116,7 @@ func PrintCode(w io.Writer, text, filename string, first int) {
 
 	for i, row := range rows {
 		number := Muted.Render(fmt.Sprintf("%*d", width, first+i))
-		if row == "" {
-			fmt.Fprintf(w, "%s%s %s\n", indent, number, Border.Render("│"))
-		} else {
-			fmt.Fprintf(w, "%s%s %s %s\n", indent, number, Border.Render("│"), row)
-		}
+		fmt.Fprintln(w, strings.TrimRight(indent+number+" "+Border.Render("│")+" "+row, " "))
 	}
 }
 
@@ -139,29 +126,18 @@ func highlight(text, filename string) []string {
 		raw[i] = strings.TrimRight(row, " \t")
 	}
 
-	var tokens []chroma.Token
+	source := strings.Join(raw, "\n")
+	tokens := []chroma.Token{{Type: chroma.Text, Value: source}}
 	if lexer := lexers.Match(filename); lexer != nil {
-		if it, err := chroma.Coalesce(lexer).Tokenise(strings.Join(raw, "\n")); err == nil {
+		if it, err := chroma.Coalesce(lexer).Tokenise(source); err == nil {
 			tokens = slices.Collect(it)
 		}
 	}
 
-	if len(tokens) == 0 {
-		for i, row := range raw {
-			if row != "" {
-				raw[i] = Value.Render(row)
-			}
-		}
-
-		return raw
-	}
-
 	theme, rows := chromastyles.Get("catppuccin-frappe"), []string{""}
 	for _, token := range tokens {
-		style := Value
-		if entry := theme.Get(token.Type); entry.Colour.IsSet() {
-			style = lipgloss.NewStyle().Foreground(lipgloss.Color(entry.Colour.String())).Italic(entry.Italic == chroma.Yes).Bold(entry.Bold == chroma.Yes)
-		}
+		entry := theme.Get(token.Type)
+		style := lipgloss.NewStyle().Foreground(lipgloss.Color(entry.Colour.String())).Italic(entry.Italic == chroma.Yes).Bold(entry.Bold == chroma.Yes)
 
 		for i, part := range strings.Split(token.Value, "\n") {
 			if i > 0 {
@@ -178,7 +154,7 @@ func highlight(text, filename string) []string {
 }
 
 func PrintKeyValues(w io.Writer, pairs ...Pair) {
-	width := widest(pairs, func(p Pair) string { return p.Key })
+	width := widest(pairs)
 	continuation := indent + strings.Repeat(" ", width+2)
 
 	for _, pair := range pairs {
@@ -195,12 +171,12 @@ func PrintKeyValues(w io.Writer, pairs ...Pair) {
 	}
 }
 
-func PrintList(w io.Writer, items []DescriptionItem) {
-	width := widest(items, func(i DescriptionItem) string { return i.Name })
+func PrintList(w io.Writer, items []Pair) {
+	width := widest(items)
 	bullet, dash := Muted.Render("•"), Muted.Render("—")
 
 	for _, item := range items {
-		fmt.Fprintf(w, "%s%s %s %s %s\n", indent, bullet, Key.Render(pad(item.Name, width)), dash, Value.Render(item.Description))
+		fmt.Fprintf(w, "%s%s %s %s %s\n", indent, bullet, Key.Render(pad(item.Key, width)), dash, Value.Render(item.Value))
 	}
 }
 
@@ -210,12 +186,12 @@ func PrintBullets(w io.Writer, names []string) {
 	}
 }
 
-func PrintHints(w io.Writer, hints ...Hint) {
-	width := widest(hints, func(h Hint) string { return h.Command })
+func PrintHints(w io.Writer, hints ...Pair) {
+	width := widest(hints)
 
 	fmt.Fprintf(w, "\n%s%s\n", indent, Muted.Render("Quick actions"))
 
 	for _, hint := range hints {
-		fmt.Fprintf(w, "%s%s%s  %s\n", indent, indent, Key.Render(pad(hint.Command, width)), Muted.Render(hint.Description))
+		fmt.Fprintf(w, "%s%s%s  %s\n", indent, indent, Key.Render(pad(hint.Key, width)), Muted.Render(hint.Value))
 	}
 }

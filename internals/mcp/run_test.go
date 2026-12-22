@@ -48,6 +48,27 @@ func TestRun(t *testing.T) {
 		})
 	}
 
+	t.Run("JSONIsStdoutAloneAndWhole", func(t *testing.T) {
+		override(t, &outputLimit, 40)
+
+		answer := func(script string) (string, bool) {
+			return Run(context.Background(), []string{"-c", script, "--json=true"})
+		}
+
+		text, failed := answer(`echo '{"a":1}'; echo warning >&2`)
+		assert.Equal(t, text, `{"a":1}`)
+		assert.Assert(t, !failed)
+
+		text, failed = answer(`printf '%050d' 0`)
+		assert.Assert(t, failed && strings.Contains(text, "50 bytes"), text)
+
+		text, failed = answer(`echo broken >&2; exit 1`)
+		assert.Assert(t, failed && text == "broken", text)
+
+		text, _ = Run(context.Background(), []string{"-c", `echo out; echo err >&2`, "--", "--json=true"})
+		assert.Equal(t, text, "out\nerr")
+	})
+
 	t.Run("ScrubsColorEnvAndKeepsTheRest", func(t *testing.T) {
 		t.Setenv("CLICOLOR_FORCE", "1")
 		t.Setenv("WS__INTERNAL_FORCE_COLOR", "1")

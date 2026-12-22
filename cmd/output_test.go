@@ -10,11 +10,21 @@ import (
 	"github.com/kloudkit/ws-cli/cmd"
 	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/docs"
+	"github.com/kloudkit/ws-cli/internals/metrics"
 	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
 
 const helperArgsEnv = "CLI_TEST_HELPER_ARGS"
+
+func useHelperPaths() {
+	config.DefaultManifestPath = os.Getenv("CLI_TEST_HELPER_MANIFEST")
+	config.DefaultStatePath = os.Getenv("CLI_TEST_HELPER_STATE")
+
+	if root := os.Getenv("CLI_TEST_HELPER_CGROUPS"); root != "" {
+		metrics.CgroupRoot = root
+	}
+}
 
 func TestHelperProcess(t *testing.T) {
 	args := os.Getenv(helperArgsEnv)
@@ -22,10 +32,9 @@ func TestHelperProcess(t *testing.T) {
 		return
 	}
 
-	config.DefaultManifestPath = os.Getenv("CLI_TEST_HELPER_MANIFEST")
+	useHelperPaths()
 
 	os.Args = append([]string{"ws-cli"}, strings.Split(args, "\x1f")...)
-	cmd.RootCmd().SetArgs(os.Args[1:])
 	cmd.Execute()
 	os.Exit(0)
 }
@@ -34,7 +43,7 @@ const serializeEnv = "CLI_TEST_SERIALIZE_COMMANDS"
 
 func TestMain(m *testing.M) {
 	if os.Getenv(serializeEnv) != "" {
-		data, err := docs.Serialize(cmd.RootCmd())
+		data, err := docs.Serialize(cmd.RootCmd(), os.DirFS(filepath.Join("testdata", "output")))
 		if err != nil {
 			os.Exit(1)
 		}
@@ -43,7 +52,7 @@ func TestMain(m *testing.M) {
 	}
 
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-test.") {
-		config.DefaultManifestPath = os.Getenv("CLI_TEST_HELPER_MANIFEST")
+		useHelperPaths()
 		cmd.Execute()
 		os.Exit(0)
 	}
@@ -65,6 +74,10 @@ func installWorkspace(t *testing.T) *workspace {
 	manifest := filepath.Join(dir, "manifest.json")
 	assert.NilError(t, os.WriteFile(manifest, []byte(`{"version":"0.5.2"}`), 0o644))
 
+	state := filepath.Join(dir, "state")
+	assert.NilError(t, os.MkdirAll(state, 0o755))
+	assert.NilError(t, os.WriteFile(filepath.Join(state, "initialized"), []byte("2026-10-11T10:00:00Z\n"), 0o644))
+
 	logs := filepath.Join(dir, "logs")
 	assert.NilError(t, os.MkdirAll(logs, 0o755))
 	assert.NilError(t, os.WriteFile(
@@ -77,6 +90,27 @@ func installWorkspace(t *testing.T) *workspace {
 	assert.NilError(t, os.MkdirAll(filepath.Join(seed, "etc"), 0o755))
 	assert.NilError(t, os.WriteFile(filepath.Join(seed, "etc", "a.conf"), []byte("a"), 0o644))
 
+	features := filepath.Join(dir, "features")
+	assert.NilError(t, os.MkdirAll(features, 0o755))
+	for name, playbook := range map[string]string{
+		"dotnet": "- name: Install the .NET SDK\n  hosts: workspace\n  vars:\n    version: \"10.0\"\n    skip_extensions: false\n",
+		"php":    "- name: Install PHP\n  hosts: workspace\n",
+	} {
+		assert.NilError(t, os.WriteFile(filepath.Join(features, name+".yaml"), []byte(playbook), 0o644))
+	}
+
+	cgroups := filepath.Join(dir, "cgroups")
+	assert.NilError(t, os.MkdirAll(cgroups, 0o755))
+	for name, content := range map[string]string{
+		"cgroup.controllers": "cpu memory\n",
+		"cpu.stat":           "usage_usec 1000000\nuser_usec 600000\nsystem_usec 400000\n",
+		"memory.current":     "1073741824\n",
+		"memory.max":         "4294967296\n",
+		"memory.stat":        "anon 536870912\nfile 268435456\n",
+	} {
+		assert.NilError(t, os.WriteFile(filepath.Join(cgroups, name), []byte(content), 0o644))
+	}
+
 	home := filepath.Join(dir, "home")
 	assert.NilError(t, os.MkdirAll(home, 0o755))
 
@@ -87,8 +121,11 @@ func installWorkspace(t *testing.T) *workspace {
 			"PATH=" + os.Getenv("PATH"),
 			"HOME=" + home,
 			"CLI_TEST_HELPER_MANIFEST=" + manifest,
+			"CLI_TEST_HELPER_STATE=" + state,
+			"CLI_TEST_HELPER_CGROUPS=" + cgroups,
 			"WS__INTERNAL_ENV_REFERENCE=" + testutil.EnvFixture,
 			"WS_LOGGING_DIR=" + logs,
+			"WS_FEATURES_DIR=" + features,
 		},
 	}
 }
@@ -113,22 +150,22 @@ func (w *workspace) command(args ...string) *exec.Cmd {
 }
 
 var pipedCommands = [][]string{
-	{"info", "version", "--all"},
-	{"info", "env"},
+	{"info", "version"},
+	{"config", "list"},
 	{"info", "metrics"},
 	{"info", "uptime"},
 	{"info", "extensions"},
-	{"show", "env", "server.port"},
-	{"show", "path", "home"},
-	{"show", "ip", "internal"},
+	{"config", "show", "server.port"},
+	{"info", "path", "home"},
+	{"info", "ip", "internal"},
 	{"template", "list"},
-	{"secrets", "generate", "master"},
+	{"secrets", "new-key"},
 	{"log", "info", "hello"},
 	{"logs"},
 }
 
 func commandsWithSeed(seed string) [][]string {
-	return append(pipedCommands, []string{"seed", "ls", "--source", seed})
+	return append(pipedCommands, []string{"seed", "list", "--source", seed})
 }
 
 func TestPipedOutputIsPlain(t *testing.T) {
@@ -180,8 +217,8 @@ func TestRawStaysPlainWhenForced(t *testing.T) {
 	ws := installWorkspace(t)
 	force := []string{"CLICOLOR_FORCE=1"}
 
-	assert.Equal(t, ws.run(t, force, "show", "path", "home", "--raw"), "/workspace\n")
-	assert.Equal(t, ws.run(t, force, "show", "env", "server.port", "--value"), "8080\n")
+	assert.Equal(t, ws.run(t, force, "info", "path", "home", "--raw"), "/workspace\n")
+	assert.Equal(t, ws.run(t, force, "config", "get", "server.port"), "8080\n")
 }
 
 func TestInvalidLogLevelPrintsOneError(t *testing.T) {
@@ -213,14 +250,17 @@ func TestOutputGolden(t *testing.T) {
 	ws := installWorkspace(t)
 
 	cases := map[string][]string{
-		"show-env":       {"show", "env", "server.port"},
-		"show-path-home": {"show", "path", "home"},
-		"template-list":  {"template", "list"},
-		"seed-ls":        {"seed", "ls", "--source", ws.seed},
-		"log-info":       {"log", "info", "hello", "--indent", "1"},
-		"logs-error":     {"logs", "--level", "error"},
-		"logs-tail":      {"logs", "--tail", "1"},
-		"seed-ls-empty":  {"seed", "ls", "--source", filepath.Join(ws.dir, "home")},
+		"config-get":      {"config", "get", "server.port"},
+		"config-show":     {"config", "show", "server.port"},
+		"feature-list":    {"feature", "list"},
+		"feature-show":    {"feature", "show", "dotnet"},
+		"info-path-home":  {"info", "path", "home"},
+		"template-list":   {"template", "list"},
+		"seed-list":       {"seed", "list", "--source", ws.seed},
+		"log-info":        {"log", "info", "hello", "--indent", "1"},
+		"logs-error":      {"logs", "--level", "error"},
+		"logs-tail":       {"logs", "--tail", "1"},
+		"seed-list-empty": {"seed", "list", "--source", filepath.Join(ws.dir, "home")},
 	}
 
 	for name, args := range cases {

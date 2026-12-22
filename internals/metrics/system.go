@@ -2,16 +2,14 @@ package metrics
 
 import (
 	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/proc"
+	"github.com/kloudkit/ws-cli/internals/procfs"
 )
 
 type DiskStats struct {
@@ -25,12 +23,12 @@ type FileDescriptorStats struct {
 }
 
 type GPUStats struct {
-	Available          bool
-	UtilizationRatio   float64
-	MemoryUsedBytes    uint64
-	MemoryTotalBytes   uint64
-	TemperatureCelsius float64
-	PowerWatts         float64
+	Available          bool    `json:"available"`
+	UtilizationRatio   float64 `json:"utilizationRatio"`
+	MemoryUsedBytes    uint64  `json:"memoryUsedBytes"`
+	MemoryTotalBytes   uint64  `json:"memoryTotalBytes"`
+	TemperatureCelsius float64 `json:"temperatureCelsius"`
+	PowerWatts         float64 `json:"powerWatts"`
 }
 
 type NetworkStats struct {
@@ -49,39 +47,37 @@ type SocketStats struct {
 }
 
 type WorkspaceSummary struct {
-	CPUUsage    float64
-	CPUSeconds  float64
-	MemoryTotal uint64
-	MemoryUsed  uint64
-	MemoryRSS   uint64
-	DiskTotal   uint64
-	DiskUsed    uint64
-	FDOpen      uint64
-	FDLimit     uint64
-	GPU         *GPUStats
+	CPUUsage    float64   `json:"cpuPercent"`
+	CPUSeconds  float64   `json:"cpuSeconds"`
+	MemoryTotal uint64    `json:"memoryTotalBytes"`
+	MemoryUsed  uint64    `json:"memoryUsedBytes"`
+	MemoryRSS   uint64    `json:"memoryRssBytes"`
+	DiskTotal   uint64    `json:"diskTotalBytes"`
+	DiskUsed    uint64    `json:"diskUsedBytes"`
+	FDOpen      uint64    `json:"fileDescriptorsOpen"`
+	FDLimit     uint64    `json:"fileDescriptorsLimit"`
+	GPU         *GPUStats `json:"gpu,omitempty"`
 }
-
-var procRoot = "/proc"
 
 func GetWorkspaceSummary(includeGPU bool) (*WorkspaceSummary, error) {
 	cpuUsage, cpu, err := GetCPUUsagePercent()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get CPU stats: %w", err)
+		return nil, fmt.Errorf("cannot read CPU stats: %w", err)
 	}
 
 	mem, err := GetMemoryStats()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get memory stats: %w", err)
+		return nil, fmt.Errorf("cannot read memory stats: %w", err)
 	}
 
 	disk, err := GetDiskStats()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get disk stats: %w", err)
+		return nil, fmt.Errorf("cannot read disk stats: %w", err)
 	}
 
 	fd, err := GetFileDescriptorStats()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get file descriptor stats: %w", err)
+		return nil, fmt.Errorf("cannot read file descriptor stats: %w", err)
 	}
 
 	summary := &WorkspaceSummary{
@@ -104,11 +100,14 @@ func GetWorkspaceSummary(includeGPU bool) (*WorkspaceSummary, error) {
 }
 
 func GetDiskStats() (*DiskStats, error) {
-	path := config.MustResolve("server", "root")
+	path, err := config.Load().String("server.root")
+	if err != nil {
+		return nil, err
+	}
 
 	var stat syscall.Statfs_t
 	if err := syscall.Statfs(path, &stat); err != nil {
-		return nil, fmt.Errorf("failed to get disk stats for %s: %w", path, err)
+		return nil, fmt.Errorf("cannot read disk stats for %s: %w", path, err)
 	}
 
 	total := stat.Blocks * uint64(stat.Bsize)
@@ -117,23 +116,23 @@ func GetDiskStats() (*DiskStats, error) {
 }
 
 func GetFileDescriptorStats() (*FileDescriptorStats, error) {
-	dirs, err := filepath.Glob(filepath.Join(procRoot, "[0-9]*", "fd"))
+	processes, err := procfs.Processes()
 	if err != nil {
-		return nil, fmt.Errorf("failed to list %s: %w", procRoot, err)
+		return nil, fmt.Errorf("cannot list %s: %w", procfs.Root, err)
 	}
 
-	stats := &FileDescriptorStats{Limit: readProcProperty(filepath.Join(procRoot, "self", "limits"), "Max open files", 3)}
+	stats := &FileDescriptorStats{Limit: readProcProperty(procfs.Path("self", "limits"), "Max open files", 3)}
 
 	readable := 0
-	for _, dir := range dirs {
-		if entries, err := os.ReadDir(dir); err == nil {
+	for _, process := range processes {
+		if descriptors, err := process.Descriptors(); err == nil {
 			readable++
-			stats.Open += uint64(len(entries))
+			stats.Open += uint64(len(descriptors))
 		}
 	}
 
 	if readable == 0 {
-		return nil, fmt.Errorf("no readable file descriptor tables under %s", procRoot)
+		return nil, fmt.Errorf("no readable file descriptor tables under %s", procfs.Root)
 	}
 
 	return stats, nil
@@ -180,7 +179,7 @@ func parseGPUStats(out string) *GPUStats {
 func GetNetworkStats() (*NetworkStats, error) {
 	stats := &NetworkStats{}
 
-	err := scanFields(filepath.Join(procRoot, "self", "net", "dev"), 2, func(fields []string) {
+	err := procfs.Scan(procfs.Path("self", "net", "dev"), 2, func(fields []string) {
 		_, counters, found := strings.Cut(strings.Join(fields, " "), ":")
 		if fields = strings.Fields(counters); !found || len(fields) < 16 {
 			return
@@ -200,24 +199,19 @@ func GetNetworkStats() (*NetworkStats, error) {
 func GetSocketStats() (*SocketStats, error) {
 	stats := &SocketStats{}
 
-	for _, name := range []string{"tcp", "tcp6", "udp", "udp6"} {
-		_ = scanFields(filepath.Join(procRoot, "self", "net", name), 1, func(fields []string) {
-			if strings.HasPrefix(name, "udp") {
+	for _, table := range []string{"tcp", "tcp6", "udp", "udp6"} {
+		sockets, _ := procfs.Sockets(table)
+
+		for _, socket := range sockets {
+			switch {
+			case strings.HasPrefix(table, "udp"):
 				stats.UDP++
-				return
-			}
-
-			if len(fields) < 4 {
-				return
-			}
-
-			switch state, _ := strconv.ParseUint(fields[3], 16, 8); state {
-			case 1:
+			case socket.State == procfs.Established:
 				stats.TCPEstablished++
-			case 10:
+			case socket.State == procfs.Listen:
 				stats.TCPListen++
 			}
-		})
+		}
 	}
 
 	return stats, nil

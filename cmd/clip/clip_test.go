@@ -1,14 +1,13 @@
 package clip
 
 import (
-	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
 	"path/filepath"
-	"strings"
 	"testing"
 
+	"github.com/kloudkit/ws-cli/cmd/clitest"
 	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
@@ -18,12 +17,9 @@ func TestPasteWritesClipboard(t *testing.T) {
 		_, _ = w.Write([]byte(`"copied text\n"`))
 	}))
 
-	var out bytes.Buffer
-	ClipCmd.SetOut(&out)
-	ClipCmd.SetArgs([]string{"paste"})
-
-	assert.NilError(t, ClipCmd.Execute())
-	assert.Equal(t, out.String(), "copied text\n")
+	out, err := clitest.Run(Group, "", "paste")
+	assert.NilError(t, err)
+	assert.Equal(t, out, "copied text\n")
 }
 
 func TestCopySendsStdin(t *testing.T) {
@@ -33,10 +29,8 @@ func TestCopySendsStdin(t *testing.T) {
 		_ = json.Unmarshal(body, &envelope)
 	}))
 
-	ClipCmd.SetIn(strings.NewReader("from stdin"))
-	ClipCmd.SetArgs([]string{"copy"})
-
-	assert.NilError(t, ClipCmd.Execute())
+	_, err := clitest.Run(Group, "from stdin", "copy")
+	assert.NilError(t, err)
 	assert.Equal(t, envelope["type"], "clipboard")
 	assert.Equal(t, envelope["content"], "from stdin")
 }
@@ -44,11 +38,6 @@ func TestCopySendsStdin(t *testing.T) {
 func TestPasteWithoutSocketFails(t *testing.T) {
 	t.Setenv("VSCODE_IPC_HOOK_CLI", filepath.Join(t.TempDir(), "absent.sock"))
 
-	var out bytes.Buffer
-	ClipCmd.SetOut(&out)
-	ClipCmd.SetErr(&out)
-	ClipCmd.SetArgs([]string{"paste"})
-
-	assert.Assert(t, ClipCmd.Execute() != nil)
-	assert.Assert(t, !strings.Contains(out.String(), "\x1b"))
+	_, err := clitest.Run(Group, "", "paste")
+	assert.ErrorContains(t, err, "cannot reach the workspace editor")
 }

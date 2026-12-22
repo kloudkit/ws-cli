@@ -2,12 +2,13 @@ package server
 
 import (
 	"bytes"
+	"context"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -16,40 +17,23 @@ import (
 	"gotest.tools/v3/assert/cmp"
 )
 
-func TestServeTakenPortPrintsNothing(t *testing.T) {
-	taken, err := net.Listen("tcp", "127.0.0.1:0")
+func TestHandleServesUntilTheContextEnds(t *testing.T) {
+	listener, err := Listen("127.0.0.1", 0)
 	assert.NilError(t, err)
-	defer taken.Close()
 
-	port := taken.Addr().(*net.TCPAddr).Port
-
-	var out bytes.Buffer
-	announced := false
-	err = Serve(Config{Port: port, Bind: "127.0.0.1"}, http.NotFoundHandler(), &out, func(string) { announced = true })
-
+	_, err = Listen("127.0.0.1", listener.Addr().(*net.TCPAddr).Port)
 	assert.ErrorContains(t, err, "address already in use")
-	assert.Assert(t, !announced)
-	assert.Equal(t, out.String(), "")
-}
 
-func TestServePrintsURLAfterBinding(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	assert.NilError(t, err)
+	ctx, stop := context.WithCancel(t.Context())
+	served := make(chan error, 1)
+	go func() { served <- Handle(ctx, listener, http.NotFoundHandler(), io.Discard) }()
 
-	port := strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
-
-	var out bytes.Buffer
-	urls := make(chan string, 1)
-	go serve(listener, http.NotFoundHandler(), &out, func(url string) { urls <- url })
-
-	assert.Equal(t, <-urls, "http://localhost:"+port)
-
-	resp, err := http.Get("http://127.0.0.1:" + port)
+	resp, err := http.Get(DisplayURL(listener.Addr()))
 	assert.NilError(t, err)
 	resp.Body.Close()
-	listener.Close()
 
-	assert.Assert(t, strings.HasPrefix(testutil.StripAnsi(out.String()), "\n  Press Ctrl+C to stop\n"))
+	stop()
+	assert.NilError(t, <-served)
 }
 
 func TestDisplayURL(t *testing.T) {

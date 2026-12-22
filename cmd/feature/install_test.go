@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/cmd/clitest"
 	"github.com/kloudkit/ws-cli/internals/features"
 	"github.com/kloudkit/ws-cli/internals/testutil"
-	"github.com/spf13/cobra"
 	"gotest.tools/v3/assert"
 )
 
@@ -31,29 +31,28 @@ const _optionsPlay = `---
 
 func TestBuildVars(t *testing.T) {
 	cases := [][]string{nil, {"--skip-extensions", "--skip-completion", "--skip-repository"}}
-	wants := []map[string]any{{}, {"skip_extensions": "true", "skip_completion": "true", "skip_repository": "true"}}
+	wants := []map[string]string{{}, {"skip_extensions": "true", "skip_completion": "true", "skip_repository": "true"}}
 
 	for _, section := range features.SkippableSections {
 		cases = append(cases, []string{"--" + section.Flag})
-		wants = append(wants, map[string]any{section.Key: "true"})
+		wants = append(wants, map[string]string{section.Key: "true"})
 	}
 
 	cases = append(cases, []string{"--skip-extensions", "--opt", "version=14"}, []string{"--opt", "skip_extensions=false", "--skip-extensions"})
-	wants = append(wants, map[string]any{"skip_extensions": "true", "version": "14"}, map[string]any{"skip_extensions": "true"})
+	wants = append(wants, map[string]string{"skip_extensions": "true", "version": "14"}, map[string]string{"skip_extensions": "true"})
 
 	for i, args := range cases {
-		cmd := &cobra.Command{Use: "install"}
-		addInstallFlags(cmd)
+		cmd := installCmd.Build()
 		assert.NilError(t, cmd.ParseFlags(args))
-		assert.DeepEqual(t, buildVars(cmd), wants[i])
+		assert.DeepEqual(t, buildVars(&cli.Context{Command: cmd}), wants[i])
 	}
 }
 
-func TestInfoListsOptionsWithDefaults(t *testing.T) {
+func TestShowListsOptionsWithDefaults(t *testing.T) {
 	root := t.TempDir()
 	assert.NilError(t, os.WriteFile(filepath.Join(root, "demo.yaml"), []byte(_optionsPlay), 0o644))
 
-	out, err := clitest.Run(FeatureCmd, "", "info", "demo", "--root", root)
+	out, err := clitest.Run(Group, "", "show", "demo", "--root", root)
 	assert.NilError(t, err)
 	assert.Assert(t, strings.Contains(out, "  Options\n  packages         \"\"\n  version          10.0\n  skip_extensions  false\n"), out)
 	assert.Assert(t, !strings.Contains(out, "_internal"))
@@ -71,17 +70,16 @@ func TestStoreFallbacks(t *testing.T) {
 		"ListMergesLocalFirst": {"oci://s/team", search, []string{"list", "--store", "--root", "ROOT"}, "", []string{"redis", "(store)", "demo"}, []string{"9 from"}},
 		"ListWarnsOnSearch":    {"oci://s/team", "echo 'failed to query the channels' >&2; exit 1", []string{"list", "--store", "--root", "ROOT"}, "", []string{"failed to query the channels", "demo"}, nil},
 		"ListWithoutStores":    {"", "echo 'pixi ran' >&2; exit 1", []string{"list", "--store", "--root", "ROOT"}, "", []string{"no feature stores configured", "demo"}, []string{"pixi ran"}},
-		"InfoFromStore":        {"oci://s/team", search, []string{"info", "redis", "--store", "--root", "ROOT"}, "", []string{"1.0.0 from oci://s/team/"}, nil},
-		"InfoWithoutStores":    {"", "echo 'pixi ran' >&2; exit 1", []string{"info", "redis", "--store", "--root", "ROOT"}, "failed to get feature info", []string{"no feature stores configured"}, []string{"pixi ran"}},
-		"InstallWithoutStores": {"", "exit 1", []string{"install", "redis"}, "feature 'redis' not found", nil, nil},
+		"ShowFromStore":        {"oci://s/team", search, []string{"show", "redis", "--store", "--root", "ROOT"}, "", []string{"1.0.0 from oci://s/team/"}, nil},
+		"ShowWithoutStores":    {"", "echo 'pixi ran' >&2; exit 1", []string{"show", "redis", "--store", "--root", "ROOT"}, "cannot show the feature", []string{"no feature stores configured"}, []string{"pixi ran"}},
+		"InstallWithoutStores": {"", "exit 1", []string{"install", "redis"}, "feature [redis] not found", nil, nil},
 		"InstallFromStores":    {"oci://s/team", "exit 1", []string{"install", "redis"}, "from the feature stores failed", nil, nil},
-		"InstallUnderRoot":     {"oci://s/team", "exit 1", []string{"install", "redis", "--root", "ROOT"}, "feature 'redis' not found", nil, nil},
+		"InstallUnderRoot":     {"oci://s/team", "exit 1", []string{"install", "redis", "--root", "ROOT"}, "feature [redis] not found", nil, nil},
 	}
 
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			testutil.UseEnvFixture(t)
-			t.Cleanup(func() { testutil.ResetCommandFlags(FeatureCmd) })
 
 			root := t.TempDir()
 			assert.NilError(t, os.WriteFile(filepath.Join(root, "demo.yaml"), []byte(_optionsPlay), 0o644))
@@ -95,7 +93,7 @@ func TestStoreFallbacks(t *testing.T) {
 				args[i] = root
 			}
 
-			out, err := clitest.Run(FeatureCmd, "", args...)
+			out, err := clitest.Run(Group, "", args...)
 			if c.err != "" {
 				assert.ErrorContains(t, err, c.err)
 			} else {

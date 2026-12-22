@@ -2,18 +2,14 @@ package info
 
 import (
 	"fmt"
-	"maps"
 	"runtime/debug"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/internals/config"
-	"github.com/kloudkit/ws-cli/internals/env"
 	"github.com/kloudkit/ws-cli/internals/metrics"
 	"github.com/kloudkit/ws-cli/internals/styles"
-	"github.com/spf13/cobra"
 )
 
 func Version() string {
@@ -24,166 +20,190 @@ func Version() string {
 	return "(devel)"
 }
 
-var versionCmd = cli.MCP(cli.New("version", "0.2.0", "Display installed workspace versions",
-	"Print the versions of the workspace, ws-cli, and VS Code.",
-	func(cmd *cobra.Command, args []string) error {
-		out := cmd.OutOrStdout()
+type versions struct {
+	Workspace string `json:"workspace"`
+	CLI       string `json:"wsCli"`
+	VSCode    string `json:"vscode"`
+}
 
-		var rows [][]string
+var versionCmd = cli.Command{
+	Use:   "version",
+	Since: "0.2.0",
+	Short: "Show the installed versions",
+	Long:  "Show the version of the workspace, of ws-cli and of VS Code.",
+	MCP:   cli.ReadTool(),
+	Result: func(*cli.Context) (cli.Result, error) {
+		var warnings []string
 
-		if version := config.WorkspaceVersion(); version != "" {
-			rows = append(rows, []string{"workspace", version})
-		} else {
-			styles.PrintWarning(out, "Could not determine the workspace version")
+		found := versions{Workspace: config.WorkspaceVersion(), CLI: Version()}
+		if found.Workspace == "" {
+			warnings = append(warnings, "Cannot read the workspace version")
 		}
 
-		rows = append(rows, []string{"ws-cli", Version()})
-
-		if version, err := config.VSCodeVersion(); err == nil {
-			rows = append(rows, []string{"VSCode", version})
-		} else {
-			styles.PrintWarning(out, fmt.Sprintf("Could not read the editor version: %v", err))
+		var err error
+		if found.VSCode, err = config.VSCodeVersion(); err != nil {
+			warnings = append(warnings, fmt.Sprintf("Cannot read the editor version: %v", err))
 		}
 
-		styles.NewTable().Title("Versions").Rows(rows...).Print(out)
+		rows := slices.DeleteFunc([][]string{{"workspace", found.Workspace}, {"ws-cli", found.CLI}, {"VSCode", found.VSCode}}, func(row []string) bool { return row[1] == "" })
 
-		return nil
-	}), cli.MCPRead)
+		return cli.Result{Data: found, Text: styles.NewTable().Title("Versions").Rows(rows...).Print, Warnings: warnings}, nil
+	},
+}
 
-var envCmd = cli.New("env", "0.2.0", "Display effective workspace environment variables",
-	"Print every WS_* variable in effect, sorted: the resolved environment the workspace booted with.",
-	func(cmd *cobra.Command, args []string) error {
-		out := cmd.OutOrStdout()
-		all := env.GetAll()
-
-		var rows [][]string
-		for _, key := range slices.Sorted(maps.Keys(all)) {
-			if strings.HasPrefix(key, "WS_") {
-				rows = append(rows, []string{key, all[key]})
-			}
-		}
-
-		if len(rows) == 0 {
-			styles.PrintEmpty(out, "No WS_* variables set")
-			return nil
-		}
-
-		styles.NewTable().Title("Workspace Variables", len(rows)).Rows(rows...).Print(out)
-
-		return nil
-	})
-
-var extensionsCmd = cli.MCP(cli.New("extensions", "0.2.0", "Display installed extensions",
-	"List the installed VS Code extensions with their versions.",
-	func(cmd *cobra.Command, args []string) error {
-		out := cmd.OutOrStdout()
-
+var extensionsCmd = cli.Command{
+	Use:   "extensions",
+	Since: "0.2.0",
+	Short: "List the installed VS Code extensions",
+	Long:  "List the VS Code extensions installed in the workspace, with their versions.",
+	MCP:   cli.ReadTool(),
+	Result: func(*cli.Context) (cli.Result, error) {
 		extensions, err := config.GetExtensions()
 		if err != nil {
-			return err
+			return cli.Result{}, err
 		}
 
 		if len(extensions) == 0 {
-			styles.PrintEmpty(out, "No extensions installed")
-			return nil
+			return cli.Empty(extensions, "No extensions installed"), nil
 		}
 
-		rows := make([][]string, len(extensions))
-		for i, ext := range extensions {
-			rows[i] = []string{ext.Name, ext.Version}
+		table := styles.NewTable("Name", "Version").Title("Extensions", len(extensions))
+		for _, extension := range extensions {
+			table.Rows([]string{extension.Name, extension.Version})
 		}
 
-		styles.NewTable("Name", "Version").Title("Extensions", len(rows)).Rows(rows...).Print(out)
+		return cli.Result{Data: extensions, Text: table.Print}, nil
+	},
+}
 
-		return nil
-	}), cli.MCPRead)
+var metricsCmd = cli.Command{
+	Use:   "metrics",
+	Since: "0.2.0",
+	Short: "Show live resource usage",
+	Long:  "Show how much CPU, memory, disk and how many file descriptors the workspace uses. Use `--gpu` to add the GPU.",
+	Flags: cli.Flags{
+		cli.Bool("gpu", "Include the GPU").ForAgents(),
+		cli.Bool("watch", "Refresh the numbers until you press q"),
+	},
+	Exclusive: [][]string{{"json", "watch"}},
+	MCP:       cli.ReadTool(),
+	Result: func(ctx *cli.Context) (cli.Result, error) {
+		if ctx.Bool("watch") {
+			return cli.Result{}, watchMetrics(ctx.Bool("gpu"))
+		}
 
-var metricsCmd = cli.MCP(cli.New("metrics", "0.2.0", "Display workspace metrics",
-	"Show live resource usage: CPU, memory, disk, and file descriptors, plus GPU with --gpu.",
-	func(cmd *cobra.Command, args []string) error {
-		out := cmd.OutOrStdout()
-		includeGPU := cli.Bool(cmd, "gpu")
-
-		m, err := metrics.GetWorkspaceSummary(includeGPU)
+		summary, err := readMetrics(ctx.Bool("gpu"))
 		if err != nil {
-			styles.PrintWarning(out, "Could not read workspace metrics")
-			return nil
+			return cli.Result{}, err
 		}
 
-		memory := styles.FormatBytes(m.MemoryUsed) + " " + styles.Aside("no limit")
-		if m.MemoryTotal > 0 {
-			memory = usage(m.MemoryUsed, m.MemoryTotal)
-		}
+		return cli.Result{Data: summary, Text: metricsTable(summary, history{}).Print}, nil
+	},
+}
 
-		rows := [][]string{
-			{"CPU", fmt.Sprintf("%.1f%% %s", m.CPUUsage, styles.Muted.Render("· "+styles.FormatCPUTime(m.CPUSeconds)+" CPU time"))},
-			{"Memory", memory},
-			{"Memory RSS", styles.FormatBytes(m.MemoryRSS)},
-			{"Disk", usage(m.DiskUsed, m.DiskTotal)},
-			{"File Descriptors", styles.FormatCount(m.FDOpen) + " open " + styles.Muted.Render("· limit "+styles.FormatCount(m.FDLimit)+" per process")},
-		}
+func readMetrics(gpu bool) (*metrics.WorkspaceSummary, error) {
+	summary, err := metrics.GetWorkspaceSummary(gpu)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read the workspace metrics: %w", err)
+	}
 
-		switch {
-		case !includeGPU:
-		case m.GPU == nil || !m.GPU.Available:
-			rows = append(rows, []string{"GPU", styles.Muted.Render("not available")})
-		default:
-			rows = append(rows,
-				[]string{"GPU Utilization", fmt.Sprintf("%.0f%%", m.GPU.UtilizationRatio*100)},
-				[]string{"GPU Memory", usage(m.GPU.MemoryUsedBytes, m.GPU.MemoryTotalBytes)},
-				[]string{"GPU Temperature", fmt.Sprintf("%.0f°C", m.GPU.TemperatureCelsius)},
-				[]string{"GPU Power", fmt.Sprintf("%.1f W", m.GPU.PowerWatts)},
-			)
-		}
+	return summary, nil
+}
 
-		styles.NewTable().Title("Metrics").Rows(rows...).Print(out)
+type history struct{ cpu, memory string }
 
-		return nil
-	}), cli.MCPRead, cli.MCPFlags("gpu"))
+func metricsTable(m *metrics.WorkspaceSummary, past history) *styles.Table {
+	memory := styles.FormatBytes(m.MemoryUsed) + " " + styles.Aside("no limit")
+	if m.MemoryTotal > 0 {
+		memory = usage(m.MemoryUsed, m.MemoryTotal)
+	}
 
-var uptimeCmd = cli.MCP(cli.New("uptime", "0.2.0", "Display the workspace uptime",
-	"Show when the workspace session started and how long it has been running.",
-	func(cmd *cobra.Command, args []string) error {
-		out := cmd.OutOrStdout()
+	table := styles.NewTable().Title("Metrics").Rows(
+		[]string{"CPU", fmt.Sprintf("%s %.1f%% %s", styles.Bar(m.CPUUsage/100), m.CPUUsage, styles.Muted.Render("· "+styles.FormatCPUTime(m.CPUSeconds)+" CPU time")) + past.cpu},
+		[]string{"Memory", memory + past.memory},
+		[]string{"Memory RSS", styles.FormatBytes(m.MemoryRSS)},
+		[]string{"Disk", usage(m.DiskUsed, m.DiskTotal)},
+		[]string{"File Descriptors", styles.FormatCount(m.FDOpen) + " open " + styles.Muted.Render("· limit "+styles.FormatCount(m.FDLimit)+" per process")},
+	)
 
+	switch {
+	case m.GPU == nil:
+		return table
+	case !m.GPU.Available:
+		return table.Rows([]string{"GPU", styles.Muted.Render("not available")})
+	}
+
+	return table.Rows(
+		[]string{"GPU Utilization", fmt.Sprintf("%s %.0f%%", styles.Bar(m.GPU.UtilizationRatio), m.GPU.UtilizationRatio*100)},
+		[]string{"GPU Memory", usage(m.GPU.MemoryUsedBytes, m.GPU.MemoryTotalBytes)},
+		[]string{"GPU Temperature", fmt.Sprintf("%.0f°C", m.GPU.TemperatureCelsius)},
+		[]string{"GPU Power", fmt.Sprintf("%.1f W", m.GPU.PowerWatts)},
+	)
+}
+
+func usage(used, total uint64) string {
+	return fmt.Sprintf("%s %s / %s %s", styles.Bar(share(used, total)), styles.FormatBytes(used), styles.FormatBytes(total), styles.Aside(styles.FormatPercent(used, total)))
+}
+
+func share(used, total uint64) float64 {
+	if total == 0 {
+		return 0
+	}
+
+	return float64(used) / float64(total)
+}
+
+type uptime struct {
+	StartedAt time.Time `json:"startedAt"`
+	Seconds   int       `json:"seconds"`
+}
+
+var uptimeCmd = cli.Command{
+	Use:   "uptime",
+	Since: "0.2.0",
+	Short: "Show how long the workspace has been running",
+	Long:  "Show when the workspace started and how long it has been running.",
+	MCP:   cli.ReadTool(),
+	Result: func(*cli.Context) (cli.Result, error) {
 		started, err := config.GetInitializedTime()
 		if err != nil {
-			styles.PrintWarning(out, "Could not read workspace startup time")
-			return nil
+			return cli.Result{}, fmt.Errorf("cannot read the workspace start time: %w", err)
 		}
 
 		running := time.Since(started)
 
-		status := styles.Success.Render("Recently started")
-		switch {
-		case running.Hours() >= 36:
-			status = styles.Warning.Render("Long running")
-		case running.Hours() >= 1:
-			status = styles.Info.Render("Active")
-		}
-
-		styles.NewTable().Title("Uptime").Rows(
-			[]string{"Started at", started.Format("2006-01-02 15:04:05 MST")},
-			[]string{"Running for", styles.FormatDuration(running)},
-			[]string{"Status", status},
-		).Print(out)
-
-		return nil
-	}), cli.MCPRead)
-
-var InfoCmd = cli.Group("info", "0.2.0", "Display workspace information",
-	"Report facts about the running workspace: version, effective environment, installed extensions, live resource metrics, and uptime.",
-	`# Show the installed versions
-ws-cli info version
-
-# Watch live resource usage
-ws-cli info metrics`,
-	envCmd, extensionsCmd, metricsCmd, uptimeCmd, versionCmd)
-
-func usage(used, total uint64) string {
-	return fmt.Sprintf("%s / %s %s", styles.FormatBytes(used), styles.FormatBytes(total), styles.Aside(styles.FormatPercent(used, total)))
+		return cli.Result{
+			Data: uptime{StartedAt: started, Seconds: int(running.Seconds())},
+			Text: styles.NewTable().Title("Uptime").Rows(
+				[]string{"Started at", started.Format("2006-01-02 15:04:05 MST")},
+				[]string{"Running for", styles.FormatDuration(running)},
+				[]string{"Status", status(running)},
+			).Print,
+		}, nil
+	},
 }
 
-func init() {
-	metricsCmd.Flags().Bool("gpu", false, "Include GPU metrics")
+func status(running time.Duration) string {
+	switch {
+	case running.Hours() >= 36:
+		return styles.Dot(styles.Warning, "Long running")
+	case running.Hours() >= 1:
+		return styles.Dot(styles.Info, "Active")
+	}
+
+	return styles.Dot(styles.Success, "Recently started")
+}
+
+var Group = cli.Group{
+	Use:        "info",
+	Since:      "0.2.0",
+	Short:      "Show facts about the workspace",
+	Long:       "Show the versions, addresses, paths, extensions, resource usage and uptime of the workspace.",
+	SuggestFor: []string{"show"},
+	Examples: cli.Examples{
+		{Note: "Show the installed versions", Line: "ws-cli info version"},
+		{Note: "Watch live resource usage", Line: "ws-cli info metrics --watch"},
+		{Note: "Reach a local port from the node of the workspace", Line: `ws_node_ip=$(ws-cli info ip node --raw); ssh -N -R "3001:${ws_node_ip}:3001" "${ws_node_ip}"`},
+	},
+	Commands: []cli.Node{extensionsCmd, ipGroup, metricsCmd, pathGroup, uptimeCmd, versionCmd},
 }

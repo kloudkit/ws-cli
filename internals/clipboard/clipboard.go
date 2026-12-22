@@ -1,7 +1,6 @@
 package clipboard
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 
@@ -9,18 +8,13 @@ import (
 )
 
 func Paste(writer io.Writer) error {
-	body, err := net.SendEnvelope("", map[string]any{"type": "clipboardRead"})
+	text, err := net.Call[string]("", "clipboardRead", nil, net.AnswerWait, "the clipboard")
 	if err != nil {
 		return err
 	}
 
-	var text string
-	if err := json.Unmarshal(body, &text); err != nil {
-		return fmt.Errorf("error decoding clipboard response: %w", err)
-	}
-
 	if _, err := io.WriteString(writer, text); err != nil {
-		return fmt.Errorf("error outputting clipboard data: %w", err)
+		return fmt.Errorf("cannot print clipboard data: %w", err)
 	}
 
 	return nil
@@ -29,13 +23,8 @@ func Paste(writer io.Writer) error {
 func Copy(reader io.Reader) error {
 	content, err := io.ReadAll(reader)
 	if err != nil {
-		return fmt.Errorf("error reading clipboard input: %w", err)
+		return fmt.Errorf("cannot read clipboard input: %w", err)
 	}
 
-	_, err = net.SendEnvelope("", map[string]any{
-		"type":    "clipboard",
-		"content": string(content),
-	})
-
-	return err
+	return net.Send("", "clipboard", map[string]string{"content": string(content)}, net.AnswerWait)
 }

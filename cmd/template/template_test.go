@@ -12,7 +12,7 @@ import (
 )
 
 func run(t *testing.T, args ...string) (string, error) {
-	return clitest.Run(TemplateCmd, "", args...)
+	return clitest.Run(Group, "", args...)
 }
 
 func seedHome(t *testing.T) string {
@@ -56,7 +56,7 @@ func TestTemplateShowAndApply(t *testing.T) {
 	assertHas(t, out, "Template ruff", "line-length = 88")
 
 	_, err = run(t, "show", "nope")
-	assert.ErrorContains(t, err, "template 'nope' not found")
+	assert.ErrorContains(t, err, "template [nope] not found")
 
 	out, err = run(t, "apply", "ruff", "--path", project)
 	assert.NilError(t, err)
@@ -71,5 +71,5 @@ func TestTemplateShowAndApply(t *testing.T) {
 	assertHas(t, out, "Local Template ruff", "line-length = 88")
 
 	_, err = run(t, "apply", "ruff", "--path", project)
-	assert.ErrorContains(t, err, "file already exists")
+	assert.ErrorContains(t, err, ".ruff.toml exists, use --force to overwrite")
 }

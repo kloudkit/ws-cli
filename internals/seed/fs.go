@@ -23,14 +23,9 @@ func nearestExistingAncestor(dest string) string {
 }
 
 func ownsPath(p string) bool {
-	info, err := os.Stat(p)
-	if err != nil {
-		return false
-	}
+	var stat syscall.Stat_t
 
-	stat, ok := info.Sys().(*syscall.Stat_t)
-
-	return ok && int(stat.Uid) == os.Geteuid()
+	return syscall.Stat(p, &stat) == nil && int(stat.Uid) == os.Geteuid()
 }
 
 func isUnder(p, root string) bool {
@@ -62,13 +57,13 @@ func consumedNotice(dest, home string) bool {
 func writeAtomic(anchor, dest string, content []byte, mode fs.FileMode) error {
 	root, err := os.OpenRoot(anchor)
 	if err != nil {
-		return fmt.Errorf("failed to open root %q: %w", anchor, err)
+		return fmt.Errorf("cannot open root %q: %w", anchor, err)
 	}
 	defer root.Close()
 
 	rel, err := filepath.Rel(anchor, dest)
 	if err != nil {
-		return fmt.Errorf("failed to resolve relative path: %w", err)
+		return fmt.Errorf("cannot resolve relative path: %w", err)
 	}
 
 	if info, err := root.Lstat(rel); err == nil && info.Mode()&fs.ModeSymlink != 0 {
@@ -78,7 +73,7 @@ func writeAtomic(anchor, dest string, content []byte, mode fs.FileMode) error {
 	if relDir := filepath.Dir(rel); relDir != "." {
 		r := mode & 0o044
 		if err := root.MkdirAll(relDir, 0o700|r|r>>2); err != nil {
-			return fmt.Errorf("failed to create parent directory: %w", err)
+			return fmt.Errorf("cannot create parent directory: %w", err)
 		}
 	}
 
@@ -87,7 +82,7 @@ func writeAtomic(anchor, dest string, content []byte, mode fs.FileMode) error {
 
 	file, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
-		return fmt.Errorf("failed to create temp file: %w", err)
+		return fmt.Errorf("cannot create temp file: %w", err)
 	}
 
 	step := "write temp file"
@@ -105,7 +100,7 @@ func writeAtomic(anchor, dest string, content []byte, mode fs.FileMode) error {
 
 	if err != nil {
 		root.Remove(tmp)
-		return fmt.Errorf("failed to %s: %w", step, err)
+		return fmt.Errorf("cannot %s: %w", step, err)
 	}
 
 	return nil

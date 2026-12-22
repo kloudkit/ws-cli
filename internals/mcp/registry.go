@@ -19,7 +19,10 @@ const (
 	allTools  = "*"
 )
 
-var toolsKey = config.RuntimeKey("ai", "mcp_tools")
+const (
+	allowSetting = "ai.mcp_allow_write"
+	toolsSetting = "ai.mcp_tools"
+)
 
 var paramTypes = map[string]string{"bool": "boolean", "int": "integer", "string": "string"}
 
@@ -51,24 +54,25 @@ func ResolveSettings() (Settings, []string) {
 		warnings []string
 	)
 
-	allowKey := config.RuntimeKey("ai", "mcp_allow_write")
-	if declared(allowKey, &warnings) {
-		value, err := config.ResolveKey(allowKey)
+	declared := config.Load()
+
+	if usable(declared, allowSetting, &warnings) {
+		value, err := declared.String(allowSetting)
 		if err == nil && value != "" {
 			settings.AllowWrite, err = config.ParseBool(value)
 		}
 
 		if err != nil {
-			warnings = append(warnings, fmt.Sprintf("Ignoring [%s], write tools stay off: %v", allowKey, err))
+			warnings = append(warnings, fmt.Sprintf("Ignoring [%s], write tools stay off: %v", config.Variable(allowSetting), err))
 		}
 	}
 
-	if declared(toolsKey, &warnings) {
-		tools, err := config.ResolveListKey(toolsKey, " ")
+	if usable(declared, toolsSetting, &warnings) {
+		tools, err := declared.List(toolsSetting, " ")
 		switch {
 		case err != nil:
 			settings.Tools = []string{}
-			warnings = append(warnings, fmt.Sprintf("Cannot read [%s], serving no tools: %v", toolsKey, err))
+			warnings = append(warnings, fmt.Sprintf("Cannot read [%s], serving no tools: %v", config.Variable(toolsSetting), err))
 		case !slices.Contains(tools, allTools):
 			settings.Tools = tools
 		}
@@ -77,18 +81,10 @@ func ResolveSettings() (Settings, []string) {
 	return settings, warnings
 }
 
-func DefaultPort() int {
-	port, err := config.ResolveInt("ai", "mcp_port")
-	if err != nil {
-		return 7180
-	}
-	return int(port)
-}
-
-func declared(key string, warnings *[]string) bool {
-	_, found, err := config.LookupProperty(key)
-	if err == nil && !found && env.String(key) != "" {
-		*warnings = append(*warnings, fmt.Sprintf("Ignoring [%s]: it is not declared in this workspace", key))
+func usable(settings config.Settings, key string, warnings *[]string) bool {
+	_, found, err := settings.Property(key)
+	if variable := config.Variable(key); err == nil && !found && env.String(variable) != "" {
+		*warnings = append(*warnings, fmt.Sprintf("Ignoring [%s]: it is not declared in this workspace", variable))
 	}
 
 	return err == nil && found
@@ -126,12 +122,7 @@ func BuildTools(root *cobra.Command, settings Settings) ([]Tool, []string, error
 			return nil
 		}
 
-		spec, annotated, err := ParseSpec(cmd.Annotations)
-		if err != nil {
-			return fmt.Errorf("%s: %w", cmd.CommandPath(), err)
-		}
-
-		if annotated && cmd.Runnable() {
+		if spec, exposed := SpecOf(cmd); exposed {
 			tool, err := newTool(cmd, spec)
 			if err != nil {
 				return fmt.Errorf("%s: %w", cmd.CommandPath(), err)
@@ -170,7 +161,7 @@ func BuildTools(root *cobra.Command, settings Settings) ([]Tool, []string, error
 
 	for _, entry := range slices.Compact(slices.Sorted(slices.Values(settings.Tools))) {
 		if !slices.ContainsFunc(known, func(tool Tool) bool { return tool.matches(entry) }) {
-			warnings = append(warnings, fmt.Sprintf("Ignoring [%s] entry [%s]: it names no tool or group", toolsKey, entry))
+			warnings = append(warnings, fmt.Sprintf("Ignoring [%s] entry [%s]: it names no tool or group", config.Variable(toolsSetting), entry))
 		}
 	}
 
@@ -189,17 +180,9 @@ func newTool(cmd *cobra.Command, spec Spec) (Tool, error) {
 
 	for _, name := range spec.Flags {
 		flag := cmd.Flag(name)
-		if flag == nil {
-			return Tool{}, fmt.Errorf("annotation [%s] names an unknown flag [%s]", AnnotationFlags, name)
-		}
-
 		kind, supported := paramTypes[flag.Value.Type()]
 		if !supported || name == argsParam {
-			return Tool{}, fmt.Errorf("annotation [%s] cannot expose flag [%s] of type %s", AnnotationFlags, name, flag.Value.Type())
-		}
-
-		if slices.ContainsFunc(tool.Params, func(p Param) bool { return p.Name == name }) {
-			return Tool{}, fmt.Errorf("annotation [%s] names flag [%s] twice", AnnotationFlags, name)
+			return Tool{}, fmt.Errorf("the tool cannot expose flag [%s] of type %s", name, flag.Value.Type())
 		}
 
 		tool.Params = append(tool.Params, Param{Name: name, Type: kind, Description: flag.Usage})

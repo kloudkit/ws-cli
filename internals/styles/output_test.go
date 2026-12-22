@@ -33,14 +33,14 @@ func TestPrinters(t *testing.T) {
 		},
 		"List": {
 			func(b *bytes.Buffer) {
-				PrintList(b, []DescriptionItem{{"gh", "Install gh CLI"}, {"terraform", "Install Terraform"}})
+				PrintList(b, []Pair{{"gh", "Install gh CLI"}, {"terraform", "Install Terraform"}})
 			},
 			"  • gh        — Install gh CLI\n  • terraform — Install Terraform\n",
 		},
 		"Bullets": {func(b *bytes.Buffer) { PrintBullets(b, []string{"a", "b"}) }, "  • a\n  • b\n"},
 		"Hints": {
 			func(b *bytes.Buffer) {
-				PrintHints(b, Hint{"ws feature install <name>", "Install a feature"}, Hint{"ws feature info <name>", "View feature details"})
+				PrintHints(b, Pair{"ws feature install <name>", "Install a feature"}, Pair{"ws feature info <name>", "View feature details"})
 			},
 			"\n  Quick actions\n    ws feature install <name>  Install a feature\n    ws feature info <name>     View feature details\n",
 		},
@@ -50,7 +50,7 @@ func TestPrinters(t *testing.T) {
 		"Warning":        {func(b *bytes.Buffer) { PrintWarning(b, "Careful") }, "⚠ Careful\n"},
 		"Text":           {func(b *bytes.Buffer) { PrintText(b, "a\n\nb") }, "  a\n\n  b\n"},
 		"Code":           {func(b *bytes.Buffer) { PrintCode(b, "a: 1  \n\nb: 2\n", "", 9) }, "   9 │ a: 1\n  10 │\n  11 │ b: 2\n"},
-		"MarkdownEmpty":  {func(b *bytes.Buffer) { assert.NilError(t, RenderMarkdown(b, "   \n\n")) }, ""},
+		"MarkdownEmpty":  {func(b *bytes.Buffer) { PrintMarkdown(b, "   \n\n") }, ""},
 	}
 
 	for name, tc := range cases {
@@ -58,18 +58,37 @@ func TestPrinters(t *testing.T) {
 	}
 }
 
-func TestRenderMarkdown(t *testing.T) {
-	got := plain(func(b *bytes.Buffer) { assert.NilError(t, RenderMarkdown(b, "Accepts a **space-delimited** list.")) })
+func TestPrintMarkdown(t *testing.T) {
+	got := plain(func(b *bytes.Buffer) { PrintMarkdown(b, "Accepts a **space-delimited** list.") })
 
 	assert.Assert(t, strings.Contains(got, "space-delimited"))
 	assert.Assert(t, !strings.Contains(got, " \n"))
 }
 
-func TestRenderMarkdownKeepsTrailingReset(t *testing.T) {
+func TestGuide(t *testing.T) {
+	for name, c := range map[string]struct{ src, want string }{
+		"Heading":     {"## Share a port", "Share a port"},
+		"Prose":       {"Read `one\ntwo`, a *soft* **strong**\nword and [a list](/ai/mcp).", "Read one two, a soft strong word and a list /ai/mcp."},
+		"Placeholder": {"Install ws-feature-<name> now.", "Install ws-feature-<name> now."},
+		"Code":        {"Run it:\n\n```sh\nif true; then\n  ws-cli port list\nfi\n```", "Run it:\n\n if true; then\n   ws-cli port list\n fi"},
+		"Bullets":     {"- one\n- two " + strings.Repeat("words ", 14), "• one\n• two" + strings.Repeat(" words", 12) + "\n  words words"},
+		"Numbers":     {"3. one\n4. two", "3. one\n4. two"},
+		"Table":       {"| A | B |\n| --- | --- |\n| `x` | y |", " A" + strings.Repeat(" ", 38) + "│ B\n" + strings.Repeat("─", 40) + "┼" + strings.Repeat("─", 39) + "\n x" + strings.Repeat(" ", 38) + "│ y"},
+	} {
+		var lines []string
+		for line := range strings.SplitSeq(ansi.Strip(Guide(c.src)), "\n") {
+			lines = append(lines, strings.TrimRight(line, " "))
+		}
+
+		assert.Equal(t, strings.Join(lines, "\n"), c.want, name)
+	}
+}
+
+func TestPrintMarkdownKeepsTrailingReset(t *testing.T) {
 	t.Setenv("CLICOLOR_FORCE", "1")
 
 	var buf bytes.Buffer
-	assert.NilError(t, RenderMarkdown(NewWriter(&buf), "Port on which the web server listens."))
+	PrintMarkdown(NewWriter(&buf), "Port on which the web server listens.")
 
 	got := strings.TrimRight(buf.String(), "\n")
 	assert.Assert(t, strings.HasSuffix(got, "m") && strings.Contains(got[strings.LastIndex(got, "listens."):], "\x1b["), "%q", got)
@@ -79,8 +98,8 @@ func TestRenderMarkdownKeepsTrailingReset(t *testing.T) {
 func TestNoTrailingSpaces(t *testing.T) {
 	got := plain(func(b *bytes.Buffer) {
 		PrintTitle(b, "Seed Entries", 1)
-		PrintList(b, []DescriptionItem{{"/etc/a.conf", "copy"}})
-		PrintHints(b, Hint{"ws seed ls", "List"})
+		PrintList(b, []Pair{{"/etc/a.conf", "copy"}})
+		PrintHints(b, Pair{"ws seed ls", "List"})
 	})
 
 	for _, line := range strings.Split(got, "\n") {

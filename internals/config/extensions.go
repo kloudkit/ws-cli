@@ -12,8 +12,8 @@ import (
 var extensionsTimeout = 10 * time.Second
 
 type Extension struct {
-	Name    string
-	Version string
+	Name    string `json:"name"`
+	Version string `json:"version"`
 }
 
 func GetExtensions() ([]Extension, error) {
@@ -35,13 +35,4 @@ func GetExtensions() ([]Extension, error) {
 	}
 
 	return extensions, nil
-}
-
-func GetExtensionCount() (int, error) {
-	extensions, err := GetExtensions()
-	if err != nil {
-		return 0, err
-	}
-
-	return len(extensions), nil
 }

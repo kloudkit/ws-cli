@@ -9,6 +9,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"charm.land/lipgloss/v2/table"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/kloudkit/ws-cli/internals/terminal"
 )
 
 const minColumnWidth = 8
@@ -35,7 +36,7 @@ func (t *Table) Title(title string, extras ...any) *Table {
 }
 
 func (t *Table) Print(w io.Writer) {
-	rendered := t.RenderWidth(TerminalWidth())
+	rendered := t.RenderWidth(terminal.Width())
 	if t.title != "" {
 		first, _, _ := strings.Cut(rendered, "\n")
 		printTitle(w, ansi.StringWidth(first)-len(indent), t.title, t.extras)
@@ -50,10 +51,8 @@ func (t *Table) RenderWidth(maxWidth int) string {
 	wrapped := make([][]string, len(t.rows))
 	for i, row := range t.rows {
 		wrapped[i] = make([]string, len(widths))
-		for j := range widths {
-			if j < len(row) {
-				wrapped[i][j] = wrapCell(row[j], widths[j])
-			}
+		for j, cell := range row {
+			wrapped[i][j] = wrapCell(cell, widths[j])
 		}
 	}
 
@@ -78,12 +77,7 @@ func (t *Table) RenderWidth(maxWidth int) string {
 		tbl.Headers(t.headers...)
 	}
 
-	lines := strings.Split(tbl.Render(), "\n")
-	for i, line := range lines {
-		lines[i] = indent + line
-	}
-
-	return strings.Join(lines, "\n")
+	return hang(indent, indent, tbl.Render())
 }
 
 func (t *Table) columnWidths(available int) []int {
@@ -137,6 +131,12 @@ func wrapCell(text string, width int) string {
 	var out []string
 	for line := range strings.SplitSeq(text, "\n") {
 		out = append(out, wrapLine(line, width)...)
+	}
+
+	if isURL(text) {
+		for i, line := range out {
+			out[i] = linkTo(text, line)
+		}
 	}
 
 	return strings.Join(out, "\n")

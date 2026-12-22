@@ -64,8 +64,7 @@ func bound(ctx context.Context) Runner {
 func describe(tool Tool) *sdk.Tool {
 	annotations := &sdk.ToolAnnotations{ReadOnlyHint: tool.Access == Read}
 	if tool.Access == Write {
-		destructive := true
-		annotations.DestructiveHint = &destructive
+		annotations.DestructiveHint = new(true)
 	}
 
 	return &sdk.Tool{

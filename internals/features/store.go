@@ -25,7 +25,7 @@ var (
 )
 
 func Stores() ([]string, error) {
-	return config.ResolveListKey(config.RuntimeKey("features", "stores"), "")
+	return config.Load().List("features.stores", "")
 }
 
 func HasStores() bool {
@@ -68,18 +68,18 @@ func StoreFeatures() ([]*Feature, error) {
 			return nil, nil
 		}
 
-		return nil, fmt.Errorf("failed to search the feature stores: %s", strings.TrimSpace(stderr.String()))
+		return nil, fmt.Errorf("cannot search the feature stores: %s", config.MaskCredentials(strings.TrimSpace(stderr.String())))
 	}
 
 	var subdirs map[string][]struct{ Name, Version, Channel string }
 	if err := json.Unmarshal(stdout.Bytes(), &subdirs); err != nil {
-		return nil, fmt.Errorf("failed to parse the store search: %w", err)
+		return nil, fmt.Errorf("cannot parse the store search: %w", err)
 	}
 
 	var found []*Feature
 	for _, records := range subdirs {
 		for _, r := range records {
-			found = append(found, &Feature{Name: strings.TrimPrefix(r.Name, storePackage), Description: r.Version + " from " + r.Channel, Source: SourceStore})
+			found = append(found, &Feature{Name: strings.TrimPrefix(r.Name, storePackage), Description: r.Version + " from " + config.MaskCredentials(r.Channel), Source: SourceStore})
 		}
 	}
 
@@ -105,7 +105,7 @@ func InstallFromStore(name string) (string, error) {
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("feature '%s' is not local, and installing [%s] from the feature stores failed: %w", name, env, err)
+		return "", fmt.Errorf("feature [%s] is not local, and installing [%s] from the feature stores failed: %w", name, env, err)
 	}
 
 	return playbook, nil

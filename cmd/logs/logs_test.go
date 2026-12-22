@@ -13,7 +13,7 @@ import (
 )
 
 func executeLogs(args ...string) (string, error) {
-	return clitest.Run(LogsCmd, "", args...)
+	return clitest.Run(Command, "", args...)
 }
 
 func _seedLogs(t *testing.T) {
@@ -37,12 +37,12 @@ func _seedLogs(t *testing.T) {
 }
 
 func TestLogsFlags(t *testing.T) {
-	assert.Equal(t, LogsCmd.Flags().Lookup("target").DefValue, "main")
-	assert.Assert(t, LogsCmd.Flags().ShorthandLookup("T") == nil)
+	assert.Equal(t, Command.Build().Flags().Lookup("target").DefValue, "main")
+	assert.Assert(t, Command.Build().Flags().ShorthandLookup("T") == nil)
 
 	for arg, want := range map[string]string{
-		"--target=garbage": `invalid log target "garbage" (valid: main, metrics, mcp, docker, cloudflared)`,
-		"--level=fatal":    `invalid log level "fatal" (valid: debug, info, warn, error)`,
+		"--target=garbage": `invalid --target value "garbage" (accepted: main, metrics, mcp, docker, cloudflared)`,
+		"--level=fatal":    `invalid --level value "fatal" (accepted: debug, info, warn, error)`,
 	} {
 		out, err := executeLogs(arg)
 		assert.ErrorContains(t, err, want)

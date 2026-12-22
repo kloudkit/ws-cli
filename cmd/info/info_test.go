@@ -1,13 +1,13 @@
 package info
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/kloudkit/ws-cli/cmd/clitest"
 	"github.com/kloudkit/ws-cli/internals/config"
 	"gotest.tools/v3/assert"
 )
@@ -23,13 +23,11 @@ func TestVersionShowsWorkspaceCliAndEditor(t *testing.T) {
 	assert.NilError(t, os.WriteFile(config.DefaultManifestPath, []byte(`{"version":"v0.8.0"}`), 0o644))
 	assert.NilError(t, os.WriteFile(config.DefaultProductJSONPath, []byte(`{"version":"1.148.0"}`), 0o644))
 
-	buf := &bytes.Buffer{}
-	versionCmd.SetOut(buf)
-
-	assert.NilError(t, versionCmd.RunE(versionCmd, nil))
+	out, err := clitest.Run(Group, "", "version")
+	assert.NilError(t, err)
 
 	var rows [][]string
-	for line := range strings.Lines(ansi.Strip(buf.String())) {
+	for line := range strings.Lines(out) {
 		if cells := strings.Split(line, "│"); len(cells) == 4 {
 			rows = append(rows, []string{strings.TrimSpace(cells[1]), strings.TrimSpace(cells[2])})
 		}
@@ -39,5 +37,5 @@ func TestVersionShowsWorkspaceCliAndEditor(t *testing.T) {
 }
 
 func TestUsage(t *testing.T) {
-	assert.Equal(t, ansi.Strip(usage(1<<30, 4<<30)), "1.0 GiB / 4.0 GiB (25.0%)")
+	assert.Equal(t, ansi.Strip(usage(1<<30, 4<<30)), "■■■■············ 1.0 GiB / 4.0 GiB (25.0%)")
 }

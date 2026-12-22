@@ -51,14 +51,14 @@ func NormalizeEncrypted(encrypted string) string {
 }
 
 func ResolveEncryptedValue(encrypted string) (string, error) {
-	if !strings.HasPrefix(encrypted, "file:") {
+	filePath, found := strings.CutPrefix(encrypted, "file:")
+	if !found {
 		return encrypted, nil
 	}
 
-	filePath := encrypted[len("file:"):]
 	content, err := os.ReadFile(filePath)
 	if err != nil {
-		return "", fmt.Errorf("failed to read encrypted file %s: %w", filePath, err)
+		return "", fmt.Errorf("cannot read encrypted file %s: %w", filePath, err)
 	}
 
 	return NormalizeEncrypted(string(content)), nil
@@ -72,12 +72,12 @@ func Decrypt(encodedValue string, masterKey []byte) ([]byte, error) {
 
 	salt, err := base64.RawStdEncoding.DecodeString(parts[0])
 	if err != nil {
-		return nil, fmt.Errorf("failed to decode salt: %w", err)
+		return nil, fmt.Errorf("cannot decode salt: %w", err)
 	}
 
 	cipherTextWithNonce, err := base64.RawStdEncoding.DecodeString(parts[1])
 	if err != nil {
-		return nil, fmt.Errorf("failed to decode ciphertext: %w", err)
+		return nil, fmt.Errorf("cannot decode ciphertext: %w", err)
 	}
 
 	aesGCM, err := deriveKeyAndGCM(masterKey, salt)
@@ -99,18 +99,18 @@ func deriveKeyAndGCM(masterKey, salt []byte) (cipher.AEAD, error) {
 
 	block, err := aes.NewCipher(key)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create cipher: %w", err)
+		return nil, fmt.Errorf("cannot create cipher: %w", err)
 	}
 
 	return cipher.NewGCM(block)
 }
 
-func HashPasswordForWorkspace(password string) (string, error) {
+func HashPasswordForWorkspace(password string) string {
 	salt := newSalt()
 
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, argonMemory, argonTime, argonThreads,
 		base64.RawStdEncoding.EncodeToString(salt),
 		base64.RawStdEncoding.EncodeToString(argonKey([]byte(password), salt)),
-	), nil
+	)
 }

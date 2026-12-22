@@ -36,13 +36,13 @@ func SessionSocketPath() string {
 	return filepath.Join(base, "ws-server", "session.sock")
 }
 
-const answerWithin = 3 * time.Second
+const AnswerWait = 3 * time.Second
 
 func unixClient(socket string, wait time.Duration) *http.Client {
 	return &http.Client{
 		Transport: &http.Transport{
 			DialContext: func(ctx context.Context, _, _ string) (nativeNet.Conn, error) {
-				return (&nativeNet.Dialer{Timeout: answerWithin}).DialContext(ctx, "unix", socket)
+				return (&nativeNet.Dialer{Timeout: AnswerWait}).DialContext(ctx, "unix", socket)
 			},
 		},
 		Timeout: wait,
@@ -56,21 +56,19 @@ type peer struct {
 
 var (
 	editorPeer = peer{"the workspace editor", errNoEditor}
-	serverPeer = peer{"the workspace server", errNoServer}
+	serverPeer = peer{"the workspace server", errors.New("cannot reach the workspace server's session socket; is the editor running?")}
 )
 
 func (p peer) requestError(err error, wait time.Duration) error {
-	var opErr *nativeNet.OpError
-	if errors.As(err, &opErr) && opErr.Op == "dial" {
+	if opErr, ok := errors.AsType[*nativeNet.OpError](err); ok && opErr.Op == "dial" {
 		return p.unreachable
 	}
 
-	var netErr nativeNet.Error
-	if errors.As(err, &netErr) && netErr.Timeout() {
+	if netErr, ok := errors.AsType[nativeNet.Error](err); ok && netErr.Timeout() {
 		return fmt.Errorf("%s did not answer within %s", p.name, wait)
 	}
 
-	return fmt.Errorf("error talking to %s: %w", p.name, err)
+	return fmt.Errorf("cannot talk to %s: %w", p.name, err)
 }
 
 func errorMessage(data []byte, status string) string {
@@ -100,9 +98,9 @@ func resolveWindowSocket(filePath string) (string, error) {
 
 	target := "http://unix/session?filePath=" + url.QueryEscape(filePath)
 
-	resp, err := unixClient(SessionSocketPath(), answerWithin).Get(target)
+	resp, err := unixClient(SessionSocketPath(), AnswerWait).Get(target)
 	if err != nil {
-		return "", editorPeer.requestError(err, answerWithin)
+		return "", editorPeer.requestError(err, AnswerWait)
 	}
 	defer resp.Body.Close()
 
@@ -117,19 +115,57 @@ func resolveWindowSocket(filePath string) (string, error) {
 	return payload.SocketPath, nil
 }
 
-func SendEnvelope(filePath string, envelope any) ([]byte, error) {
-	return SendEnvelopeWithin(filePath, envelope, answerWithin)
+func Call[T any](window, kind string, request any, wait time.Duration, what string) (T, error) {
+	body, err := send(window, kind, request, wait)
+
+	return decode[T](body, err, what)
 }
 
-func SendEnvelopeWithin(filePath string, envelope any, wait time.Duration) ([]byte, error) {
-	socket, err := resolveWindowSocket(filePath)
+func Send(window, kind string, request any, wait time.Duration) error {
+	_, err := send(window, kind, request, wait)
+
+	return err
+}
+
+func decode[T any](body []byte, err error, what string) (T, error) {
+	var zero, value T
+	if err != nil {
+		return zero, err
+	}
+
+	if len(bytes.TrimSpace(body)) == 0 || string(bytes.TrimSpace(body)) == "null" {
+		return zero, nil
+	}
+
+	if err := json.Unmarshal(body, &value); err != nil {
+		return zero, fmt.Errorf("cannot read %s: %w", what, err)
+	}
+
+	return value, nil
+}
+
+func envelope(kind string, request any) ([]byte, error) {
+	data, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
 	}
 
-	body, err := json.Marshal(envelope)
+	if request == nil || string(data) == "{}" {
+		return fmt.Appendf(nil, `{"type":%q}`, kind), nil
+	}
+
+	return fmt.Appendf(nil, `{"type":%q,%s`, kind, data[1:]), nil
+}
+
+func send(window, kind string, request any, wait time.Duration) ([]byte, error) {
+	socket, err := resolveWindowSocket(window)
 	if err != nil {
-		return nil, fmt.Errorf("error encoding editor request: %w", err)
+		return nil, err
+	}
+
+	body, err := envelope(kind, request)
+	if err != nil {
+		return nil, fmt.Errorf("cannot encode editor request: %w", err)
 	}
 
 	resp, err := unixClient(socket, wait).Post("http://unix/", "application/json", bytes.NewReader(body))
@@ -140,7 +176,7 @@ func SendEnvelopeWithin(filePath string, envelope any, wait time.Duration) ([]by
 
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("error reading editor response: %w", err)
+		return nil, fmt.Errorf("cannot read editor response: %w", err)
 	}
 
 	if resp.StatusCode >= http.StatusMultipleChoices {
@@ -156,16 +192,12 @@ func SendEnvelopeWithin(filePath string, envelope any, wait time.Duration) ([]by
 	return data, nil
 }
 
-var errNoServer = errors.New(
-	"cannot reach the workspace server's session socket; is the editor running?",
-)
-
 func sessionRequest(wait time.Duration, method, path string, body any) (*http.Response, error) {
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
 		if err != nil {
-			return nil, fmt.Errorf("error encoding workspace server request: %w", err)
+			return nil, fmt.Errorf("cannot encode workspace server request: %w", err)
 		}
 		reader = bytes.NewReader(data)
 	}
@@ -176,7 +208,7 @@ func sessionRequest(wait time.Duration, method, path string, body any) (*http.Re
 	}
 	resp, err := unixClient(SessionSocketPath(), wait).Do(req)
 	if err != nil {
-		return nil, serverPeer.requestError(err, answerWithin)
+		return nil, serverPeer.requestError(err, AnswerWait)
 	}
 
 	if resp.StatusCode != http.StatusOK {
@@ -195,14 +227,16 @@ func sessionRequest(wait time.Duration, method, path string, body any) (*http.Re
 	return resp, nil
 }
 
-func SessionCall(method, path string, body any) ([]byte, error) {
-	resp, err := sessionRequest(answerWithin, method, path, body)
+func SessionCall[T any](method, path string, body any, what string) (T, error) {
+	resp, err := sessionRequest(AnswerWait, method, path, body)
 	if err != nil {
-		return nil, err
+		return decode[T](nil, err, what)
 	}
 	defer resp.Body.Close()
 
-	return io.ReadAll(resp.Body)
+	data, err := io.ReadAll(resp.Body)
+
+	return decode[T](data, err, what)
 }
 
 func SessionStream(path string, body any) (io.ReadCloser, error) {

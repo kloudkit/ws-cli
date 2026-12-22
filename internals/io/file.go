@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"golang.org/x/term"
 )
 
 const DefaultFileMode fs.FileMode = 0o600
@@ -18,6 +16,12 @@ const DefaultFileMode fs.FileMode = 0o600
 func FileExists(path string) bool {
 	_, err := os.Stat(path)
 	return !os.IsNotExist(err)
+}
+
+type ExistsError string
+
+func (path ExistsError) Error() string {
+	return "file " + string(path) + " exists, use --force to overwrite"
 }
 
 func CanOverride(path string, force bool) bool {
@@ -30,21 +34,16 @@ func ParseFileMode(modeStr string) (fs.FileMode, error) {
 		return DefaultFileMode, nil
 	}
 
-	var mode uint64
-	var err error
+	digits, octal := strings.CutPrefix(strings.ToLower(modeStr), "0o")
+	mode, err := strconv.ParseUint(digits, 8, 32)
 
-	if strings.HasPrefix(modeStr, "0o") || strings.HasPrefix(modeStr, "0O") {
-		mode, err = strconv.ParseUint(modeStr[2:], 8, 32)
-	} else {
-		mode, err = strconv.ParseUint(modeStr, 10, 32)
-	}
-
-	if err != nil {
-		return 0, fmt.Errorf("invalid file mode '%s': %w", modeStr, err)
-	}
-
-	if mode > 0o777 {
-		return 0, fmt.Errorf("invalid file mode '%s': exceeds 0o777", modeStr)
+	switch {
+	case err != nil:
+		return 0, fmt.Errorf("invalid file mode [%s]: write it in octal, such as 0o600", modeStr)
+	case mode > 0o777:
+		return 0, fmt.Errorf("invalid file mode [%s]: exceeds 0o777", modeStr)
+	case !octal:
+		return 0, fmt.Errorf("invalid file mode [%s]: write it as 0o%03o", modeStr, mode)
 	}
 
 	return fs.FileMode(mode), nil
@@ -53,7 +52,7 @@ func ParseFileMode(modeStr string) (fs.FileMode, error) {
 func CopyFile(source, dest string) error {
 	stats, err := os.Stat(source)
 	if err != nil {
-		return fmt.Errorf("failed to stat source file: %w", err)
+		return fmt.Errorf("cannot stat source file: %w", err)
 	}
 
 	if !stats.Mode().IsRegular() {
@@ -62,38 +61,56 @@ func CopyFile(source, dest string) error {
 
 	data, err := os.ReadFile(source)
 	if err != nil {
-		return fmt.Errorf("failed to open source file: %w", err)
+		return fmt.Errorf("cannot open source file: %w", err)
 	}
 
 	if err := os.WriteFile(dest, data, 0o666); err != nil {
-		return fmt.Errorf("failed to copy file: %w", err)
+		return fmt.Errorf("cannot copy file: %w", err)
 	}
 
 	return nil
 }
 
-func WriteSecureFile(filePath string, content []byte, modeStr string, force bool) error {
+func WriteSecureFile(filePath string, content []byte, fileMode fs.FileMode, force bool) error {
 	if !CanOverride(filePath, force) {
-		return fmt.Errorf("file %s exists, use --force to overwrite", filePath)
+		return ExistsError(filePath)
 	}
 
-	fileMode, err := ParseFileMode(modeStr)
+	if err := os.MkdirAll(filepath.Dir(filePath), fileMode&0o077|0o700); err != nil {
+		return fmt.Errorf("cannot create parent directory: %w", err)
+	}
+
+	file, err := os.OpenFile(filePath, os.O_WRONLY|os.O_CREATE, fileMode)
+	if err != nil {
+		return fmt.Errorf("cannot open file: %w", err)
+	}
+
+	if err := errors.Join(overwrite(file, content, fileMode), file.Close()); err != nil {
+		return fmt.Errorf("cannot write to file: %w", err)
+	}
+
+	return nil
+}
+
+func overwrite(file *os.File, content []byte, mode fs.FileMode) error {
+	info, err := file.Stat()
 	if err != nil {
 		return err
 	}
 
-	parentDir := filepath.Dir(filePath)
-	dirMode := fileMode&0o077 | 0o700
+	if info.Mode().IsRegular() {
+		if err := file.Chmod(mode); err != nil {
+			return err
+		}
 
-	if err := os.MkdirAll(parentDir, dirMode); err != nil {
-		return fmt.Errorf("failed to create parent directory: %w", err)
+		if err := file.Truncate(0); err != nil {
+			return err
+		}
 	}
 
-	if err := os.WriteFile(filePath, content, fileMode); err != nil {
-		return fmt.Errorf("failed to write to file: %w", err)
-	}
+	_, err = file.Write(content)
 
-	return os.Chmod(filePath, fileMode)
+	return err
 }
 
 func ReadInput(arg string, reader io.Reader) (string, error) {
@@ -103,25 +120,13 @@ func ReadInput(arg string, reader io.Reader) (string, error) {
 
 	data, err := io.ReadAll(reader)
 	if err != nil {
-		return "", fmt.Errorf("failed to read from stdin: %w", err)
+		return "", fmt.Errorf("cannot read from stdin: %w", err)
 	}
 
 	return string(data), nil
 }
 
-func ReadPasswordFromReader(reader io.Reader) (string, error) {
-	if file, ok := reader.(*os.File); ok && term.IsTerminal(int(file.Fd())) {
-		fmt.Fprint(os.Stderr, "Enter password: ")
-		password, err := term.ReadPassword(int(file.Fd()))
-		fmt.Fprintln(os.Stderr)
-
-		if err != nil {
-			return "", fmt.Errorf("failed to read password: %w", err)
-		}
-
-		return string(password), nil
-	}
-
+func ReadPassword(reader io.Reader) (string, error) {
 	password, err := ReadInput("-", reader)
 	if err == nil && strings.TrimSpace(password) == "" {
 		err = errors.New("empty password provided")

@@ -9,12 +9,10 @@ import (
 	"time"
 )
 
-const (
-	DefaultEnvReferencePath = "/etc/workspace/env.json"
-	DefaultStatePath        = "/var/lib/workspace/state"
-)
+const DefaultEnvReferencePath = "/etc/workspace/env.json"
 
 var (
+	DefaultStatePath       = "/var/lib/workspace/state"
 	DefaultManifestPath    = "/var/lib/workspace/manifest.json"
 	DefaultProductJSONPath = "/usr/lib/workspace/vscode/product.json"
 )
@@ -54,7 +52,7 @@ func WorkspaceVersion() string {
 func VSCodeVersion() (string, error) {
 	version, err := readVersion(DefaultProductJSONPath)
 	if err != nil {
-		return "", fmt.Errorf("failed to read product.json: %w", err)
+		return "", fmt.Errorf("cannot read product.json: %w", err)
 	}
 
 	return version, nil
@@ -63,22 +61,13 @@ func VSCodeVersion() (string, error) {
 func GetInitializedTime() (time.Time, error) {
 	data, err := os.ReadFile(filepath.Join(DefaultStatePath, "initialized"))
 	if err != nil {
-		return time.Time{}, fmt.Errorf("failed to read initialized file: %w", err)
+		return time.Time{}, fmt.Errorf("cannot read initialized file: %w", err)
 	}
 
 	parsed, err := time.Parse(time.RFC3339, strings.TrimSpace(string(data)))
 	if err != nil {
-		return time.Time{}, fmt.Errorf("failed to parse timestamp: %w", err)
+		return time.Time{}, fmt.Errorf("cannot parse timestamp: %w", err)
 	}
 
 	return parsed, nil
-}
-
-func GetUptime() (time.Duration, error) {
-	initialized, err := GetInitializedTime()
-	if err != nil {
-		return 0, err
-	}
-
-	return time.Since(initialized), nil
 }

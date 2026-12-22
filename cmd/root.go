@@ -2,10 +2,14 @@ package cmd
 
 import (
 	"context"
+	"io"
 	"os"
+	"regexp"
 
 	"charm.land/fang/v2"
+	"github.com/kloudkit/ws-cli/cmd/cli"
 	"github.com/kloudkit/ws-cli/cmd/clip"
+	configcmd "github.com/kloudkit/ws-cli/cmd/config"
 	"github.com/kloudkit/ws-cli/cmd/editor"
 	"github.com/kloudkit/ws-cli/cmd/feature"
 	"github.com/kloudkit/ws-cli/cmd/info"
@@ -15,58 +19,78 @@ import (
 	"github.com/kloudkit/ws-cli/cmd/secrets"
 	"github.com/kloudkit/ws-cli/cmd/seed"
 	"github.com/kloudkit/ws-cli/cmd/serve"
-	"github.com/kloudkit/ws-cli/cmd/show"
 	"github.com/kloudkit/ws-cli/cmd/template"
 	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/styles"
 	"github.com/spf13/cobra"
 )
 
-var rootCmd = &cobra.Command{
-	Use:           "ws-cli",
-	Short:         "⚡ CLI companion to charge the workspace batteries",
-	Long:          "The workspace command-line companion. Groups helpers for inspecting the running workspace, managing settings and secrets, driving the editor, and serving local assets. The startup scripts call most of them, and you can run any of them in the terminal.",
-	Version:       info.Version(),
-	Aliases:       []string{"ws"},
-	SilenceErrors: true,
-	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-		styles.WrapOutput(cmd)
+const scripting = "Scripting"
+
+var group = cli.Group{
+	Use:     "ws-cli",
+	Short:   "⚡ Charge the workspace batteries",
+	Long:    "Inspect the workspace, read its settings, manage secrets, drive the editor and share what you run. The startup scripts use the same commands.",
+	Aliases: []string{"ws"},
+	Flags:   cli.Flags{cli.NoInput()},
+	Before: func(ctx *cli.Context) error {
+		styles.WrapOutput(ctx.Command)
 
 		return config.Bootstrap()
+	},
+	Sections: []cli.Section{
+		{Title: "Inspect", Commands: []cli.Node{info.Group, logs.Command}},
+		{Title: "Configure", Commands: []cli.Node{configcmd.Group, feature.Group, secrets.Group, seed.Group, template.Group}},
+		{Title: "Editor", Commands: []cli.Node{clip.Group, editor.Group}},
+		{Title: "Share", Commands: []cli.Node{port.Group, serve.Group}},
+		{Title: scripting, Commands: []cli.Node{log.Group}},
 	},
 }
 
 func RootCmd() *cobra.Command {
-	return rootCmd
+	root := group.Build()
+	root.Version = info.Version()
+	root.SilenceErrors = true
+	root.SetHelpCommandGroupID(scripting)
+	root.SetCompletionCommandGroupID(scripting)
+	root.Flags().BoolP("version", "v", false, "Show the version of ws-cli")
+
+	return root
+}
+
+func guide(command *cobra.Command) []fang.HelpSection {
+	text := command.Annotations["guide"]
+	if text == "" {
+		return nil
+	}
+
+	return []fang.HelpSection{{Title: "guide", Text: styles.Guide(text)}}
+}
+
+var plainWord = regexp.MustCompile(`^[a-z]+:?( |$)`)
+
+func printError(w io.Writer, theme fang.Styles, err error) {
+	if !plainWord.MatchString(err.Error()) {
+		theme.ErrorText = theme.ErrorText.UnsetTransform()
+	}
+
+	fang.DefaultErrorHandler(w, theme, err)
 }
 
 func Execute() {
-	ctx := context.Background()
+	err := cli.Execute(func() error {
+		root := RootCmd()
+		cli.CheckHelpTopics(root)
+		cli.AddCompletion(root, "Print the tab completion script of a shell")
 
-	fangOptions := []fang.Option{
-		fang.WithColorSchemeFunc(styles.FrappeColorScheme),
-		fang.WithVersion(info.Version()),
-		fang.WithoutManpage(),
-	}
+		return fang.Execute(context.Background(), root,
+			fang.WithColorSchemeFunc(styles.FrappeColorScheme),
+			fang.WithErrorHandler(printError),
+			fang.WithVersion(root.Version),
+			fang.WithoutManpage(),
+			fang.WithHelpSections(guide),
+		)
+	})
 
-	if err := fang.Execute(ctx, rootCmd, fangOptions...); err != nil {
-		os.Exit(1)
-	}
-}
-
-func init() {
-	rootCmd.AddCommand(
-		clip.ClipCmd,
-		editor.EditorCmd,
-		feature.FeatureCmd,
-		port.PortCmd,
-		serve.ServeCmd,
-		show.ShowCmd,
-		template.TemplateCmd,
-		info.InfoCmd,
-		log.LogCmd,
-		logs.LogsCmd,
-		secrets.SecretsCmd,
-		seed.SeedCmd,
-	)
+	os.Exit(cli.ExitCode(err))
 }

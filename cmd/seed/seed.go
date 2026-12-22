@@ -1,97 +1,127 @@
 package seed
 
 import (
+	_ "embed"
 	"fmt"
 	"strings"
 
 	"github.com/kloudkit/ws-cli/cmd/cli"
-	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/seed"
 	"github.com/kloudkit/ws-cli/internals/styles"
-	"github.com/spf13/cobra"
 )
 
-func command(use, short, long string, run func(cmd *cobra.Command, source string, args []string) error) *cobra.Command {
-	cmd := cli.New(use, "0.5.0", short, long, func(cmd *cobra.Command, args []string) error {
-		resolved, err := seed.ResolveSource(cli.String(cmd, "source"), cmd.Flags().Changed("source"))
+var sourceFlag = cli.String("source", "", "Folder that holds the seed").Setting("seed.source")
+
+func sourceOf(ctx *cli.Context) (string, error) {
+	return seed.ResolveSource(ctx.String("source"), ctx.Changed("source"))
+}
+
+//go:embed apply.md
+var applyGuide string
+
+var applyCmd = cli.Command{
+	Use:   "apply [path...]",
+	Since: "0.5.0",
+	Short: "Apply the seed",
+	Long:  "Write the files of the seed folder to their destinations. A destination that exists is kept, unless you pass `--force`. Pass paths to apply only those destinations.",
+	Guide: applyGuide,
+	Flags: cli.Flags{
+		cli.Force,
+		cli.Master,
+		sourceFlag,
+	},
+	Run: func(ctx *cli.Context) error {
+		source, err := sourceOf(ctx)
 		if err != nil {
 			return err
 		}
 
-		return run(cmd, resolved, args)
-	})
-	cmd.SilenceUsage = true
-
-	return cmd
+		return seed.Apply(seed.Options{Source: source, Force: ctx.Bool("force"), Dests: ctx.Args, MasterKey: ctx.String("master"), Out: ctx.Out()})
+	},
 }
 
-var applyCmd = command("apply [dest...]", "Project seed content onto the filesystem",
-	"Apply the seed source to the filesystem: mirror bare files and run the .seed.yaml operations. Writes only where the destination is missing unless --force; pass destinations to limit the run to those paths.",
-	func(cmd *cobra.Command, source string, args []string) error {
-		return seed.Apply(seed.Options{Source: source, Force: cli.Bool(cmd, "force"), Dests: args, MasterKey: cli.String(cmd, "master"), Out: cmd.OutOrStdout()})
-	})
+type entry struct {
+	Dest      string `json:"dest"`
+	Operation string `json:"operation"`
+	Secret    bool   `json:"secret"`
+	Template  bool   `json:"template"`
+}
 
-var lsCmd = cli.MCP(command("ls", "List seed destinations and their behaviors",
-	"List what apply would write, without touching the filesystem: each destination with its operation and whether it carries a secret or a template.",
-	func(cmd *cobra.Command, source string, args []string) error {
-		out := cmd.OutOrStdout()
+var listCmd = cli.Command{
+	Use:        "list",
+	Since:      "0.8.0",
+	Short:      "List what the seed writes",
+	Long:       "List the destinations of the seed without writing them. Each one shows its operation, and whether it holds a secret or a template.",
+	SuggestFor: []string{"ls"},
+	Flags:      cli.Flags{sourceFlag},
+	MCP:        cli.ReadTool(),
+	Result: func(ctx *cli.Context) (cli.Result, error) {
+		source, err := sourceOf(ctx)
+		if err != nil {
+			return cli.Result{}, err
+		}
 
 		plan, err := seed.BuildPlan(source, false)
 		if err != nil {
-			return err
+			return cli.Result{}, err
 		}
 
 		if len(plan.Ops) == 0 {
-			styles.PrintEmpty(out, fmt.Sprintf("No seed entries in [%s]", source))
-			return nil
+			return cli.Empty([]entry{}, fmt.Sprintf("No seed entries in [%s]", source)), nil
 		}
 
-		items := make([]styles.DescriptionItem, len(plan.Ops))
+		entries, items := make([]entry, len(plan.Ops)), make([]styles.Pair, len(plan.Ops))
 		for i, op := range plan.Ops {
-			items[i] = styles.DescriptionItem{Name: op.Dest, Description: describe(op)}
+			entries[i] = entry{Dest: op.Dest, Operation: string(op.Op), Secret: op.Secret, Template: op.Template}
+			items[i] = styles.Pair{Key: op.Dest, Value: entries[i].describe()}
 		}
 
-		styles.PrintTitle(out, "Seed Entries", len(items))
-		styles.PrintList(out, items)
+		return cli.List(entries, "Seed Entries", items), nil
+	},
+}
 
-		return nil
-	}), cli.MCPRead)
+func (e entry) describe() string {
+	parts := []string{e.Operation}
 
-var rotateCmd = command("rotate", "Re-encrypt managed secrets under a new master key",
-	"Re-encrypt every managed secret from the old master key (--master) to a new one (--new-master), in place. All-or-nothing: it verifies every secret decrypts before writing anything.",
-	func(cmd *cobra.Command, source string, args []string) error {
-		return seed.Rotate(seed.RotateOptions{Source: source, MasterKey: cli.String(cmd, "master"), NewMasterKey: cli.String(cmd, "new-master"), Out: cmd.OutOrStdout()})
-	})
-
-var SeedCmd = cli.Group("seed", "0.5.0", "Project declarative content onto the filesystem",
-	"Copy files and apply small edits from a seed source onto the filesystem at boot. Bare files mirror verbatim; a .seed.yaml manifest overlays behavior (copy, merge, append) and decrypts secrets under the master key. Point --source at a mounted volume to seed a container from durable storage.",
-	`# Preview what apply would write
-ws-cli seed ls --source /mnt/seed
-
-# Apply it, overwriting existing destinations
-ws-cli seed apply --source /mnt/seed --force`,
-	applyCmd, lsCmd, rotateCmd)
-
-func describe(op seed.ResolvedOp) string {
-	parts := []string{string(op.Op)}
-
-	if op.Secret {
+	if e.Secret {
 		parts = append(parts, styles.Warning.Render("secret"))
 	}
 
-	if op.Template {
+	if e.Template {
 		parts = append(parts, styles.Info.Render("template"))
 	}
 
 	return strings.Join(parts, " ")
 }
 
-func init() {
-	source, _ := config.Resolve("seed", "source")
+var rotateCmd = cli.Command{
+	Use:   "rotate",
+	Since: "0.5.0",
+	Short: "Change the master key of the seed",
+	Long:  "Encrypt every secret of the seed again under a new master key. Pass the current key with `--master` and the new one with `--new-master`. Nothing is written unless every secret decrypts.",
+	Flags: cli.Flags{
+		cli.Master,
+		cli.String("new-master", "", "New master key, or the path to a file that holds it"),
+		sourceFlag,
+	},
+	Run: func(ctx *cli.Context) error {
+		source, err := sourceOf(ctx)
+		if err != nil {
+			return err
+		}
 
-	SeedCmd.PersistentFlags().String("source", source, "Seed source directory")
-	applyCmd.Flags().Bool("force", false, "Overwrite existing destinations")
-	applyCmd.Flags().String("master", "", "Master key or path to key file")
-	rotateCmd.Flags().String("master", "", "Current master key or path to key file")
-	rotateCmd.Flags().String("new-master", "", "New master key or path to key file")
+		return seed.Rotate(seed.RotateOptions{Source: source, MasterKey: ctx.String("master"), NewMasterKey: ctx.String("new-master"), Out: ctx.Out()})
+	},
+}
+
+var Group = cli.Group{
+	Use:   "seed",
+	Since: "0.5.0",
+	Short: "Seed files into the workspace",
+	Long:  "Copy files and make small edits from a seed folder. Every new container does this when it starts. A `.seed.yaml` file in the folder describes merges, templates and secrets.",
+	Examples: cli.Examples{
+		{Note: "List what a seed folder writes", Line: "ws-cli seed list --source /mnt/seed"},
+		{Note: "Apply it and overwrite existing files", Line: "ws-cli seed apply --source /mnt/seed --force"},
+	},
+	Commands: []cli.Node{applyCmd, listCmd, rotateCmd},
 }

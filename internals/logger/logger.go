@@ -3,6 +3,7 @@ package logger
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"fmt"
 	"io"
 	"os"
@@ -81,7 +82,9 @@ func Names() []string {
 func Path(name string) (string, error) {
 	for _, log := range logFiles {
 		if log.name == name {
-			return filepath.Join(config.MustResolve("logging", "dir"), log.file), nil
+			dir, err := config.Load().String("logging.dir")
+
+			return filepath.Join(dir, log.file), err
 		}
 	}
 
@@ -89,11 +92,7 @@ func Path(name string) (string, error) {
 }
 
 func NewReader(tailLines int, levelFilter, target string) (*Reader, error) {
-	if target == "" {
-		target = "main"
-	}
-
-	logPath, err := Path(target)
+	logPath, err := Path(cmp.Or(target, "main"))
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +132,7 @@ func plainLine(line string) string {
 func (r *Reader) ReadLogs(writer io.Writer, follow bool) error {
 	file, err := os.Open(r.logPath)
 	if err != nil {
-		return fmt.Errorf("failed to open log file: %w", err)
+		return fmt.Errorf("cannot open log file: %w", err)
 	}
 
 	defer func() { file.Close() }()

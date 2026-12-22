@@ -65,8 +65,10 @@ func TestStoreFeatures(t *testing.T) {
 		"Found":     {"oci://fs.internal/team", _search, []string{"hello 2.0.0 from oci://fs.internal/kloudkit/", "redis 1.0.0 from oci://fs.internal/team/"}, ""},
 		"None":      {"oci://fs.internal/team", "echo '  × no packages found matching' >&2; exit 1", nil, ""},
 		"Fails":     {"oci://fs.internal/team", "echo 'failed to query the channels' >&2; exit 1", nil, "failed to query the channels"},
+		"Masks":     {"oci://fs.internal/team", strings.ReplaceAll(_search, "oci://", "oci://user:token@"), []string{"hello 2.0.0 from oci://***@fs.internal/kloudkit/", "redis 1.0.0 from oci://***@fs.internal/team/"}, ""},
+		"MasksFail": {"oci://fs.internal/team", "echo 'cannot reach oci://user:token@fs.internal/team' >&2; exit 1", nil, "cannot reach oci://***@fs.internal/team"},
 		"NoStores":  {"", "echo 'pixi ran' >&2; exit 1", nil, ErrNoStores.Error()},
-		"BadOutput": {"oci://fs.internal/team", "echo '['", nil, "failed to parse the store search"},
+		"BadOutput": {"oci://fs.internal/team", "echo '['", nil, "cannot parse the store search"},
 	}
 
 	for name, c := range cases {

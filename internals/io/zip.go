@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 func ZipFolder(dst io.Writer, folder, skip string, skipped func(path string)) error {
@@ -48,10 +49,21 @@ func ZipFolder(dst io.Writer, folder, skip string, skipped func(path string)) er
 			_, err = archive.CreateHeader(header)
 			return err
 		case mode&fs.ModeSymlink != 0:
-			return addLink(archive, header, path)
+			target, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+
+			return add(archive, header, strings.NewReader(target))
 		case mode.IsRegular():
+			source, err := os.Open(path)
+			if err != nil {
+				return err
+			}
+			defer source.Close()
+
 			header.Method = zip.Deflate
-			return addFile(archive, header, path)
+			return add(archive, header, source)
 		}
 
 		skipped(path)
@@ -65,33 +77,11 @@ func ZipFolder(dst io.Writer, folder, skip string, skipped func(path string)) er
 	return archive.Close()
 }
 
-func addLink(archive *zip.Writer, header *zip.FileHeader, path string) error {
-	target, err := os.Readlink(path)
-	if err != nil {
-		return err
-	}
-
+func add(archive *zip.Writer, header *zip.FileHeader, content io.Reader) error {
 	entry, err := archive.CreateHeader(header)
-	if err != nil {
-		return err
+	if err == nil {
+		_, err = io.Copy(entry, content)
 	}
 
-	_, err = io.WriteString(entry, target)
-	return err
-}
-
-func addFile(archive *zip.Writer, header *zip.FileHeader, path string) error {
-	source, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer source.Close()
-
-	entry, err := archive.CreateHeader(header)
-	if err != nil {
-		return err
-	}
-
-	_, err = io.Copy(entry, source)
 	return err
 }
