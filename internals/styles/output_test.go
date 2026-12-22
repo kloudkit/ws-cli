@@ -65,10 +65,23 @@ func TestPrintMarkdown(t *testing.T) {
 	assert.Assert(t, !strings.Contains(got, " \n"))
 }
 
-func TestGuideDrawsHeadingsAndKeepsCode(t *testing.T) {
-	got := ansi.Strip(Guide("## Share a port\n\nRun it:\n\n```sh\nws-cli port share 8000\n```\n"))
-	assert.Assert(t, strings.HasPrefix(got, "Share a port") && !strings.Contains(got, "#"), got)
-	assert.Assert(t, strings.Contains(got, "\n ws-cli port share 8000"), got)
+func TestGuide(t *testing.T) {
+	for name, c := range map[string]struct{ src, want string }{
+		"Heading":     {"## Share a port", "Share a port"},
+		"Prose":       {"Read `one\ntwo`, a *soft* **strong**\nword and [a list](/ai/mcp).", "Read one two, a soft strong word and a list /ai/mcp."},
+		"Placeholder": {"Install ws-feature-<name> now.", "Install ws-feature-<name> now."},
+		"Code":        {"Run it:\n\n```sh\nif true; then\n  ws-cli port list\nfi\n```", "Run it:\n\n if true; then\n   ws-cli port list\n fi"},
+		"Bullets":     {"- one\n- two " + strings.Repeat("words ", 14), "• one\n• two" + strings.Repeat(" words", 12) + "\n  words words"},
+		"Numbers":     {"3. one\n4. two", "3. one\n4. two"},
+		"Table":       {"| A | B |\n| --- | --- |\n| `x` | y |", " A" + strings.Repeat(" ", 38) + "│ B\n" + strings.Repeat("─", 40) + "┼" + strings.Repeat("─", 39) + "\n x" + strings.Repeat(" ", 38) + "│ y"},
+	} {
+		var lines []string
+		for line := range strings.SplitSeq(ansi.Strip(Guide(c.src)), "\n") {
+			lines = append(lines, strings.TrimRight(line, " "))
+		}
+
+		assert.Equal(t, strings.Join(lines, "\n"), c.want, name)
+	}
 }
 
 func TestPrintMarkdownKeepsTrailingReset(t *testing.T) {

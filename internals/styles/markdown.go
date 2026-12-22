@@ -2,142 +2,145 @@ package styles
 
 import (
 	"fmt"
-	"image/color"
 	"io"
-	"regexp"
 	"strings"
 
-	"charm.land/glamour/v2"
-	"charm.land/glamour/v2/ansi"
+	"charm.land/lipgloss/v2"
+	"charm.land/lipgloss/v2/table"
 	"github.com/kloudkit/ws-cli/internals/terminal"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
+	tables "github.com/yuin/goldmark/extension/ast"
+	"github.com/yuin/goldmark/text"
 )
 
 const (
-	guideWidth = 80
+	proseWidth = 80
 	guidePad   = 6
 )
 
-var trailingPad = regexp.MustCompile(`(?m)(?:\x1b\[[\d;]*m|[ \t])+$`)
+var (
+	strong    = lipgloss.NewStyle().Foreground(Mauve).Bold(true)
+	emphasis  = lipgloss.NewStyle().Foreground(Peach).Italic(true)
+	code      = lipgloss.NewStyle().Foreground(Teal)
+	reference = lipgloss.NewStyle().Foreground(Blue).Underline(true)
+)
 
-func hex(c color.RGBA) *string {
-	return new(fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B))
-}
-
-func fg(c color.RGBA) ansi.StylePrimitive {
-	return ansi.StylePrimitive{Color: hex(c)}
-}
-
-func prefix(p string) ansi.StyleBlock {
-	return ansi.StyleBlock{StylePrimitive: ansi.StylePrimitive{Prefix: p}}
-}
-
-var markdownMargin = new(uint(2))
-
-var MarkdownStyle = ansi.StyleConfig{
-	Document:   ansi.StyleBlock{StylePrimitive: fg(Text), Margin: markdownMargin},
-	BlockQuote: ansi.StyleBlock{StylePrimitive: ansi.StylePrimitive{Color: hex(Yellow), Italic: new(true)}, Indent: new(uint(1)), IndentToken: new("│ ")},
-	List:       ansi.StyleList{StyleBlock: ansi.StyleBlock{StylePrimitive: fg(Text)}, LevelIndent: 2},
-	Heading:    ansi.StyleBlock{StylePrimitive: ansi.StylePrimitive{BlockSuffix: "\n", Color: hex(Mauve), Bold: new(true)}},
-	H1:         prefix("# "),
-	H2:         prefix("## "),
-	H3:         prefix("### "),
-	H4:         prefix("#### "),
-	H5:         prefix("##### "),
-	H6:         prefix("###### "),
-
-	Strikethrough:  ansi.StylePrimitive{CrossedOut: new(true)},
-	Emph:           ansi.StylePrimitive{Color: hex(Peach), Italic: new(true)},
-	Strong:         ansi.StylePrimitive{Color: hex(Mauve), Bold: new(true)},
-	HorizontalRule: ansi.StylePrimitive{Color: hex(Overlay0), Format: "\n────\n"},
-	Item:           ansi.StylePrimitive{BlockPrefix: "• "},
-	Enumeration:    ansi.StylePrimitive{BlockPrefix: ". ", Color: hex(Blue)},
-	Task:           ansi.StyleTask{Ticked: "[✓] ", Unticked: "[ ] "},
-	Link:           ansi.StylePrimitive{Color: hex(Blue), Underline: new(true)},
-	LinkText:       fg(Teal),
-	Image:          ansi.StylePrimitive{Color: hex(Blue), Underline: new(true)},
-	ImageText:      ansi.StylePrimitive{Color: hex(Teal), Format: "Image: {{.text}} →"},
-	Code:           ansi.StyleBlock{StylePrimitive: fg(Teal)},
-
-	DefinitionDescription: ansi.StylePrimitive{BlockPrefix: "\n→ "},
-
-	CodeBlock: ansi.StyleCodeBlock{
-		StyleBlock: ansi.StyleBlock{StylePrimitive: fg(Text), Margin: markdownMargin},
-		Chroma: &ansi.Chroma{
-			Text:                fg(Text),
-			Error:               ansi.StylePrimitive{Color: hex(Text), BackgroundColor: hex(Red)},
-			Comment:             fg(Overlay0),
-			CommentPreproc:      fg(Teal),
-			Keyword:             fg(Mauve),
-			KeywordReserved:     fg(Mauve),
-			KeywordNamespace:    fg(Mauve),
-			KeywordType:         fg(Yellow),
-			Operator:            fg(Teal),
-			Punctuation:         fg(Overlay1),
-			Name:                fg(Blue),
-			NameConstant:        fg(Peach),
-			NameBuiltin:         fg(Red),
-			NameTag:             fg(Mauve),
-			NameAttribute:       fg(Yellow),
-			NameClass:           fg(Yellow),
-			NameDecorator:       fg(Blue),
-			NameFunction:        fg(Blue),
-			LiteralNumber:       fg(Peach),
-			LiteralString:       fg(Green),
-			LiteralStringEscape: fg(Teal),
-			GenericDeleted:      fg(Red),
-			GenericEmph:         ansi.StylePrimitive{Italic: new(true)},
-			GenericInserted:     fg(Green),
-			GenericStrong:       ansi.StylePrimitive{Bold: new(true)},
-			GenericSubheading:   fg(Subtext1),
-			Background:          ansi.StylePrimitive{BackgroundColor: hex(Base)},
-		},
-	},
+type document struct {
+	source []byte
+	width  int
 }
 
 func PrintMarkdown(w io.Writer, src string) {
-	if strings.TrimSpace(src) == "" {
-		return
+	if strings.TrimSpace(src) != "" {
+		fmt.Fprintln(w, hang(indent, indent, renderMarkdown(src, proseWidth-2*len(indent))))
 	}
-
-	rendered, err := renderMarkdown(src, MarkdownStyle)
-	if err != nil {
-		rendered = src
-	}
-
-	fmt.Fprintln(w, strings.Trim(rendered, "\n"))
 }
 
 func Guide(src string) string {
-	style := MarkdownStyle
-	style.Document.Margin = nil
-	style.CodeBlock.Margin = new(uint(1))
-	style.H2 = prefix("")
-
-	width := guideWidth
+	width := proseWidth
 	if terminal.Width() > 0 {
 		width = max(20, min(width, terminal.Width()-guidePad))
 	}
 
-	rendered, err := renderMarkdown(src, style, glamour.WithWordWrap(width))
-	if err != nil {
-		return strings.TrimSpace(src)
-	}
-
-	return strings.Trim(rendered, "\n")
+	return renderMarkdown(src, width)
 }
 
-func renderMarkdown(src string, style ansi.StyleConfig, options ...glamour.TermRendererOption) (string, error) {
-	renderer, err := glamour.NewTermRenderer(append(options, glamour.WithStyles(style))...)
-	if err != nil {
-		return "", err
+func renderMarkdown(src string, width int) string {
+	d := document{[]byte(src), width}
+	root := goldmark.New(goldmark.WithExtensions(extension.Table)).Parser().Parse(text.NewReader(d.source))
+
+	return strings.Join(each(root, d.block), "\n\n")
+}
+
+func each[T any](parent ast.Node, visit func(ast.Node) T) []T {
+	var all []T
+	for child := parent.FirstChild(); child != nil; child = child.NextSibling() {
+		all = append(all, visit(child))
 	}
 
-	rendered, err := renderer.Render(src)
+	return all
+}
 
-	return trailingPad.ReplaceAllStringFunc(rendered, func(pad string) string {
-		if strings.Contains(pad, "\x1b") {
-			return "\x1b[m"
+func (d document) block(node ast.Node) string {
+	switch node := node.(type) {
+	case *ast.FencedCodeBlock:
+		rows := highlight(string(node.Lines().Value(d.source)), "."+string(node.Language(d.source)))
+		return hang(" ", " ", strings.Join(rows, "\n"))
+	case *ast.List:
+		return d.list(node)
+	case *tables.Table:
+		return d.table(node)
+	case *ast.Heading:
+		return lipgloss.Wrap(d.inline(node, strong), d.width, "")
+	}
+
+	return lipgloss.Wrap(d.inline(node, Value), d.width, "")
+}
+
+func (d document) list(list *ast.List) string {
+	number := list.Start
+
+	items := each(list, func(item ast.Node) string {
+		marker := "• "
+		if list.IsOrdered() {
+			marker = fmt.Sprintf("%d. ", number)
+			number++
 		}
-		return ""
-	}), err
+
+		inner := document{d.source, d.width - len(indent)}
+
+		return hang(marker, strings.Repeat(" ", lipgloss.Width(marker)), strings.Join(each(item, inner.block), "\n"))
+	})
+
+	return strings.Join(items, "\n")
+}
+
+func (d document) table(node ast.Node) string {
+	rows := each(node, func(row ast.Node) []string {
+		return each(row, func(cell ast.Node) string { return d.inline(cell, Value) })
+	})
+
+	return table.New().
+		Width(d.width).
+		Border(lipgloss.NormalBorder()).
+		BorderStyle(Border).
+		BorderTop(false).BorderBottom(false).BorderLeft(false).BorderRight(false).
+		StyleFunc(func(int, int) lipgloss.Style { return lipgloss.NewStyle().Padding(0, 1) }).
+		Headers(rows[0]...).
+		Rows(rows[1:]...).
+		Render()
+}
+
+func (d document) inline(parent ast.Node, style lipgloss.Style) string {
+	return strings.Join(each(parent, func(node ast.Node) string {
+		switch node := node.(type) {
+		case *ast.Text:
+			words := strings.ReplaceAll(string(node.Value(d.source)), "\n", " ")
+			if node.SoftLineBreak() {
+				words += " "
+			}
+
+			return style.Render(words)
+		case *ast.RawHTML:
+			return style.Render(string(node.Segments.Value(d.source)))
+		case *ast.CodeSpan:
+			return d.inline(node, code)
+		case *ast.Link:
+			return d.inline(node, code) + " " + reference.Render(string(node.Destination))
+		case *ast.Emphasis:
+			if node.Level == 2 {
+				return d.inline(node, strong)
+			}
+
+			return d.inline(node, emphasis)
+		}
+
+		return d.inline(node, style)
+	}), "")
+}
+
+func hang(first, rest, text string) string {
+	return first + strings.ReplaceAll(text, "\n", "\n"+rest)
 }
