@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/kloudkit/ws-cli/internals/server"
@@ -32,7 +33,11 @@ func NewServer(version string, tools []Tool, run Runner, log io.Writer) *sdk.Ser
 }
 
 func Serve(ctx context.Context, version string, tools []Tool, log io.Writer) error {
-	err := NewServer(version, tools, bound(ctx), log).Run(ctx, &sdk.StdioTransport{})
+	return serveStdio(ctx, NewServer(version, tools, bound(ctx), log), os.Stdin, os.Stdout)
+}
+
+func serveStdio(ctx context.Context, server *sdk.Server, in io.Reader, out io.Writer) error {
+	err := server.Run(ctx, stdio(ctx, in, out))
 	if errors.Is(err, context.Canceled) {
 		return nil
 	}
