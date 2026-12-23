@@ -37,13 +37,12 @@ func ParseFileMode(modeStr string) (fs.FileMode, error) {
 	digits, octal := strings.CutPrefix(strings.ToLower(modeStr), "0o")
 	mode, err := strconv.ParseUint(digits, 8, 32)
 
-	switch {
-	case err != nil:
+	if err != nil || !octal {
 		return 0, fmt.Errorf("invalid file mode [%s]: write it in octal, such as 0o600", modeStr)
-	case mode > 0o777:
+	}
+
+	if mode > 0o777 {
 		return 0, fmt.Errorf("invalid file mode [%s]: exceeds 0o777", modeStr)
-	case !octal:
-		return 0, fmt.Errorf("invalid file mode [%s]: write it as 0o%03o", modeStr, mode)
 	}
 
 	return fs.FileMode(mode), nil
