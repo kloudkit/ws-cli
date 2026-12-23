@@ -40,7 +40,7 @@ var (
 
 func FrappeColorScheme(lipgloss.LightDarkFunc) fang.ColorScheme {
 	return fang.ColorScheme{
-		Base:           Base,
+		Base:           Text,
 		Title:          Mauve,
 		Description:    Text,
 		Codeblock:      Surface0,
