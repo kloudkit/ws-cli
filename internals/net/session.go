@@ -26,7 +26,14 @@ var errEditorTooOld = errors.New(
 	"the running editor does not support this command yet; it needs a newer workspace image",
 )
 
+var RuntimeDir = "/run/workspace"
+
+// ws-server places the socket by this same rule, so change both together.
 func SessionSocketPath() string {
+	if info, err := os.Stat(RuntimeDir); err == nil && info.IsDir() {
+		return filepath.Join(RuntimeDir, "session.sock")
+	}
+
 	base := filepath.Join(env.Home(), ".local", "share")
 
 	if xdg := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(xdg) {

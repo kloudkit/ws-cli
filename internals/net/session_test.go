@@ -14,21 +14,28 @@ import (
 )
 
 func TestSessionSocketPath(t *testing.T) {
+	absent := net.RuntimeDir
+	runtimeDir := t.TempDir()
+
 	cases := []struct {
-		name string
-		home string
-		xdg  string
-		want string
+		name    string
+		runtime string
+		home    string
+		xdg     string
+		want    string
 	}{
-		{"home default", "/home/kloud", "", "/home/kloud/.local/share/ws-server/session.sock"},
-		{"absolute xdg", "/home/kloud", "/data", "/data/ws-server/session.sock"},
-		{"relative xdg falls back", "/home/kloud", "rel/share", "/home/kloud/.local/share/ws-server/session.sock"},
+		{"home default", absent, "/home/kloud", "", "/home/kloud/.local/share/ws-server/session.sock"},
+		{"absolute xdg", absent, "/home/kloud", "/data", "/data/ws-server/session.sock"},
+		{"relative xdg falls back", absent, "/home/kloud", "rel/share", "/home/kloud/.local/share/ws-server/session.sock"},
+		{"runtime directory wins", runtimeDir, "/home/kloud", "/data", filepath.Join(runtimeDir, "session.sock")},
 	}
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("HOME", c.home)
 			t.Setenv("XDG_DATA_HOME", c.xdg)
+			t.Cleanup(func() { net.RuntimeDir = absent })
+			net.RuntimeDir = c.runtime
 
 			assert.Equal(t, net.SessionSocketPath(), c.want)
 		})
