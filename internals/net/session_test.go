@@ -8,13 +8,14 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/net"
 	"github.com/kloudkit/ws-cli/internals/testutil"
 	"gotest.tools/v3/assert"
 )
 
 func TestSessionSocketPath(t *testing.T) {
-	absent := net.RuntimeDir
+	absent := config.DefaultRuntimePath
 	runtimeDir := t.TempDir()
 
 	cases := []struct {
@@ -34,8 +35,8 @@ func TestSessionSocketPath(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("HOME", c.home)
 			t.Setenv("XDG_DATA_HOME", c.xdg)
-			t.Cleanup(func() { net.RuntimeDir = absent })
-			net.RuntimeDir = c.runtime
+			t.Cleanup(func() { config.DefaultRuntimePath = absent })
+			config.DefaultRuntimePath = c.runtime
 
 			assert.Equal(t, net.SessionSocketPath(), c.want)
 		})

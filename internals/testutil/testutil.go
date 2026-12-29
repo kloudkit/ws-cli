@@ -20,7 +20,7 @@ import (
 
 // No test may reach a live editor, so nothing can exist under the directory tests start with.
 func init() {
-	wsnet.RuntimeDir = filepath.Join(os.DevNull, "run")
+	config.DefaultRuntimePath = filepath.Join(os.DevNull, "run")
 }
 
 func StripAnsi(s string) string {
