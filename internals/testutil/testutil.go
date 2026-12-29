@@ -18,6 +18,11 @@ import (
 	"gotest.tools/v3/assert"
 )
 
+// No test may reach a live editor, so nothing can exist under the directory tests start with.
+func init() {
+	config.DefaultRuntimePath = filepath.Join(os.DevNull, "run")
+}
+
 func StripAnsi(s string) string {
 	return ansi.Strip(s)
 }

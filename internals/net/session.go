@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kloudkit/ws-cli/internals/config"
 	"github.com/kloudkit/ws-cli/internals/env"
 )
 
@@ -26,7 +27,12 @@ var errEditorTooOld = errors.New(
 	"the running editor does not support this command yet; it needs a newer workspace image",
 )
 
+// ws-server places the socket by this same rule, so change both together.
 func SessionSocketPath() string {
+	if info, err := os.Stat(config.DefaultRuntimePath); err == nil && info.IsDir() {
+		return filepath.Join(config.DefaultRuntimePath, "session.sock")
+	}
+
 	base := filepath.Join(env.Home(), ".local", "share")
 
 	if xdg := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(xdg) {

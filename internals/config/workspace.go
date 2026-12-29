@@ -12,6 +12,7 @@ import (
 const DefaultEnvReferencePath = "/etc/workspace/env.json"
 
 var (
+	DefaultRuntimePath     = "/run/workspace"
 	DefaultStatePath       = "/var/lib/workspace/state"
 	DefaultManifestPath    = "/var/lib/workspace/manifest.json"
 	DefaultProductJSONPath = "/usr/lib/workspace/vscode/product.json"
